@@ -2,7 +2,11 @@
 
 ## Selesai
 
-Tahap 0, fondasi dan kontrak. Uji risiko (TikTok dan TTS di OBS) belum dikerjakan.
+Tahap 0, fondasi dan kontrak. Uji risiko belum tuntas:
+
+- TikTok: `node scripts/probe-tiktok.js minedailydose_`. Akun uji harus sedang live. Percobaan pertama ditolak karena akun offline.
+- TTS: `node scripts/probe-tts.js`, lalu tambahkan `http://localhost:3999` sebagai sumber Link di TikTok LIVE Studio (OBS tidak dipakai).
+- `new TikTokLiveConnection(username, {})`: argumen kedua wajib diisi pada versi 2.5.0, tanpa itu langsung crash.
 
 - `npm run setup` memasang dependency server dan client.
 - `npm run dev` menjalankan keduanya: `/stage` dan `/control` di port client.

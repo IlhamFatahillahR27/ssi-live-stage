@@ -266,13 +266,13 @@ Setiap AI hanya mencentang checklist di bagiannya sendiri.
 
 ### Tahap 0 — Fondasi dan Kontrak (Claude, tidak paralel)
 
-**Uji risiko** (butuh bantuan Anda: akun yang sedang live dan OBS)
-- [ ] Pasang Node.js LTS dan OBS Studio (atau TikTok LIVE Studio).
+**Uji risiko** (butuh bantuan Anda: akun yang sedang live dan TikTok LIVE Studio)
+- [ ] Pasang Node.js LTS dan TikTok LIVE Studio (OBS tidak dipakai).
 - [ ] **Uji `tiktok-live-connector`:** sambungkan ke akun yang sedang live, cetak event `chat`, `gift`, `follow`, `share`, `like`. Catat nama field asli (username, URL avatar, nilai coin, penanda akhir combo).
-- [ ] **Uji TTS di OBS:** buka halaman berisi `speechSynthesis.speak()` bahasa Indonesia di Browser Source. Web Speech API sering tidak bersuara di sana.
+- [ ] **Uji TTS di TikTok LIVE Studio:** jalankan `node scripts/probe-tts.js`, tambahkan `http://localhost:3999` sebagai sumber Link. Web Speech API sering tidak bersuara di browser tertanam.
 - [ ] Putuskan jalur TTS berdasarkan hasil uji:
-  - A. Web Speech API di Chrome biasa, OBS menangkap window Chrome.
-  - B. TTS dibuat di server menjadi file audio, diputar di overlay lewat Howler (berjalan di Browser Source, butuh layanan TTS).
+  - A. Web Speech API di Chrome biasa, TikTok LIVE Studio menangkap window Chrome.
+  - B. TTS dibuat di server menjadi file audio, diputar di overlay lewat Howler (berjalan di sumber Link, butuh layanan TTS).
 
 **Fondasi**
 - [x] Isi `.gitignore` (`node_modules/`, `dist/`, `.env`, `*.log`).
@@ -393,7 +393,7 @@ Teks pengumuman (minimal 8 variasi per tema) dan config tema ada di `shared/prod
 
 - [ ] 3 tema × 2 mode (6 kombinasi) tampil benar.
 - [ ] Follow, share, fever, dan NPC berjalan dari tombol simulasi.
-- [ ] Setiap alert terdengar di panel kontrol tanpa masuk rekaman OBS (OBS tidak menangkap Desktop Audio).
+- [ ] Setiap alert terdengar di panel kontrol tanpa masuk audio siaran (TikTok LIVE Studio tidak menangkap suara tab panel kontrol).
 
 ---
 
@@ -404,8 +404,8 @@ Teks pengumuman (minimal 8 variasi per tema) dan config tema ada di `shared/prod
 | [ ] Script simulasi beban: ratusan komentar, gift beruntun, like massal | Claude |
 | [ ] Soak test minimal 4 jam, pantau memori server | Claude |
 | [ ] Overlay stabil di 30 fps atau lebih, pantau memori browser | agy |
-| [ ] `README.md`: install, menjalankan, setup OBS, penanganan masalah | Claude |
-| [ ] Setup OBS: resolusi 1080×1920, Browser Source / window capture, audio | Anda |
+| [ ] `README.md`: install, menjalankan, setup TikTok LIVE Studio, penanganan masalah | Claude |
+| [ ] Setup TikTok LIVE Studio: kanvas 1080×1920, sumber Link / window capture, audio | Anda |
 | [ ] Gladi bersih dengan live privat atau akun uji | Anda |
 | [ ] Siaran perdana dengan operator memantau panel | Anda |
 
@@ -424,7 +424,7 @@ Teks pengumuman (minimal 8 variasi per tema) dan config tema ada di `shared/prod
 | Risiko | Dampak | Penanganan |
 | --- | --- | --- |
 | `tiktok-live-connector` tidak resmi, bisa rusak saat TikTok berubah atau kena rate limit | Event tidak masuk | Kunci versi library, alert operator, uji sebelum setiap siaran, NPC tetap jalan |
-| Web Speech API tidak bersuara di OBS | Siaran tanpa TTS | Diuji di Tahap 0, ada jalur cadangan TTS server |
+| Web Speech API tidak bersuara di TikTok LIVE Studio | Siaran tanpa TTS | Diuji di Tahap 0, ada jalur cadangan TTS server |
 | Kebijakan TikTok terhadap live tanpa host atau konten otomatis | Jangkauan dibatasi atau live dihentikan | Baca LIVE Community Guidelines terbaru sebelum siaran, awasi siaran perdana, mulai dengan durasi pendek |
 | Username atau foto profil tidak pantas | Tampil dan dibacakan di siaran | Filter kata, tombol Clear Queue |
 | Lisensi SFX | Klaim hak cipta, audio dibisukan | Pakai SFX berlisensi bebas untuk komersial, catat sumbernya |
