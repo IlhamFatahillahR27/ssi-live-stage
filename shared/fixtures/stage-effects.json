@@ -1,0 +1,49 @@
+{
+  "join": {
+    "type": "join",
+    "user": { "username": "budi", "avatarUrl": "/api/avatar?u=u1" },
+    "data": { "vehicle": "motor" }
+  },
+  "tip": {
+    "type": "tip",
+    "user": { "username": "andi", "avatarUrl": "/api/avatar?u=u3" },
+    "data": { "coins": 5 }
+  },
+  "spotlight": {
+    "type": "spotlight",
+    "user": { "username": "sultan", "avatarUrl": "/api/avatar?u=u7" },
+    "data": { "coins": 30 }
+  },
+  "treat": {
+    "type": "treat",
+    "user": { "username": "sultan", "avatarUrl": "/api/avatar?u=u7" },
+    "data": { "entryIds": ["e1", "e2"] }
+  },
+  "batch_treat": {
+    "type": "batch_treat",
+    "user": { "username": "sultan", "avatarUrl": "/api/avatar?u=u7" },
+    "data": { "entryIds": ["e1", "e2", "e3", "e4", "e5", "e6"] }
+  },
+  "follow": {
+    "type": "follow",
+    "user": { "username": "rina", "avatarUrl": "/api/avatar?u=u6" },
+    "data": {}
+  },
+  "share": {
+    "type": "share",
+    "user": { "username": "siti_aminah", "avatarUrl": "/api/avatar?u=u2" },
+    "data": {}
+  },
+  "fever_start": {
+    "type": "fever_start",
+    "data": { "endsAt": 1796900000000 }
+  },
+  "fever_end": {
+    "type": "fever_end",
+    "data": {}
+  },
+  "announcement": {
+    "type": "announcement",
+    "data": { "text": "Gerbang keluar lagi lengang. Siapa mau lewat duluan?" }
+  }
+}

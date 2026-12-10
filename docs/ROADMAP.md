@@ -140,7 +140,7 @@ git worktree add ../ssi-live-stage-agy -b track/stage
 git switch -c track/engine
 ```
 
-Lalu buka Claude di `ssi-live-stage/` dan agy di `ssi-live-stage-agy/`. Jalankan `npm install` di folder `server/` dan `client/` pada masing-masing folder kerja, dan isi `.env` sesuai port di tabel 4.1.
+Lalu buka Claude di `ssi-live-stage/` dan agy di `ssi-live-stage-agy/`. Pada masing-masing folder kerja jalankan `npm run setup`, salin `.env.example` menjadi `.env`, dan isi port sesuai tabel 4.1.
 
 Logo dan SFX hasil unduhan sebaiknya ditaruh di `ssi-live-stage-agy/`, lalu di-commit.
 
@@ -189,6 +189,8 @@ Kontrak ini membuat kedua track bisa bekerja tanpa saling menunggu. Server adala
 | `control:simulate` | control → server | `{ kind, value }`, `kind`: `comment`, `gift`, `follow`, `share`, `like` |
 | `control:override` | control → server | `{ action, value }`, `action`: `clear_queue`, `set_npc`, `set_mute` |
 | `alert:operator` | server → control saja | `{ code, message }`, `code`: `disconnect`, `error`, `queue_overload` |
+
+Saat tersambung, client menyebutkan perannya: `io({ auth: { role } })` dengan `role` `stage` atau `control`. Bentuk `value` untuk `control:simulate` dan `control:override` dijelaskan di `shared/events.js`.
 
 ### 5.2 `state:update`
 
@@ -273,19 +275,19 @@ Setiap AI hanya mencentang checklist di bagiannya sendiri.
   - B. TTS dibuat di server menjadi file audio, diputar di overlay lewat Howler (berjalan di Browser Source, butuh layanan TTS).
 
 **Fondasi**
-- [ ] Isi `.gitignore` (`node_modules/`, `dist/`, `.env`, `*.log`).
-- [ ] Inisialisasi `server/` (Express, Socket.io) dan `client/` (React, Vite, Tailwind, React Router), masing-masing dengan `package.json` sendiri. Jangan menimpa `client/public/assets/`.
-- [ ] Pasang semua dependency kedua track sekarang, supaya `package.json` jarang berubah.
-- [ ] Route `/stage` dan `/control` berisi halaman kosong.
-- [ ] Port server dan client dibaca dari `.env`, sertakan `.env.example`.
-- [ ] Script `npm run dev` dan `npm start` (server menyajikan hasil build).
+- [x] Isi `.gitignore` (`node_modules/`, `dist/`, `.env`, `*.log`).
+- [x] Inisialisasi `server/` (Express, Socket.io) dan `client/` (React, Vite, Tailwind, React Router), masing-masing dengan `package.json` sendiri. Jangan menimpa `client/public/assets/`.
+- [x] Pasang semua dependency kedua track sekarang, supaya `package.json` jarang berubah.
+- [x] Route `/stage` dan `/control` berisi halaman kosong.
+- [x] Port server dan client dibaca dari `.env`, sertakan `.env.example`.
+- [x] Script `npm run dev` dan `npm start` (server menyajikan hasil build).
 
 **Kontrak**
-- [ ] `shared/products.js`: logo, tema, mode gate, menu komentar, teks TTS, nama SFX, `maxVisible`, durasi layanan, batas coin, target like, durasi fever, jeda idle.
-- [ ] `shared/events.js`: nama event sesuai bagian 5.
-- [ ] `shared/fixtures/`: contoh `state:update` dan satu contoh tiap `stage:effect`.
-- [ ] File handoff kosong: `docs/handoff/engine.md` dan `docs/handoff/stage.md`.
-- [ ] Commit ke `main`, lalu buat dua folder kerja (4.3).
+- [x] `shared/products.js`: logo, tema, mode gate, menu komentar, teks TTS, nama SFX, `maxVisible`, durasi layanan, batas coin, target like, durasi fever, jeda idle.
+- [x] `shared/events.js`: nama event sesuai bagian 5.
+- [x] `shared/fixtures/`: contoh `state:update` dan satu contoh tiap `stage:effect`.
+- [x] File handoff kosong: `docs/handoff/engine.md` dan `docs/handoff/stage.md`.
+- [x] Commit ke `main`, lalu buat dua folder kerja (4.3).
 
 **Selesai jika:** event asli tampil di terminal, jalur TTS sudah diputuskan, dan `npm run dev` membuka kedua halaman kosong.
 
