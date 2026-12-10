@@ -1,0 +1,33 @@
+# Aturan Kerja AI — SSI Live Stage
+
+Proyek ini dikerjakan paralel oleh dua AI. Baca [docs/ROADMAP.md](docs/ROADMAP.md) sebelum mengerjakan apa pun.
+
+| Track | AI | Branch |
+| --- | --- | --- |
+| A — Engine | Claude | `track/engine` |
+| B — Stage | agy | `track/stage` |
+
+## Kepemilikan File
+
+| Pemilik | File |
+| --- | --- |
+| Track A | `server/**`, `scripts/**`, `client/src/pages/ControlView.jsx`, `client/src/components/control/**`, `client/src/utils/alertManager.js`, `docs/handoff/engine.md`, `README.md` |
+| Track B | `client/src/pages/StageView.jsx`, `client/src/components/stage/**`, `client/src/utils/audioManager.js`, `client/src/mocks/**`, `client/src/index.css`, konfigurasi Tailwind, `client/public/assets/**`, `client/package.json`, `docs/handoff/stage.md` |
+| Kontrak | `shared/**`, `client/src/App.jsx`, `client/src/main.jsx`, `client/vite.config.js`, `AGENTS.md`, bagian 5 roadmap |
+
+## Aturan
+
+1. Hanya ubah file milik track sendiri. Butuh perubahan di file track lain atau di kontrak: tulis di file handoff sendiri dan beri tahu pengguna.
+2. File kontrak hanya diubah pada Tahap 0, atau oleh Claude di `main` setelah pengguna menyetujui usulan.
+3. Ikuti bentuk data di bagian 5 roadmap persis. Jangan menambah atau mengganti nama field sendiri.
+4. Di `docs/ROADMAP.md`, hanya centang checklist milik track sendiri.
+5. Berhenti di titik sinkron. Jangan mulai tahap berikutnya sebelum diminta.
+6. Commit kecil di branch sendiri. Jangan push atau merge ke `main` tanpa diminta.
+
+## File Handoff
+
+Perbarui di akhir setiap tahap dengan tiga bagian:
+
+- **Selesai:** apa yang sudah jalan dan cara mengujinya.
+- **Butuh dari track lain:** permintaan atau bug yang ditemukan.
+- **Usulan perubahan kontrak:** isi dan alasannya.
