@@ -1,4 +1,4 @@
-# Logo Produk
+![alt text](ssi.png)# Logo Produk
 
 Letakkan file logo di folder ini dengan nama persis seperti berikut.
 
