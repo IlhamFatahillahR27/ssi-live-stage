@@ -28,15 +28,16 @@ const record = (type, data) => {
   appendFileSync(logFile, `${line}\n`);
 };
 
-const name = (data) => data.user?.uniqueId || data.user?.displayId || data.user?.nickname || '?';
+const name = (data) => data.user?.displayId || data.user?.nickname || '?';
 
 const describe = {
-  chat: (d) => d.comment ?? d.content,
+  chat: (d) => d.content,
   gift: (d) =>
-    `${d.giftDetails?.giftName ?? d.giftId} coin=${d.giftDetails?.diamondCount} x${d.repeatCount} giftType=${d.giftDetails?.giftType} repeatEnd=${d.repeatEnd}`,
+    `${d.gift?.name ?? d.giftId} coin=${d.gift?.diamondCount} x${d.repeatCount} type=${d.gift?.type} repeatEnd=${d.repeatEnd}`,
   follow: () => '',
   share: () => '',
-  like: (d) => `+${d.likeCount ?? d.count} total=${d.totalLikeCount ?? d.total}`,
+  social: (d) => d.common?.displayText?.key,
+  like: (d) => `+${d.count} total=${d.total}`,
 };
 
 const events = {
@@ -44,6 +45,7 @@ const events = {
   gift: WebcastEvent.GIFT,
   follow: WebcastEvent.FOLLOW,
   share: WebcastEvent.SHARE,
+  social: WebcastEvent.SOCIAL,
   like: WebcastEvent.LIKE,
 };
 

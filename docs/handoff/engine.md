@@ -4,8 +4,8 @@
 
 Tahap 0, fondasi dan kontrak. Uji risiko belum tuntas:
 
-- TikTok: `node scripts/probe-tiktok.js minedailydose_`. Akun uji harus sedang live. Percobaan pertama ditolak karena akun offline.
-- TTS: `node scripts/probe-tts.js`, lalu tambahkan `http://localhost:3999` sebagai sumber Link di TikTok LIVE Studio (OBS tidak dipakai).
+- TikTok: `node scripts/probe-tiktok.js minedailydose_`. Akun uji harus sedang live. `chat`, `like`, dan `gift` sudah diterima; `follow` dan `share` belum teruji.
+- TTS: `node scripts/probe-tts.js`. TikTok LIVE Studio menolak URL lokal sebagai sumber Link, jadi diuji lewat window capture Chrome (jalur A). Hasil suaranya belum dikonfirmasi.
 - `new TikTokLiveConnection(username, {})`: argumen kedua wajib diisi pada versi 2.5.0, tanpa itu langsung crash.
 
 - `npm run setup` memasang dependency server dan client.
@@ -22,6 +22,26 @@ Catatan pemakaian untuk Track B:
 - `/api/avatar` belum ada (Tahap 2), jadi `avatarUrl` di fixtures akan gagal dimuat. Ini sekaligus menguji fallback inisial.
 - NPC memakai `avatarUrl` kosong.
 - Nama file kendaraan mengikuti `PARIS.vehicles.*.colors`: motor, mobil, bus masing-masing `red`, `blue`, `green`, `white`, lalu `paris-vvip-gold.svg`.
+
+## Nama Field TikTok (versi 2.5.0)
+
+| Data | Field |
+| --- | --- |
+| Username | `user.displayId` (`user.uniqueId` tidak ada) |
+| Nama tampilan | `user.nickname` |
+| ID user | `user.id` |
+| URL avatar | `user.avatarThumb.urlList[0]` |
+| Isi komentar | `content` |
+| Like | `count` (tambahan), `total` (string) |
+| Nama gift | `gift.name` |
+| Coin per gift | `gift.diamondCount` |
+| Jumlah combo | `repeatCount` |
+| Akhir combo | `repeatEnd === 1`, berlaku jika `gift.type === 1` |
+| ID pesan | `common.msgId` |
+
+- Satu Rose menghasilkan dua event: `repeatEnd` 0 lalu 1. Hitung hanya yang 1.
+- Pesan lama bisa terkirim dua kali saat baru tersambung. Server harus membuang `common.msgId` yang sudah pernah diproses.
+- `follow` dan `share` berasal dari `WebcastSocialMessage`, dibedakan lewat `common.displayText.key`.
 
 ## Butuh dari track lain
 
