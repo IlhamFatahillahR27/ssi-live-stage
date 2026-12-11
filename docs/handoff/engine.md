@@ -4,7 +4,7 @@
 
 Tahap 0, fondasi dan kontrak. Uji risiko belum tuntas:
 
-- TikTok: `node scripts/probe-tiktok.js minedailydose_`. Akun uji harus sedang live. `chat`, `like`, dan `gift` sudah diterima; `follow` dan `share` belum teruji.
+- TikTok: `node scripts/probe-tiktok.js minedailydose_`. Akun uji harus sedang live. `chat`, `like`, `gift`, `follow`, dan `share` sudah diterima.
 - TTS: `node scripts/probe-tts.js`. TikTok LIVE Studio menolak URL lokal sebagai sumber Link, jadi diuji lewat window capture Chrome (jalur A). Hasil suaranya belum dikonfirmasi.
 - `new TikTokLiveConnection(username, {})`: argumen kedua wajib diisi pada versi 2.5.0, tanpa itu langsung crash.
 

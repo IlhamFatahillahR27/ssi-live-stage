@@ -268,7 +268,7 @@ Setiap AI hanya mencentang checklist di bagiannya sendiri.
 
 **Uji risiko** (butuh bantuan Anda: akun yang sedang live dan TikTok LIVE Studio)
 - [x] Pasang Node.js LTS dan TikTok LIVE Studio (OBS tidak dipakai).
-- [ ] **Uji `tiktok-live-connector`:** sambungkan ke akun yang sedang live, cetak event `chat`, `gift`, `follow`, `share`, `like`. Catat nama field asli (username, URL avatar, nilai coin, penanda akhir combo).
+- [x] **Uji `tiktok-live-connector`:** sambungkan ke akun yang sedang live, cetak event `chat`, `gift`, `follow`, `share`, `like`. Catat nama field asli (username, URL avatar, nilai coin, penanda akhir combo).
 - [ ] **Uji TTS di TikTok LIVE Studio:** jalankan `node scripts/probe-tts.js`, buka `http://localhost:3999` di Chrome, lalu tangkap window-nya di TikTok LIVE Studio beserta audio desktop. Sumber Link menolak URL lokal.
 - [ ] Putuskan jalur TTS berdasarkan hasil uji:
   - A. Web Speech API di Chrome biasa, TikTok LIVE Studio menangkap window Chrome.
