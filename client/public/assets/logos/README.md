@@ -15,4 +15,4 @@ Ketentuan:
 - Lebar minimal 600 px.
 - Pastikan terbaca di atas latar gelap.
 
-Jika hanya punya SVG, simpan di sini dengan nama yang sama (`paris.svg`) lalu sesuaikan path di `client/src/config/products.js`.
+Jika hanya punya SVG, simpan di sini dengan nama yang sama (`paris.svg`) lalu sesuaikan path di `shared/products.js`.

@@ -1,0 +1,26 @@
+{
+  "setup": { "username": "akun_uji", "theme": "ruko", "gateMode": "manless" },
+  "connection": "connected",
+  "lanes": {
+    "regular": {
+      "visible": [
+        { "id": "e1", "userId": "u1", "username": "budi", "avatarUrl": "/api/avatar?u=u1", "vehicle": "motor", "color": "red", "phase": "paying", "paid": false, "isNpc": false },
+        { "id": "e2", "userId": "u2", "username": "siti_aminah", "avatarUrl": "/api/avatar?u=u2", "vehicle": "mobil", "color": "blue", "phase": "queued", "paid": true, "isNpc": false },
+        { "id": "e3", "userId": "u3", "username": "andi", "avatarUrl": "/api/avatar?u=u3", "vehicle": "bus", "color": "green", "phase": "queued", "paid": false, "isNpc": false },
+        { "id": "e4", "userId": "npc1", "username": "Pak Budi", "avatarUrl": "", "vehicle": "motor", "color": "white", "phase": "queued", "paid": false, "isNpc": true },
+        { "id": "e5", "userId": "u5", "username": "namayangpanjang", "avatarUrl": "/api/avatar?u=u5", "vehicle": "mobil", "color": "white", "phase": "queued", "paid": false, "isNpc": false },
+        { "id": "e6", "userId": "u6", "username": "rina", "avatarUrl": "/api/avatar?u=u6", "vehicle": "motor", "color": "green", "phase": "queued", "paid": false, "isNpc": false }
+      ],
+      "waiting": 4
+    },
+    "vvip": {
+      "visible": [
+        { "id": "e7", "userId": "u7", "username": "sultan", "avatarUrl": "/api/avatar?u=u7", "vehicle": "vvip", "color": "gold", "phase": "at_gate", "paid": true, "isNpc": false }
+      ],
+      "waiting": 0
+    }
+  },
+  "fever": { "active": false, "likes": 320, "target": 500, "endsAt": null },
+  "muted": false,
+  "npcEnabled": true
+}

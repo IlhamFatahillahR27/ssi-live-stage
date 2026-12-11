@@ -12,8 +12,8 @@ Proyek ini dikerjakan paralel oleh dua AI. Baca [docs/ROADMAP.md](docs/ROADMAP.m
 | Pemilik | File |
 | --- | --- |
 | Track A | `server/**`, `scripts/**`, `client/src/pages/ControlView.jsx`, `client/src/components/control/**`, `client/src/utils/alertManager.js`, `docs/handoff/engine.md`, `README.md` |
-| Track B | `client/src/pages/StageView.jsx`, `client/src/components/stage/**`, `client/src/utils/audioManager.js`, `client/src/mocks/**`, `client/src/index.css`, konfigurasi Tailwind, `client/public/assets/**`, `client/package.json`, `docs/handoff/stage.md` |
-| Kontrak | `shared/**`, `client/src/App.jsx`, `client/src/main.jsx`, `client/vite.config.js`, `AGENTS.md`, bagian 5 roadmap |
+| Track B | `client/src/pages/StageView.jsx`, `client/src/components/stage/**`, `client/src/utils/audioManager.js`, `client/src/mocks/**`, `client/src/index.css`, `client/index.html`, konfigurasi Tailwind, `client/public/assets/**`, `client/package.json`, `client/package-lock.json`, `docs/handoff/stage.md` |
+| Kontrak | `shared/**`, `client/src/App.jsx`, `client/src/main.jsx`, `client/vite.config.js`, `package.json` (root), `.env.example`, `.gitignore`, `AGENTS.md`, bagian 5 roadmap |
 
 ## Aturan
 
