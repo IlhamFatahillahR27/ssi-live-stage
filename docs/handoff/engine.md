@@ -2,10 +2,11 @@
 
 ## Selesai
 
-Tahap 0, fondasi dan kontrak. Uji risiko belum tuntas:
+Tahap 0 selesai: fondasi, kontrak, dan uji risiko.
 
 - TikTok: `node scripts/probe-tiktok.js minedailydose_`. Akun uji harus sedang live. `chat`, `like`, `gift`, `follow`, dan `share` sudah diterima.
-- TTS: `node scripts/probe-tts.js`. TikTok LIVE Studio menolak URL lokal sebagai sumber Link, jadi diuji lewat window capture Chrome (jalur A). Hasil suaranya belum dikonfirmasi.
+- TTS: `node scripts/probe-tts.js`. TikTok LIVE Studio menolak URL lokal sebagai sumber Link, jadi diuji lewat window capture Chrome (jalur A). Suara bahasa Indonesia terdengar di Chrome dan masuk ke meter audio LIVE Studio.
+- Keputusan TTS: jalur A (Web Speech API di Chrome biasa). `/api/tts` tidak dibuat.
 - `new TikTokLiveConnection(username, {})`: argumen kedua wajib diisi pada versi 2.5.0, tanpa itu langsung crash.
 
 - `npm run setup` memasang dependency server dan client.
@@ -16,6 +17,7 @@ Tahap 0, fondasi dan kontrak. Uji risiko belum tuntas:
 
 Catatan pemakaian untuk Track B:
 
+- `/stage` tampil di Chrome biasa yang ditangkap lewat window capture, bukan sumber Link. Browser menahan audio sampai halaman diklik sekali, jadi sediakan tombol untuk mengaktifkan suara.
 - Impor kontrak dengan alias `@shared`, misalnya `import { PARIS } from '@shared/products.js'` dan `import state from '@shared/fixtures/state-update.json'`.
 - Socket cukup `io({ auth: { role: ROLES.STAGE } })`. Vite meneruskan `/socket.io` dan `/api` ke server.
 - Server belum mengirim `state:update`. Pakai fixtures untuk `/stage?mock=1`.
