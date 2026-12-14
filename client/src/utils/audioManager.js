@@ -93,12 +93,13 @@ export function getManlessPaymentMethod(entryId) {
  */
 export function normalizeTextForTts(text) {
   return String(text || '')
-    .replace(/\bVVIP\b/gi, 'vi vi aypi')
-    .replace(/\bVIP\b/gi, 'vi aypi')
+    // Pakai 'fi' (bukan 'vi' yang dibaca angka Romawi VI = 6 oleh Google TTS id-ID).
+    .replace(/\bVVIP\b/gi, 'fi fi aypi')
+    .replace(/\bVIP\b/gi, 'fi aypi')
     .replace(/\bQRIS\b/gi, 'kris')
     .replace(/\bE-?Money\b/gi, 'i mani')
     .replace(/\bPARIS\b/g, 'Paris')
-    .replace(/\bSSI\b/g, 'es es i')
+    .replace(/\bSSI\b/g, 'es es ii')
     .replace(/\s+/g, ' ')
     .trim();
 }
