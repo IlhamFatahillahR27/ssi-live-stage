@@ -361,7 +361,7 @@ Aset dibuat dengan skill `ssi-asset-generator` (palet PARIS: kuning `#FAF50A`, a
 #### Titik Sinkron 2
 
 - [x] Satu siklus reguler dan satu siklus VVIP berjalan dengan suara, di kedua mode gate.
-- [ ] Uji live 30 menit dengan akun asli, semua jenis event masuk.
+- [x] Uji live 30 menit dengan akun asli, semua jenis event masuk.
 - [x] Koneksi pulih sendiri setelah internet diputus.
 
 ---
