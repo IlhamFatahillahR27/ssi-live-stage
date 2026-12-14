@@ -8,13 +8,12 @@ import {
 
 /**
  * Kendaraan PARIS dengan avatar penonton tepat pada slot pengendara,
- * ditambah badge VVIP / label LUNAS jika berlaku.
+ * label username langsung di bawah avatar, serta badge VVIP / LUNAS jika berlaku.
  */
 export default function VehicleSprite({
   entry,
   scale = 1,
   labelOffsetY = 0,
-  labelShiftX = 0,
 }) {
   const { username, avatarUrl, vehicle, color, phase, paid, isNpc } = entry;
   const isVvip = vehicle === VEHICLES.VVIP;
@@ -29,9 +28,8 @@ export default function VehicleSprite({
   const avatarCenterY = (spec.avatar.cy / VEHICLE_VIEWBOX.height) * renderHeight;
   const avatarSize = Math.round((spec.avatar.r * 2 / VEHICLE_VIEWBOX.width) * renderWidth);
 
-  const isGiant = scale >= 2.2;
+  const isGiant = scale >= 3.0;
   const isHero = scale >= 1.4;
-  const isPaying = phase === PHASES.PAYING;
   const isExiting = phase === PHASES.EXITING;
 
   return (
@@ -41,63 +39,34 @@ export default function VehicleSprite({
       data-entry-id={entry.id}
       data-phase={phase}
     >
-      {/* Label username + badge di atas kendaraan */}
-      <div
-        className="pointer-events-none absolute left-1/2 z-30 flex flex-col items-center gap-1.5"
-        style={{
-          bottom: renderHeight + 6 + labelOffsetY,
-          transform: `translateX(calc(-50% + ${labelShiftX}px))`,
-        }}
-      >
-        {isVvip && (
-          <img
-            src="/assets/props/paris/badge-vvip.svg"
-            alt="VVIP"
-            className={`${isGiant ? 'h-11' : isHero ? 'h-9' : 'h-7'} w-auto drop-shadow-[0_3px_8px_rgba(250,245,10,0.6)]`}
-            draggable={false}
-          />
-        )}
-
-        {paid && (
-          <img
-            src="/assets/props/paris/label-paid.svg"
-            alt="LUNAS / DITRAKTIR"
-            className={`${isGiant ? 'h-11' : isHero ? 'h-9' : 'h-7'} w-auto drop-shadow-[0_3px_8px_rgba(16,185,129,0.55)]`}
-            draggable={false}
-          />
-        )}
-
-        {isPaying && !paid && (
-          <span
-            className={`rounded-full border-2 border-[#FAF50A] bg-[#1E242B]/95 font-black uppercase tracking-wider text-[#FAF50A] shadow-lg ${
-              isGiant
-                ? 'px-5 py-1 text-[17px]'
-                : isHero
-                  ? 'px-4 py-1 text-[15px]'
-                  : 'px-3 py-0.5 text-[12px]'
-            }`}
-          >
-            Sedang Bayar...
-          </span>
-        )}
-
+      {/* Badge VVIP & LUNAS di atas avatar (tanpa label "Sedang Bayar" karena sudah ada di bubble loket) */}
+      {(isVvip || paid) && (
         <div
-          className={`flex items-center gap-1.5 whitespace-nowrap rounded-full font-extrabold leading-tight shadow-lg ${
-            isGiant
-              ? 'px-5 py-1.5 text-[22px]'
-              : isHero
-                ? 'px-4 py-1 text-[18px]'
-                : 'px-3 py-0.5 text-[15px]'
-          } ${
-            isVvip
-              ? 'border-2 border-[#FAF50A] bg-[#18181B]/95 text-[#FAF50A]'
-              : 'border border-white/30 bg-[#141A22]/94 text-white'
-          }`}
-          style={{ maxWidth: isGiant ? 320 : isHero ? 240 : 190 }}
+          className="pointer-events-none absolute z-30 flex -translate-x-1/2 flex-col items-center gap-1"
+          style={{
+            left: avatarCenterX,
+            bottom: renderHeight - (avatarCenterY - avatarSize / 2) + 8 + labelOffsetY,
+          }}
         >
-          <span className="truncate">{username}</span>
+          {isVvip && (
+            <img
+              src="/assets/props/paris/badge-vvip.svg"
+              alt="VVIP"
+              className={`${isGiant ? 'h-10' : isHero ? 'h-8' : 'h-6'} w-auto drop-shadow-[0_3px_8px_rgba(250,245,10,0.6)]`}
+              draggable={false}
+            />
+          )}
+
+          {paid && (
+            <img
+              src="/assets/props/paris/label-paid.svg"
+              alt="LUNAS / DITRAKTIR"
+              className={`${isGiant ? 'h-10' : isHero ? 'h-8' : 'h-6'} w-auto drop-shadow-[0_3px_8px_rgba(16,185,129,0.55)]`}
+              draggable={false}
+            />
+          )}
         </div>
-      </div>
+      )}
 
       {/* Sprite kendaraan SVG */}
       <img
@@ -125,6 +94,34 @@ export default function VehicleSprite({
           showLabel={false}
         />
       </div>
+
+      {/* Label username langsung di BAWAH avatar pengendara */}
+      {username && (
+        <div
+          className="pointer-events-none absolute z-30 -translate-x-1/2"
+          style={{
+            left: avatarCenterX,
+            top: avatarCenterY + avatarSize / 2 + (isGiant ? 8 : 5),
+          }}
+        >
+          <div
+            className={`flex items-center whitespace-nowrap rounded-full font-extrabold leading-tight shadow-lg ${
+              isGiant
+                ? 'px-4 py-1 text-[21px]'
+                : isHero
+                  ? 'px-3 py-0.5 text-[16px]'
+                  : 'px-2.5 py-0.5 text-[13px]'
+            } ${
+              isVvip
+                ? 'border-2 border-[#FAF50A] bg-[#18181B]/95 text-[#FAF50A]'
+                : 'border border-white/35 bg-[#141A22]/94 text-white'
+            }`}
+            style={{ maxWidth: isGiant ? 280 : isHero ? 200 : 145 }}
+          >
+            <span className="truncate">{username}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

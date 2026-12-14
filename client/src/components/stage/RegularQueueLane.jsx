@@ -2,35 +2,34 @@ import { PHASES, VEHICLES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
 import VehicleSprite from './VehicleSprite.jsx';
 
-// Skala kendaraan terdepan (slot 0) dinormalisasi per tipe agar semua jenis kendaraan
-// tampil besar penuh (lebar ~700–740px, tinggi ~440–468px) menimpa tepi kiri-bawah pos,
-// namun tetap memberi ruang jelas agar wajah petugas operator & layar manless tetap terlihat utuh.
+// Skala kendaraan terdepan (slot 0) dibuat tinggi penuh (~535–555px) mengikuti referensi kotak biru,
+// menimpa sisi kiri-bawah pos parkir tanpa menutupi wajah petugas operator maupun layar QRIS.
 const FRONT_SCALE_BY_VEHICLE = {
-  [VEHICLES.MOTOR]: 4.25,
-  [VEHICLES.MOBIL]: 3.9,
-  [VEHICLES.BUS]: 3.55,
-  [VEHICLES.VVIP]: 3.4,
+  [VEHICLES.MOTOR]: 5.15,
+  [VEHICLES.MOBIL]: 4.65,
+  [VEHICLES.BUS]: 4.2,
+  [VEHICLES.VVIP]: 4.0,
 };
 
 const QUEUE_SLOTS = [
-  { x: 1130, scale: 4.25, top: 1048, labelOffsetY: 6 },
-  { x: 540, scale: 1.92, top: 1020, labelOffsetY: 40 },
-  { x: 368, scale: 1.62, top: 1008, labelOffsetY: 6 },
-  { x: 238, scale: 1.4, top: 998, labelOffsetY: 36 },
-  { x: 138, scale: 1.24, top: 990, labelOffsetY: 6 },
-  { x: 56, scale: 1.1, top: 984, labelOffsetY: 30 },
+  { x: 1035, scale: 5.0, top: 1054, labelOffsetY: 0 },
+  { x: 485, scale: 1.85, top: 1018, labelOffsetY: 6 },
+  { x: 332, scale: 1.56, top: 1006, labelOffsetY: 4 },
+  { x: 215, scale: 1.36, top: 996, labelOffsetY: 4 },
+  { x: 122, scale: 1.2, top: 988, labelOffsetY: 4 },
+  { x: 50, scale: 1.06, top: 982, labelOffsetY: 4 },
 ];
 
 function getFrontSlotX(phase) {
-  if (phase === PHASES.EXITING) return 1575;
-  if (phase === PHASES.AT_GATE || phase === PHASES.PAYING) return 1175;
+  if (phase === PHASES.EXITING) return 1560;
+  if (phase === PHASES.AT_GATE || phase === PHASES.PAYING) return 1072;
   return QUEUE_SLOTS[0].x;
 }
 
 /**
  * Jalur antrean kendaraan reguler pada kanvas 16:9.
- * Kendaraan paling depan tampil sangat besar tepat di depan pos parkir (menimpa sisi kiri-bawah pos)
- * dan berhenti tepat di depan ujung lengan barrier gate tampak samping.
+ * Kendaraan paling depan tampil tinggi & besar menimpa tepi kiri-bawah pos parkir
+ * sambil menjaga petugas operator & layar manless tetap terlihat utuh.
  */
 export default function RegularQueueLane({ regularLane }) {
   const visible = (regularLane?.visible || []).slice(0, PARIS.rules.maxVisible.regular);
@@ -43,15 +42,6 @@ export default function RegularQueueLane({ regularLane }) {
         className="absolute rounded-full bg-white/90 shadow-[0_0_14px_rgba(255,255,255,0.4)]"
         style={{ left: 1476, top: 932, width: 12, height: 112 }}
       />
-
-      {/* Marka panah keluar di tengah aspal */}
-      <div
-        className="absolute flex items-center gap-2 opacity-25"
-        style={{ left: 700, top: 888 }}
-      >
-        <div className="h-3 w-24 rounded-full bg-white" />
-        <div className="h-0 w-0 border-y-[14px] border-l-[24px] border-y-transparent border-l-white" />
-      </div>
 
       {/* Kendaraan Antrean Reguler */}
       {visible.map((entry, idx) => {
@@ -79,7 +69,6 @@ export default function RegularQueueLane({ regularLane }) {
                 entry={entry}
                 scale={scale}
                 labelOffsetY={slot.labelOffsetY}
-                labelShiftX={isFront ? -84 : 0}
               />
             </div>
           </div>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { GATE_MODES, PHASES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
+import CloudSpeechBubble from './CloudSpeechBubble.jsx';
 
 function getOperatorSprite(phase) {
   switch (phase) {
@@ -38,13 +39,13 @@ function getOperatorDialog(frontEntry) {
     }
     return {
       tone: 'yellow',
-      text: `Sebentar ya ${name}, saya proses pembayarannya...`,
+      text: `Sebentar ya ${name}, saya proses bayarnya...`,
     };
   }
   if (frontEntry.phase === PHASES.EXITING) {
     return {
       tone: 'green',
-      text: `Sudah lunas ${name}! Hati-hati di jalan ya 👍`,
+      text: `Sudah lunas ${name}! Hati-hati di jalan 👍`,
     };
   }
   return {
@@ -53,9 +54,48 @@ function getOperatorDialog(frontEntry) {
   };
 }
 
+function getManlessDialog(frontEntry) {
+  if (!frontEntry) {
+    return {
+      tone: 'neutral',
+      text: 'SISTEM SIAGA. SILAKAN MAJU KE GATE.',
+    };
+  }
+  if (frontEntry.phase === PHASES.AT_GATE) {
+    return {
+      tone: 'yellow',
+      text: 'SILAKAN SCAN QRIS ATAU TEMPEL E-MONEY.',
+    };
+  }
+  if (frontEntry.phase === PHASES.PAYING) {
+    if (frontEntry.paid) {
+      return {
+        tone: 'green',
+        text: 'TARIF LUNAS DITRAKTIR. MEMBUKA PALANG.',
+      };
+    }
+    return {
+      tone: 'yellow',
+      text: 'MEMPROSES TRANSAKSI. MOHON TUNGGU.',
+    };
+  }
+  if (frontEntry.phase === PHASES.EXITING) {
+    return {
+      tone: 'green',
+      text: 'TRANSAKSI BERHASIL. SILAKAN MELAJU.',
+    };
+  }
+  return {
+    tone: 'neutral',
+    text: 'HARAP ANTRE. MENUNGGU KENDARAAN DEPAN.',
+  };
+}
+
 /**
- * Pos Parkir Close-Up berdiri agak mundur di tepi belakang jalan (alas bawah di y ≈ 776,
- * di belakang jalur kendaraan & jauh di atas alas barrier gate depan di y ≈ 1045).
+ * Pos Parkir Close-Up (Operator & Manless) berdiri dekat di belakang barrier gate depan.
+ * Kedua mode memiliki CloudSpeechBubble bergaya awan komik di kanan atas pos:
+ * - Operator: bahasa percakapan manusia yang ramah.
+ * - Manless: bahasa pengumuman mesin parkir otomatis.
  */
 export default function GateStation({ gateMode, frontEntry }) {
   const [parisLogoError, setParisLogoError] = useState(false);
@@ -78,31 +118,12 @@ export default function GateStation({ gateMode, frontEntry }) {
         style={{ left: 1218, top: 124, width: 468, height: 800 }}
         data-gate-station="operator"
       >
-        {/* Gelembung percakapan relevan di sisi KANAN ATAS petugas operator */}
-        {dialog && (
-          <div
-            className={`animate-pip-enter absolute -right-[205px] top-[76px] z-50 w-[332px] rounded-3xl border-[4px] px-5 py-3 shadow-[0_14px_32px_rgba(0,0,0,0.55)] ${
-              dialog.tone === 'green'
-                ? 'border-[#1E242B] bg-[#10B981] text-white'
-                : dialog.tone === 'yellow'
-                  ? 'border-[#1E242B] bg-[#FAF50A] text-[#1E242B]'
-                  : 'border-[#1E242B] bg-white text-[#1E242B]'
-            }`}
-          >
-            <p className="text-[19px] font-black leading-snug tracking-tight">
-              {dialog.text}
-            </p>
-            <div
-              className={`absolute -bottom-3 left-10 h-6 w-6 rotate-45 border-b-[4px] border-r-[4px] ${
-                dialog.tone === 'green'
-                  ? 'border-[#1E242B] bg-[#10B981]'
-                  : dialog.tone === 'yellow'
-                    ? 'border-[#1E242B] bg-[#FAF50A]'
-                    : 'border-[#1E242B] bg-white'
-              }`}
-            />
-          </div>
-        )}
+        {/* Gelembung awan komik di sisi KANAN ATAS petugas operator */}
+        <CloudSpeechBubble
+          text={dialog.text}
+          tone={dialog.tone}
+          className="absolute -right-[218px] -top-[28px] z-50"
+        />
 
         {/* Atap Kanopi Pos Parkir */}
         <div className="relative mx-auto w-[458px]">
@@ -178,19 +199,29 @@ export default function GateStation({ gateMode, frontEntry }) {
           </div>
         </div>
 
-        {/* Alas Trotoar/Pulau Beton di bawah Pos */}
+        {/* Alas Pulau Beton di bawah Pos */}
         <div className="mx-auto -mt-1 h-4 w-[458px] rounded-b-xl border-x-[3px] border-b-[3px] border-[#1E242B] bg-[#475569] shadow-[0_8px_18px_rgba(0,0,0,0.55)]" />
       </div>
     );
   }
 
-  // ==================== MODE MANLESS (RECESSED DI TEPI BELAKANG JALAN) ====================
+  // ==================== MODE MANLESS ====================
+  const machineDialog = getManlessDialog(frontEntry);
+
   return (
     <div
       className="pointer-events-none absolute z-[26] select-none"
       style={{ left: 1226, top: 122, width: 444, height: 804 }}
       data-gate-station="manless"
     >
+      {/* Gelembung awan komik pengumuman bahasa mesin di kanan atas kiosk Manless */}
+      <CloudSpeechBubble
+        text={machineDialog.text}
+        tone={machineDialog.tone}
+        isMachine
+        className="absolute -right-[242px] -top-[58px] z-50"
+      />
+
       {/* Lampu Status LED di Atas Mesin */}
       <div className="mx-auto mb-1 flex h-8 w-52 items-center justify-center rounded-t-2xl border-[3px] border-[#1E242B] bg-[#1E242B]">
         <div
