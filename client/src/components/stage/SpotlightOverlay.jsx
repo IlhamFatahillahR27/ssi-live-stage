@@ -63,38 +63,26 @@ export default function SpotlightOverlay({
 
               {/* Informasi Gift & Pesan */}
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-full px-3 py-0.5 text-[12px] font-black uppercase tracking-wider ${
-                      spotlight.isBigSpender
-                        ? 'bg-gradient-to-r from-[#FAF50A] to-[#10B981] text-[#111827]'
-                        : 'bg-[#FAF50A] text-[#18181B]'
-                    }`}
-                  >
-                    {spotlight.isBigSpender
-                      ? '👑 BIG SPENDER • TRAKTIR 1 BATCH'
-                      : '★ SPOTLIGHT • GATE VVIP'}
-                  </span>
+                <div className="flex items-center gap-2.5">
+                  <div className="min-w-0 flex-1 truncate text-[28px] font-black leading-tight tracking-tight text-white drop-shadow">
+                    {spotlight.username}
+                  </div>
 
-                  <span className="rounded-full border border-[#FAF50A]/70 bg-[#FAF50A]/15 px-2.5 py-0.5 text-[13px] font-black text-[#FAF50A]">
+                  <span className="shrink-0 rounded-full border border-[#FAF50A]/70 bg-[#FAF50A]/15 px-3 py-0.5 text-[14px] font-black text-[#FAF50A]">
                     +{spotlight.coins} COIN
                   </span>
 
                   {pendingCount > 0 && (
-                    <span className="ml-auto rounded-full border border-white/25 bg-black/50 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200">
+                    <span className="shrink-0 rounded-full border border-white/25 bg-black/50 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200">
                       +{pendingCount} antre
                     </span>
                   )}
                 </div>
 
-                <div className="mt-1.5 truncate text-[28px] font-black leading-tight tracking-tight text-white drop-shadow">
-                  {spotlight.username}
-                </div>
-
-                <p className="mt-0.5 text-[15px] font-bold text-amber-100/95">
+                <p className="mt-1 text-[15px] font-bold text-amber-100/95">
                   {spotlight.isBigSpender
                     ? 'Semua kendaraan di layar langsung LUNAS & bebas melaju!'
-                    : 'Melaju lewat Jalur VVIP bebas antre di PARIS!'}
+                    : 'Melaju lewat Jalur VVIP di PARIS!'}
                 </p>
               </div>
             </div>

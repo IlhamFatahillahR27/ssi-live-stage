@@ -80,16 +80,13 @@ export default function VvipOverlay({
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
-              {waiting > 0 && (
+            {waiting > 0 && (
+              <div className="flex items-center gap-2">
                 <span className="rounded-full border border-[#FAF50A] bg-[#FAF50A]/15 px-3 py-0.5 text-[14px] font-black text-[#FAF50A]">
                   +{waiting} menunggu
                 </span>
-              )}
-              <span className="rounded-full bg-[#FAF50A] px-3 py-0.5 text-[13px] font-black uppercase tracking-wider text-[#18181B]">
-                BEBAS ANTRE
-              </span>
-            </div>
+              </div>
+            )}
           </div>
 
           {/* Viewport 16:9 yang menskalakan scene penuh 1920×1080 persis seperti jalur reguler */}
@@ -272,7 +269,7 @@ export default function VvipOverlay({
                               : 'VVIP ACCESS'}
                         </div>
                         <div className="mt-1.5 rounded-full bg-[#FAF50A] px-4 py-1 text-[14px] font-black uppercase text-[#18181B]">
-                          {isBarrierOpen ? 'PALANG VVIP TERBUKA' : 'BEBAS ANTRE • GRATIS'}
+                          {isBarrierOpen ? 'PALANG VVIP TERBUKA' : 'AKSES PRIORITAS'}
                         </div>
                       </div>
 

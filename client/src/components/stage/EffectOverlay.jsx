@@ -110,7 +110,7 @@ export default function EffectOverlay({
   }, [confettiSignal]);
 
   const bannerLeft = hasVvipOverlay ? 816 : 620;
-  const bannerTop = hasActiveSpotlight ? 202 : 28;
+  const bannerTop = hasActiveSpotlight ? 174 : 28;
 
   return (
     <div className="pointer-events-none absolute inset-0 z-[58] overflow-hidden select-none">
