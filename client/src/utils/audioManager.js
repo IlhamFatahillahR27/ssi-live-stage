@@ -88,13 +88,14 @@ export function getManlessPaymentMethod(entryId) {
 }
 
 /**
- * Menormalkan singkatan/istilah agar pelafalan Web Speech API (`id-ID`) terdengar jelas
- * dan tidak tertelan (terutama `VVIP`, `PARIS`, `QRIS`, `E-Money`).
+ * Menormalkan singkatan/istilah agar pelafalan Web Speech API (`id-ID`) terdengar natural,
+ * lancar (tanpa jeda koma patah-patah), dan tidak tertelan.
  */
 export function normalizeTextForTts(text) {
   return String(text || '')
-    .replace(/\bVVIP\b/gi, 'vi, vi, ai, pi')
-    .replace(/\bQRIS\b/gi, 'kyuris')
+    .replace(/\bVVIP\b/gi, 'vi vi aypi')
+    .replace(/\bVIP\b/gi, 'vi aypi')
+    .replace(/\bQRIS\b/gi, 'kris')
     .replace(/\bE-?Money\b/gi, 'i mani')
     .replace(/\bPARIS\b/g, 'Paris')
     .replace(/\bSSI\b/g, 'es es i')
@@ -322,11 +323,11 @@ export function createAudioManager() {
       const utterance = new SpeechSynthesisUtterance(spokenText);
       utterance.lang = PARIS.tts.lang;
       if (currentTheme === THEMES.RUMAH_SAKIT) {
-        utterance.rate = next.priority === TTS_PRIORITY.VVIP ? 0.92 : 0.96;
-        utterance.pitch = 0.98;
+        utterance.rate = next.priority === TTS_PRIORITY.VVIP ? 0.96 : 0.98;
+        utterance.pitch = 0.99;
         utterance.volume = 0.92;
       } else {
-        utterance.rate = next.priority === TTS_PRIORITY.VVIP ? 0.94 : 1.06;
+        utterance.rate = next.priority === TTS_PRIORITY.VVIP ? 1.0 : 1.05;
         utterance.pitch = 1.0;
         utterance.volume = 1.0;
       }
