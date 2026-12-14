@@ -140,12 +140,12 @@ export default function StageView() {
           frontEntry={frontRegular}
         />
 
-        {/* Barrier Gate Tampak Samping Asli (Area Kanan Bawah ~12%) */}
+        {/* Barrier Gate Tampak Samping Asli (diperbesar seukuran kendaraan & pos, overlap di kanan bawah) */}
         <SideBarrierGate
           variant="regular"
           isOpen={isRegularBarrierOpen}
           className="absolute z-[45]"
-          style={{ left: 1648, top: 486, width: 278, height: 576 }}
+          style={{ left: 1516, top: 246, width: 410, height: 825 }}
         />
 
         {/* Tombol sekali klik untuk membuka izin audio Chrome (window capture TikTok LIVE Studio) */}

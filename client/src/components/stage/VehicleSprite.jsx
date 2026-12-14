@@ -28,6 +28,7 @@ export default function VehicleSprite({
   const avatarCenterY = (spec.avatar.cy / VEHICLE_VIEWBOX.height) * renderHeight;
   const avatarSize = Math.round((spec.avatar.r * 2 / VEHICLE_VIEWBOX.width) * renderWidth);
 
+  const isGiant = scale >= 2.2;
   const isHero = scale >= 1.4;
   const isPaying = phase === PHASES.PAYING;
   const isExiting = phase === PHASES.EXITING;
@@ -48,7 +49,7 @@ export default function VehicleSprite({
           <img
             src="/assets/props/paris/badge-vvip.svg"
             alt="VVIP"
-            className={`${isHero ? 'h-9' : 'h-7'} w-auto drop-shadow-[0_3px_8px_rgba(250,245,10,0.6)]`}
+            className={`${isGiant ? 'h-11' : isHero ? 'h-9' : 'h-7'} w-auto drop-shadow-[0_3px_8px_rgba(250,245,10,0.6)]`}
             draggable={false}
           />
         )}
@@ -57,7 +58,7 @@ export default function VehicleSprite({
           <img
             src="/assets/props/paris/label-paid.svg"
             alt="LUNAS / DITRAKTIR"
-            className={`${isHero ? 'h-9' : 'h-7'} w-auto drop-shadow-[0_3px_8px_rgba(16,185,129,0.55)]`}
+            className={`${isGiant ? 'h-11' : isHero ? 'h-9' : 'h-7'} w-auto drop-shadow-[0_3px_8px_rgba(16,185,129,0.55)]`}
             draggable={false}
           />
         )}
@@ -65,7 +66,11 @@ export default function VehicleSprite({
         {isPaying && !paid && (
           <span
             className={`rounded-full border-2 border-[#FAF50A] bg-[#1E242B]/95 font-black uppercase tracking-wider text-[#FAF50A] shadow-lg ${
-              isHero ? 'px-4 py-1 text-[15px]' : 'px-3 py-0.5 text-[12px]'
+              isGiant
+                ? 'px-5 py-1 text-[17px]'
+                : isHero
+                  ? 'px-4 py-1 text-[15px]'
+                  : 'px-3 py-0.5 text-[12px]'
             }`}
           >
             Sedang Bayar...
@@ -74,13 +79,17 @@ export default function VehicleSprite({
 
         <div
           className={`flex items-center gap-1.5 whitespace-nowrap rounded-full font-extrabold leading-tight shadow-lg ${
-            isHero ? 'px-4 py-1 text-[19px]' : 'px-3 py-0.5 text-[15px]'
+            isGiant
+              ? 'px-5 py-1.5 text-[22px]'
+              : isHero
+                ? 'px-4 py-1 text-[18px]'
+                : 'px-3 py-0.5 text-[15px]'
           } ${
             isVvip
               ? 'border-2 border-[#FAF50A] bg-[#18181B]/95 text-[#FAF50A]'
               : 'border border-white/30 bg-[#141A22]/94 text-white'
           }`}
-          style={{ maxWidth: isHero ? 260 : 190 }}
+          style={{ maxWidth: isGiant ? 320 : isHero ? 240 : 190 }}
         >
           <span className="truncate">{username}</span>
         </div>
@@ -92,8 +101,8 @@ export default function VehicleSprite({
         alt={`${vehicle} ${username}`}
         className={`h-full w-full object-contain transition-transform duration-300 ${
           isExiting
-            ? 'drop-shadow-[0_0_20px_rgba(16,185,129,0.5)]'
-            : 'drop-shadow-[0_10px_16px_rgba(0,0,0,0.5)]'
+            ? 'drop-shadow-[0_0_24px_rgba(16,185,129,0.5)]'
+            : 'drop-shadow-[0_12px_18px_rgba(0,0,0,0.52)]'
         }`}
         draggable={false}
       />
