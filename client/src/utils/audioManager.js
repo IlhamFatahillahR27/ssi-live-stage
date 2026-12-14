@@ -88,6 +88,21 @@ export function getManlessPaymentMethod(entryId) {
 }
 
 /**
+ * Menormalkan singkatan/istilah agar pelafalan Web Speech API (`id-ID`) terdengar jelas
+ * dan tidak tertelan (terutama `VVIP`, `PARIS`, `QRIS`, `E-Money`).
+ */
+export function normalizeTextForTts(text) {
+  return String(text || '')
+    .replace(/\bVVIP\b/gi, 'vi, vi, ai, pi')
+    .replace(/\bQRIS\b/gi, 'kyuris')
+    .replace(/\bE-?Money\b/gi, 'i mani')
+    .replace(/\bPARIS\b/g, 'Paris')
+    .replace(/\bSSI\b/g, 'es es i')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Merangkai teks TTS dari template PARIS.tts sesuai jenis stage:effect.
  */
 export function formatEffectTtsText(effect) {
@@ -270,6 +285,25 @@ export function createAudioManager() {
     });
   }
 
+  function applyTtsDucking(ducked) {
+    const duckFactor = ducked ? 0.38 : 1;
+    activePlaybackEntries.forEach((entry) => {
+      if (entry.stopped || !entry.howl.playing(entry.id)) return;
+      if (entry.channel !== 'gift' && entry.channel !== FEVER_LOOP_CHANNEL) return;
+      const baseTarget = Math.max(
+        0,
+        Math.min(1, entry.baseVolume * getThemeVolumeMultiplier(currentTheme, entry.key)),
+      );
+      const nextVol = baseTarget * duckFactor;
+      const curVol =
+        typeof entry.howl.volume(entry.id) === 'number'
+          ? entry.howl.volume(entry.id)
+          : entry.volume;
+      entry.volume = nextVol;
+      entry.howl.fade(curVol, nextVol, ducked ? 140 : 280, entry.id);
+    });
+  }
+
   function pumpTts() {
     if (muted || !unlocked || isSpeaking) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -278,20 +312,21 @@ export function createAudioManager() {
     if (ttsQueue.length === 0) return;
 
     const next = ttsQueue.shift();
-    if (!next?.text) {
+    const spokenText = normalizeTextForTts(next?.text);
+    if (!spokenText) {
       pumpTts();
       return;
     }
 
     try {
-      const utterance = new SpeechSynthesisUtterance(next.text);
+      const utterance = new SpeechSynthesisUtterance(spokenText);
       utterance.lang = PARIS.tts.lang;
       if (currentTheme === THEMES.RUMAH_SAKIT) {
-        utterance.rate = 0.96;
+        utterance.rate = next.priority === TTS_PRIORITY.VVIP ? 0.92 : 0.96;
         utterance.pitch = 0.98;
-        utterance.volume = 0.88;
+        utterance.volume = 0.92;
       } else {
-        utterance.rate = next.priority === TTS_PRIORITY.VVIP ? 1.04 : 1.08;
+        utterance.rate = next.priority === TTS_PRIORITY.VVIP ? 0.94 : 1.06;
         utterance.pitch = 1.0;
         utterance.volume = 1.0;
       }
@@ -302,14 +337,24 @@ export function createAudioManager() {
       }
 
       isSpeaking = true;
+      const shouldDuck = next.priority <= TTS_PRIORITY.FOLLOW;
+      if (shouldDuck) {
+        applyTtsDucking(true);
+      }
 
       const finish = () => {
         if (!isSpeaking) return;
         clearWatchdog();
         isSpeaking = false;
+        if (shouldDuck && ttsQueue.length === 0) {
+          applyTtsDucking(false);
+        }
         // Jeda singkat 120ms agar kalimat terdengar alami dan tidak saling menabrak.
         setTimeout(() => {
           pumpTts();
+          if (!isSpeaking) {
+            applyTtsDucking(false);
+          }
         }, 120);
       };
 
@@ -317,7 +362,7 @@ export function createAudioManager() {
       utterance.onerror = finish;
 
       // Safety watchdog: Chrome Web Speech kadang tidak menembakkan onend.
-      const maxDurationMs = Math.min(14000, Math.max(5500, next.text.length * 145));
+      const maxDurationMs = Math.min(14000, Math.max(5500, spokenText.length * 155));
       clearWatchdog();
       activeWatchdog = setTimeout(() => {
         try {
@@ -332,6 +377,7 @@ export function createAudioManager() {
     } catch {
       clearWatchdog();
       isSpeaking = false;
+      applyTtsDucking(false);
     }
   }
 

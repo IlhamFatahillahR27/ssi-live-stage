@@ -265,18 +265,6 @@ export default function StageView() {
           </svg>
         </div>
 
-        {/* Rambu Zona Tenang khusus Tema Rumah Sakit (tanpa suara keras/klakson) */}
-        {isCalmTheme && (
-          <div
-            className="pointer-events-none absolute z-[24] flex items-center gap-2 rounded-full border-2 border-teal-300/75 bg-[#0D232A]/90 px-3.5 py-1 text-[12px] font-black tracking-wide text-teal-100 shadow-lg"
-            style={{ left: 374, top: 478 }}
-            data-hospital-calm-sign="true"
-          >
-            <span>🏥</span>
-            <span>ZONA TENANG • TANPA KLAKSON</span>
-          </div>
-        )}
-
         {/* Overlay PiP Jalur VVIP di Kiri Atas (otomatis turun saat Spotlight aktif agar tidak bertabrakan) */}
         <VvipOverlay
           vvipLane={vvipLane}

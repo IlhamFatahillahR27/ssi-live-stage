@@ -22,7 +22,8 @@ Selesai dan berhenti di **Titik Sinkron 3**.
 - **Background Tema Kampus & Tema Rumah Sakit (`client/public/assets/backgrounds/paris/`):**
   - `kampus.webp` (`1920×1080`, ~98 KB): ilustrasi 2D flat vector nuansa kampus mahasiswa (gedung fakultas, gapura kampus, perpustakaan kaca, rak sepeda, bangku taman, pohon rindang), selaras piksel dengan `ruko.webp`.
   - `rumah-sakit.webp` (`1920×1080`, ~85 KB): ilustrasi 2D flat vector rumah sakit modern bernuansa tenang (putih/biru es/teal, ikon palang medis tanpa teks, taman rapi), selaras piksel dengan `ruko.webp`.
-  - **Profil Tenang Tema Rumah Sakit:** saat `setup.theme === 'rumah-sakit'`, `audioManager.setTheme('rumah-sakit')` otomatis meredam kerasnya suara kendaraan (`motor`/`mobil`/`bus` ke ~25–28% volume) & SFX heboh (`feverStart`/`inFeverMode`/`bigSpender` ke ~48–55%), menurunkan tempo TTS ke `0.96` (volume `0.88`), menampilkan rambu `🏥 ZONA TENANG • TANPA KLAKSON` di panggung, melembutkan efek visual Fever Mode ke palet teal-sejuk, dan menyesuaikan sapaan petugas di `GateStation.jsx`.
+  - **Profil Tenang Tema Rumah Sakit:** saat `setup.theme === 'rumah-sakit'`, `audioManager.setTheme('rumah-sakit')` otomatis meredam kerasnya suara kendaraan (`motor`/`mobil`/`bus` ke ~25–28% volume) & SFX heboh (`feverStart`/`inFeverMode`/`bigSpender` ke ~48–55%), menurunkan tempo TTS ke `0.96` (`0.92` untuk VVIP), melembutkan efek visual Fever Mode ke palet teal-sejuk, dan menyesuaikan sapaan petugas di `GateStation.jsx`.
+  - **Kejelasan Pelafalan TTS VVIP (`audioManager.js`, `useStageDirector.js`):** normalisasi fonetik otomatis (`VVIP` → `vi, vi, ai, pi`, `PARIS` → `Paris`, `QRIS` → `kyuris`, `E-Money` → `i mani`), tempo khusus VVIP lebih tegas (`rate: 0.94`), jeda `380ms` setelah intro fanfare `giftVip`/`bigSpender`, serta *audio ducking* sementara pada channel `gift` & `fever-loop` selama TTS VVIP/Follow berbicara.
   - `VvipOverlay.jsx` kini mereset `bgError` saat `backgroundUrl` berganti tema agar latar PiP selalu ikut berubah.
 - **Mock Server & Panel Uji Tahap 3B (`client/src/mocks/mockStageServer.js`, `MockControlsBar.jsx`):**
   - Menambahkan pemilih 3 tema (`Ruko`, `Kampus`, `RS (Tenang)`) untuk menguji seluruh **6 kombinasi (3 tema × 2 mode gate)**, serta tombol uji **★ Follow Baru**, **↗ Share Live**, **❤ +120 Like**, **⚡ Palang Kilat**, **🤖 NPC Depan**, dan **📢 Pengumuman**.
@@ -39,7 +40,17 @@ Selesai dan berhenti di **Titik Sinkron 3**.
 ## Butuh dari track lain
 
 1. **Masukkan 8 variasi teks pengumuman per tema ke `shared/products.js` saat Titik Sinkron 3** (lihat daftar usulan di bawah, sesuai `docs/ROADMAP.md` baris 390).
-2. *(Lanjutan diskusi fitur opsional setelah sinkron, jika disetujui)*:
+2. **Akumulasi Gift Coin per User dalam 1 Sesi Live — Opsi 1 (Disetujui Pengguna):**
+   - Pengguna menginginkan gift kecil yang dikirim bertahap dalam 1 sesi live (mis. gift 1-an coin berkali-kali secara terpisah) tetap diakumulasi per `userId` agar penonton bisa terkejut naik ke barisan VVIP / Big Spender.
+   - **Aturan Opsi 1 (Berjenjang per siklus 100 coin):**
+     - Server menyimpan total akumulasi coin per `userId` sepanjang 1 sesi live (reset saat sesi live baru / disconnect-connect ulang).
+     - Selama akumulasi masih `1–19` coin: tetap memicu efek **Tip** reguler.
+     - Begitu akumulasi melewati/mencapai **`vvipMin` (20 coin)** pada siklus ini (dan belum memicu VVIP di siklus ini): langsung naik ke **Jalur VVIP** + **Spotlight** + **Traktir depan** (seperti gift 20–99 coin).
+     - Akumulasi terus berlanjut dari `20` menuju `100` (gift kecil berikutnya tetap dihitung sebagai Tip sekaligus menambah akumulasi user tersebut).
+     - Begitu akumulasi mencapai **`batchMin` (100 coin)**: langsung memicu **Big Spender** (VVIP + **Spotlight** + **Traktir 1 Batch** + konfeti), lalu counter akumulasi user tersebut dikurangi 100 (`total = total % 100`, status VVIP siklus direset) sehingga sisa berlebih tetap dihitung untuk siklus berikutnya.
+     - Jika sekali kirim langsung `≥ 100` coin: langsung Big Spender dan sisa berlebih tetap dihitung (`(prev + coins) % 100`).
+     - Untuk Stage (Track B), `stage:effect` `spotlight` / `tip` tidak wajib mengubah skema kontrak (`data.coins` cukup mengirim nilai yang relevan — mis. total akumulasi yang tercapai saat memicu VVIP/Big Spender agar kartu Spotlight menampilkan angka ≥20 / ≥100 dengan benar!).
+3. *(Lanjutan diskusi fitur opsional setelah sinkron, jika disetujui)*:
    - Fitur pejalan kaki dari komentar non-`1–3` saat sepi (`chat_walker`), filter judol/promosi di `/control`, dan tombol toggle TTS di panel kontrol (detail di bagian Usulan perubahan kontrak).
 
 ## Usulan perubahan kontrak

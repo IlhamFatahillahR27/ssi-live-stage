@@ -13,6 +13,7 @@ const TREATED_HIGHLIGHT_MS = 3600;
 const FOLLOW_DURATION_MS = 4200;
 const SHARE_DURATION_MS = 3200;
 const ANNOUNCEMENT_BANNER_MS = 6200;
+const VVIP_TTS_DELAY_MS = 380;
 
 /**
  * Mengorkestrasi efek audio (Howler SFX + TTS Queue), antrean Spotlight,
@@ -42,6 +43,7 @@ export function useStageDirector({ stageState, enabled = true }) {
   const followTimersRef = useRef(new Map());
   const shareTimersRef = useRef(new Map());
   const treatedTimersRef = useRef(new Map());
+  const delayedTtsTimersRef = useRef(new Set());
   const idCounterRef = useRef(1);
   const lastGiftSfxAtRef = useRef(0);
 
@@ -90,6 +92,8 @@ export function useStageDirector({ stageState, enabled = true }) {
       shareTimersRef.current.clear();
       treatedTimersRef.current.forEach((timer) => clearTimeout(timer));
       treatedTimersRef.current.clear();
+      delayedTtsTimersRef.current.forEach((timer) => clearTimeout(timer));
+      delayedTtsTimersRef.current.clear();
       audioManager.stopAll();
     };
   }, [enabled]);
@@ -414,7 +418,12 @@ export function useStageDirector({ stageState, enabled = true }) {
             audioManager.playSfx('giftVip', { channel: 'gift' });
           }
           lastGiftSfxAtRef.current = Date.now();
-          audioManager.speakEffect(effect);
+          // Beri jeda singkat agar intro fanfare lewat dulu sebelum TTS VVIP berbicara dengan ducking.
+          const ttsTimer = setTimeout(() => {
+            delayedTtsTimersRef.current.delete(ttsTimer);
+            audioManager.speakEffect(effect);
+          }, VVIP_TTS_DELAY_MS);
+          delayedTtsTimersRef.current.add(ttsTimer);
           enqueueSpotlight(effect);
           break;
         }
