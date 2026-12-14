@@ -8,16 +8,33 @@ function clone(obj) {
 
 const PHASE_CYCLE = [PHASES.QUEUED, PHASES.AT_GATE, PHASES.PAYING, PHASES.EXITING];
 
+const DEFAULT_VVIP_ENTRY = {
+  id: 'e7',
+  userId: 'u7',
+  username: 'sultan',
+  avatarUrl: '/api/avatar?u=u7',
+  vehicle: 'vvip',
+  color: 'gold',
+  phase: PHASES.AT_GATE,
+  paid: true,
+  isNpc: false,
+};
+
 export const MOCK_PRESETS = {
   default: () => clone(stateUpdateFixture),
+  regular_only: () => {
+    const next = clone(stateUpdateFixture);
+    next.lanes.vvip = { visible: [], waiting: 0 };
+    return next;
+  },
   operator: () => {
     const next = clone(stateUpdateFixture);
     next.setup.gateMode = GATE_MODES.OPERATOR;
     if (next.lanes.regular.visible[0]) {
-      next.lanes.regular.visible[0].phase = PHASES.AT_GATE;
+      next.lanes.regular.visible[0].phase = PHASES.PAYING;
     }
     if (next.lanes.vvip.visible[0]) {
-      next.lanes.vvip.visible[0].phase = PHASES.EXITING;
+      next.lanes.vvip.visible[0].phase = PHASES.AT_GATE;
     }
     return next;
   },
@@ -36,17 +53,7 @@ export const MOCK_PRESETS = {
     const next = clone(stateUpdateFixture);
     next.lanes.regular.waiting = 12;
     next.lanes.vvip.visible = [
-      {
-        id: 'v1',
-        userId: 'u7',
-        username: 'sultan',
-        avatarUrl: '/api/avatar?u=u7',
-        vehicle: 'vvip',
-        color: 'gold',
-        phase: PHASES.PAYING,
-        paid: true,
-        isNpc: false,
-      },
+      { ...DEFAULT_VVIP_ENTRY, id: 'v1', phase: PHASES.PAYING },
       {
         id: 'v2',
         userId: 'u8',
@@ -85,9 +92,10 @@ export const MOCK_PRESETS = {
  * Server tiruan berbasis shared/fixtures/ untuk pengujian StageView tanpa server aktif.
  * Aktif ketika URL memiliki query `?mock=1`.
  */
-export function createMockStageSocket() {
+export function createMockStageSocket(initialPreset = 'default') {
   const listeners = new Map();
-  let state = MOCK_PRESETS.default();
+  const builder = MOCK_PRESETS[initialPreset] || MOCK_PRESETS.default;
+  let state = builder();
   let closed = false;
 
   function emit(event, payload) {
@@ -134,7 +142,6 @@ export function createMockStageSocket() {
       listeners.clear();
     },
 
-    // Kontrol interaktif khusus mode ?mock=1
     controls: {
       getState: () => clone(state),
       setGateMode(gateMode) {
@@ -153,6 +160,16 @@ export function createMockStageSocket() {
         const builder = MOCK_PRESETS[presetKey];
         if (!builder) return;
         updateState(() => builder());
+      },
+      toggleVvip() {
+        updateState((prev) => {
+          const hasVvip =
+            (prev.lanes.vvip.visible?.length || 0) > 0 || prev.lanes.vvip.waiting > 0;
+          prev.lanes.vvip = hasVvip
+            ? { visible: [], waiting: 0 }
+            : { visible: [clone(DEFAULT_VVIP_ENTRY)], waiting: 0 };
+          return prev;
+        });
       },
       cycleRegularFrontPhase() {
         updateState((prev) => {

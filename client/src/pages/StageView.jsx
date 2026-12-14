@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { io } from 'socket.io-client';
-import { CONNECTION, EVENTS, ROLES } from '@shared/events.js';
+import { CONNECTION, EVENTS, PHASES, ROLES } from '@shared/events.js';
 import { DEFAULT_SETUP, PARIS } from '@shared/products.js';
+import GateStation from '../components/stage/GateStation.jsx';
 import MockControlsBar from '../components/stage/MockControlsBar.jsx';
-import ParkingStageLanes from '../components/stage/ParkingLane.jsx';
-import StageBranding from '../components/stage/StageBranding.jsx';
+import RegularQueueLane from '../components/stage/RegularQueueLane.jsx';
+import SideBarrierGate from '../components/stage/SideBarrierGate.jsx';
 import StageCanvas from '../components/stage/StageCanvas.jsx';
+import StageHeaderPanel from '../components/stage/StageHeaderPanel.jsx';
+import VvipOverlay from '../components/stage/VvipOverlay.jsx';
 import { createMockStageSocket } from '../mocks/mockStageServer.js';
 
 const EMPTY_STAGE_STATE = {
@@ -24,6 +27,8 @@ const EMPTY_STAGE_STATE = {
 export default function StageView() {
   const [searchParams] = useSearchParams();
   const isMockMode = searchParams.get('mock') === '1';
+  const mockPreset = searchParams.get('preset') || 'default';
+  const panelMode = searchParams.get('panel') === 'header' ? 'header' : 'game';
 
   const [stageState, setStageState] = useState(EMPTY_STAGE_STATE);
   const [lastEffect, setLastEffect] = useState(null);
@@ -33,7 +38,7 @@ export default function StageView() {
 
   useEffect(() => {
     const socket = isMockMode
-      ? createMockStageSocket()
+      ? createMockStageSocket(mockPreset)
       : io({ auth: { role: ROLES.STAGE } });
 
     setMockControls(socket.isMock ? socket.controls : null);
@@ -59,7 +64,7 @@ export default function StageView() {
       socket.disconnect();
       setMockControls(null);
     };
-  }, [isMockMode]);
+  }, [isMockMode, mockPreset]);
 
   const activeTheme = stageState?.setup?.theme || DEFAULT_SETUP.theme;
   const themeConfig = PARIS.themes[activeTheme] || PARIS.themes.ruko;
@@ -84,10 +89,33 @@ export default function StageView() {
     setAudioUnlocked(true);
   }
 
+  // ==================== PANEL HEADER TERPISAH (/stage?panel=header) ====================
+  if (panelMode === 'header') {
+    return (
+      <>
+        <StageHeaderPanel state={stageState} />
+        {isMockMode && mockControls && (
+          <MockControlsBar
+            controls={mockControls}
+            state={stageState}
+            lastEffect={lastEffect}
+            panelMode="header"
+          />
+        )}
+      </>
+    );
+  }
+
+  // ==================== PANEL GAME LANDSCAPE 16:9 (/stage atau /stage?panel=game) ====================
+  const regularLane = stageState.lanes?.regular || { visible: [], waiting: 0 };
+  const vvipLane = stageState.lanes?.vvip || { visible: [], waiting: 0 };
+  const frontRegular = regularLane.visible?.[0] || null;
+  const isRegularBarrierOpen = frontRegular?.phase === PHASES.EXITING;
+
   return (
     <>
-      <StageCanvas>
-        {/* Background Tema 1080×1920 */}
+      <StageCanvas width={1920} height={1080}>
+        {/* Background Tema Ruko Landscape 16:9 */}
         <div className="absolute inset-0 bg-gradient-to-b from-[#141E30] via-[#1E242B] to-[#11161C]">
           {!bgError && (
             <img
@@ -100,13 +128,24 @@ export default function StageView() {
           )}
         </div>
 
-        {/* Branding Permanen & Daftar Perintah Komentar */}
-        <StageBranding setup={stageState.setup} />
+        {/* Overlay PiP Jalur VVIP di Kiri Atas (hanya muncul saat ada antrean/kendaraan VVIP) */}
+        <VvipOverlay vvipLane={vvipLane} />
 
-        {/* Jalur Parkir VVIP + Reguler, Booth/Kiosk, Palang, Kendaraan, "+N menunggu" */}
-        <ParkingStageLanes
-          lanes={stageState.lanes}
+        {/* Antrean Kendaraan Reguler Ukuran Besar (Area Kiri ~63%) */}
+        <RegularQueueLane regularLane={regularLane} />
+
+        {/* Pos Parkir Close-Up (Operator / Manless QRIS-EMoney di Area Tengah-Kanan ~25%) */}
+        <GateStation
           gateMode={stageState.setup?.gateMode}
+          frontEntry={frontRegular}
+        />
+
+        {/* Barrier Gate Tampak Samping Asli (Area Kanan Bawah ~12%) */}
+        <SideBarrierGate
+          variant="regular"
+          isOpen={isRegularBarrierOpen}
+          className="absolute z-[45]"
+          style={{ left: 1648, top: 486, width: 278, height: 576 }}
         />
 
         {/* Tombol sekali klik untuk membuka izin audio Chrome (window capture TikTok LIVE Studio) */}
@@ -114,19 +153,20 @@ export default function StageView() {
           <button
             type="button"
             onClick={handleUnlockAudio}
-            className="absolute bottom-8 left-9 z-50 flex items-center gap-2 rounded-full border border-[#FAF50A]/70 bg-[#1E242B]/90 px-4 py-2 text-[14px] font-bold text-[#FAF50A] shadow-lg backdrop-blur-sm transition hover:bg-[#2A333D]"
+            className="absolute bottom-5 right-6 z-50 flex items-center gap-2 rounded-full border-2 border-[#FAF50A]/80 bg-[#141A22]/92 px-5 py-2 text-[16px] font-extrabold text-[#FAF50A] shadow-xl backdrop-blur-sm transition hover:bg-[#232D3A]"
           >
-            <span>Klik sekali untuk mengaktifkan suara siaran</span>
+            <span>Klik sekali untuk aktifkan suara siaran</span>
           </button>
         )}
       </StageCanvas>
 
-      {/* Panel uji cepat khusus /stage?mock=1 (di luar kanvas 9:16) */}
+      {/* Panel uji cepat khusus /stage?mock=1 */}
       {isMockMode && mockControls && (
         <MockControlsBar
           controls={mockControls}
           state={stageState}
           lastEffect={lastEffect}
+          panelMode="game"
         />
       )}
     </>

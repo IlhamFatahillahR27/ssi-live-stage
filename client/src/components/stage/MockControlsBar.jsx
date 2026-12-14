@@ -3,19 +3,28 @@ import { GATE_MODES } from '@shared/events.js';
 
 /**
  * Panel uji cepat khusus mode `?mock=1`.
- * Dirender di luar kanvas 1080×1920 agar tidak mengganggu layout stage.
+ * Terlipat default di pojok kanan bawah agar tidak mengganggu preview stage.
  */
-export default function MockControlsBar({ controls, state, lastEffect }) {
+export default function MockControlsBar({
+  controls,
+  state,
+  lastEffect,
+  panelMode = 'game',
+}) {
   const [open, setOpen] = useState(false);
 
   if (!controls) return null;
+
+  const hasVvip =
+    (state?.lanes?.vvip?.visible?.length || 0) > 0 ||
+    (state?.lanes?.vvip?.waiting || 0) > 0;
 
   if (!open) {
     return (
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-3 right-3 z-50 rounded-lg border border-[#FAF50A]/60 bg-[#1E242B]/95 px-3 py-1.5 text-xs font-bold text-[#FAF50A] shadow-lg hover:bg-[#2A333D]"
+        className="fixed bottom-3 right-3 z-50 rounded-lg border border-[#FAF50A]/70 bg-[#141A22]/95 px-3 py-1.5 text-xs font-bold text-[#FAF50A] shadow-lg hover:bg-[#232D3A]"
       >
         Mock Panel
       </button>
@@ -23,10 +32,10 @@ export default function MockControlsBar({ controls, state, lastEffect }) {
   }
 
   return (
-    <aside className="fixed bottom-3 right-3 z-50 w-64 rounded-xl border border-slate-600/80 bg-[#141A22]/95 p-3 text-xs text-slate-100 shadow-2xl backdrop-blur-md">
+    <aside className="fixed bottom-3 right-3 z-50 w-72 rounded-xl border border-slate-600/80 bg-[#141A22]/95 p-3 text-xs text-slate-100 shadow-2xl backdrop-blur-md">
       <div className="mb-2 flex items-center justify-between border-b border-slate-700 pb-2">
         <span className="font-black tracking-wide text-[#FAF50A]">
-          MOCK STAGE (?mock=1)
+          MOCK STAGE ({panelMode})
         </span>
         <button
           type="button"
@@ -35,6 +44,30 @@ export default function MockControlsBar({ controls, state, lastEffect }) {
         >
           Tutup
         </button>
+      </div>
+
+      {/* Ganti Panel */}
+      <div className="mb-2.5 grid grid-cols-2 gap-1.5">
+        <a
+          href="/stage?panel=game&mock=1"
+          className={`rounded-md px-2 py-1.5 text-center font-bold ${
+            panelMode === 'game'
+              ? 'bg-sky-500 text-slate-950'
+              : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+          }`}
+        >
+          Panel Game
+        </a>
+        <a
+          href="/stage?panel=header&mock=1"
+          className={`rounded-md px-2 py-1.5 text-center font-bold ${
+            panelMode === 'header'
+              ? 'bg-sky-500 text-slate-950'
+              : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+          }`}
+        >
+          Panel Header
+        </a>
       </div>
 
       {/* Mode Gate */}
@@ -63,6 +96,21 @@ export default function MockControlsBar({ controls, state, lastEffect }) {
         </div>
       </div>
 
+      {/* Toggle Overlay VVIP */}
+      <div className="mb-2.5">
+        <button
+          type="button"
+          onClick={() => controls.toggleVvip()}
+          className={`w-full rounded-md px-2 py-1.5 font-black transition ${
+            hasVvip
+              ? 'border border-[#FAF50A] bg-amber-500/20 text-[#FAF50A]'
+              : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+          }`}
+        >
+          Overlay VVIP: {hasVvip ? 'TAMPIL (Klik Sembunyikan)' : 'KOSONG (Klik Munculkan)'}
+        </button>
+      </div>
+
       {/* Preset State */}
       <div className="mb-2.5">
         <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -70,8 +118,9 @@ export default function MockControlsBar({ controls, state, lastEffect }) {
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           {[
-            { key: 'default', label: 'Default' },
-            { key: 'operator', label: 'Operator' },
+            { key: 'default', label: 'Default + VVIP' },
+            { key: 'regular_only', label: 'Reguler Saja' },
+            { key: 'operator', label: 'Mode Operator' },
             { key: 'exiting', label: 'Palang Buka' },
             { key: 'busy', label: 'Ramai + VVIP' },
             { key: 'empty', label: 'Kosong' },
@@ -111,7 +160,7 @@ export default function MockControlsBar({ controls, state, lastEffect }) {
         </div>
       </div>
 
-      {/* Uji stage:effect dari fixtures */}
+      {/* Uji stage:effect */}
       <div>
         <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
           Kirim stage:effect

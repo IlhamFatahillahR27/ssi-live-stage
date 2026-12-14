@@ -28,6 +28,7 @@ export default function VehicleSprite({
   const avatarCenterY = (spec.avatar.cy / VEHICLE_VIEWBOX.height) * renderHeight;
   const avatarSize = Math.round((spec.avatar.r * 2 / VEHICLE_VIEWBOX.width) * renderWidth);
 
+  const isHero = scale >= 1.4;
   const isPaying = phase === PHASES.PAYING;
   const isExiting = phase === PHASES.EXITING;
 
@@ -40,14 +41,14 @@ export default function VehicleSprite({
     >
       {/* Label username + badge di atas kendaraan */}
       <div
-        className="pointer-events-none absolute left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1"
-        style={{ bottom: renderHeight + 4 + labelOffsetY }}
+        className="pointer-events-none absolute left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1.5"
+        style={{ bottom: renderHeight + 6 + labelOffsetY }}
       >
         {isVvip && (
           <img
             src="/assets/props/paris/badge-vvip.svg"
             alt="VVIP"
-            className="h-6 w-auto drop-shadow-[0_2px_6px_rgba(250,245,10,0.55)]"
+            className={`${isHero ? 'h-9' : 'h-7'} w-auto drop-shadow-[0_3px_8px_rgba(250,245,10,0.6)]`}
             draggable={false}
           />
         )}
@@ -56,24 +57,30 @@ export default function VehicleSprite({
           <img
             src="/assets/props/paris/label-paid.svg"
             alt="LUNAS / DITRAKTIR"
-            className="h-6 w-auto drop-shadow-[0_2px_6px_rgba(16,185,129,0.5)]"
+            className={`${isHero ? 'h-9' : 'h-7'} w-auto drop-shadow-[0_3px_8px_rgba(16,185,129,0.55)]`}
             draggable={false}
           />
         )}
 
         {isPaying && !paid && (
-          <span className="rounded-full border border-[#FAF50A]/80 bg-[#1E242B]/95 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#FAF50A] shadow">
-            Bayar...
+          <span
+            className={`rounded-full border-2 border-[#FAF50A] bg-[#1E242B]/95 font-black uppercase tracking-wider text-[#FAF50A] shadow-lg ${
+              isHero ? 'px-4 py-1 text-[15px]' : 'px-3 py-0.5 text-[12px]'
+            }`}
+          >
+            Sedang Bayar...
           </span>
         )}
 
         <div
-          className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-extrabold leading-tight shadow-md ${
+          className={`flex items-center gap-1.5 whitespace-nowrap rounded-full font-extrabold leading-tight shadow-lg ${
+            isHero ? 'px-4 py-1 text-[19px]' : 'px-3 py-0.5 text-[15px]'
+          } ${
             isVvip
-              ? 'border border-[#FAF50A] bg-[#18181B]/95 text-[#FAF50A]'
-              : 'border border-white/25 bg-[#1E242B]/92 text-white'
+              ? 'border-2 border-[#FAF50A] bg-[#18181B]/95 text-[#FAF50A]'
+              : 'border border-white/30 bg-[#141A22]/94 text-white'
           }`}
-          style={{ maxWidth: 156 }}
+          style={{ maxWidth: isHero ? 260 : 190 }}
         >
           <span className="truncate">{username}</span>
         </div>
@@ -84,7 +91,9 @@ export default function VehicleSprite({
         src={spriteUrl}
         alt={`${vehicle} ${username}`}
         className={`h-full w-full object-contain transition-transform duration-300 ${
-          isExiting ? 'drop-shadow-[0_0_14px_rgba(16,185,129,0.45)]' : 'drop-shadow-[0_6px_10px_rgba(0,0,0,0.45)]'
+          isExiting
+            ? 'drop-shadow-[0_0_20px_rgba(16,185,129,0.5)]'
+            : 'drop-shadow-[0_10px_16px_rgba(0,0,0,0.5)]'
         }`}
         draggable={false}
       />
