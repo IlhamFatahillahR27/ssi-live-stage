@@ -11,29 +11,50 @@ export const TTS_PRIORITY = {
 const MAX_TTS_QUEUE = 6;
 const BUSY_DROP_COMMENT_THRESHOLD = 3;
 const STALE_AGE_MS = {
-  [TTS_PRIORITY.VVIP]: 20000,
-  [TTS_PRIORITY.FOLLOW]: 12000,
-  [TTS_PRIORITY.COMMENT]: 7500,
+  [TTS_PRIORITY.VVIP]: 18000,
+  [TTS_PRIORITY.FOLLOW]: 10000,
+  [TTS_PRIORITY.COMMENT]: 5500,
 };
 
-// Volume seimbang agar SFX terasa hidup tanpa menenggelamkan suara TTS.
+// Volume seimbang agar SFX renyah & tidak menutupi TTS maupun terasa ricuh.
 const SFX_VOLUMES = {
-  giftSmall: 0.55,
-  giftVip: 0.72,
-  bigSpender: 0.78,
-  follow: 0.55,
-  share: 0.45,
-  feverStart: 0.75,
-  inFeverMode: 0.35,
-  gateOpen: 0.52,
-  gateClose: 0.44,
-  qrisSuccess: 0.62,
-  emoneyTap: 0.62,
-  operatorPay: 0.55,
-  motor: 0.45,
-  mobil: 0.48,
-  bus: 0.5,
+  giftSmall: 0.5,
+  giftVip: 0.65,
+  bigSpender: 0.72,
+  follow: 0.5,
+  share: 0.42,
+  feverStart: 0.68,
+  inFeverMode: 0.32,
+  gateOpen: 0.42,
+  gateClose: 0.38,
+  qrisSuccess: 0.52,
+  emoneyTap: 0.52,
+  operatorPay: 0.48,
+  motor: 0.36,
+  mobil: 0.38,
+  bus: 0.4,
 };
+
+// Batas durasi maksimal tiap SFX (ms) agar suara berhenti tepat saat animasi/event selesai
+// (beberapa file MP3 sumber berdurasi 3–5 detik padahal phase animasi hanya ~1 detik).
+const SFX_MAX_DURATION_MS = {
+  gateOpen: 820,
+  gateClose: 720,
+  motor: 920,
+  mobil: 920,
+  bus: 980,
+  qrisSuccess: 1100,
+  emoneyTap: 850,
+  operatorPay: 1400,
+  giftSmall: 1500,
+  giftVip: 2200,
+  bigSpender: 3200,
+  follow: 1500,
+  share: 950,
+  feverStart: 2400,
+};
+
+const DEFAULT_FADE_OUT_MS = 180;
 
 /**
  * Memilih metode bayar Manless ('qris' | 'emoney') secara deterministik berdasarkan entry.id
@@ -95,6 +116,9 @@ export function getEffectTtsPriority(effectType) {
 export function createAudioManager() {
   const sounds = new Map();
   const failedKeys = new Set();
+  // Melacak suara yang sedang aktif agar bisa dihentikan halus saat event selesai / digantikan.
+  const activeChannelEntries = new Map();
+  const activePlaybackEntries = new Set();
 
   let unlocked = false;
   let muted = false;
@@ -137,7 +161,7 @@ export function createAudioManager() {
 
     const howl = new Howl({
       src: [src],
-      volume: SFX_VOLUMES[key] ?? 0.55,
+      volume: SFX_VOLUMES[key] ?? 0.5,
       preload: true,
       onloaderror: () => {
         // File SFX yang belum tersedia dilewati tanpa error (ROADMAP bagian 3).
@@ -157,6 +181,59 @@ export function createAudioManager() {
     Object.keys(PARIS.sfx).forEach((key) => {
       getOrCreateSound(key);
     });
+  }
+
+  function cleanupPlaybackEntry(entry) {
+    if (!entry || entry.stopped) return;
+    entry.stopped = true;
+    if (entry.durationTimer) clearTimeout(entry.durationTimer);
+    if (entry.fadeTimer) clearTimeout(entry.fadeTimer);
+    activePlaybackEntries.delete(entry);
+    if (entry.channel && activeChannelEntries.get(entry.channel) === entry) {
+      activeChannelEntries.delete(entry.channel);
+    }
+  }
+
+  function fadeOutAndStopEntry(entry, fadeMs = DEFAULT_FADE_OUT_MS) {
+    if (!entry || entry.stopped) return;
+    if (entry.durationTimer) {
+      clearTimeout(entry.durationTimer);
+      entry.durationTimer = null;
+    }
+
+    const { howl, id } = entry;
+    if (!howl.playing(id)) {
+      cleanupPlaybackEntry(entry);
+      return;
+    }
+
+    const safeFade = Math.max(0, fadeMs);
+    if (safeFade === 0) {
+      howl.stop(id);
+      cleanupPlaybackEntry(entry);
+      return;
+    }
+
+    const currentVol = typeof howl.volume(id) === 'number' ? howl.volume(id) : entry.volume;
+    howl.fade(currentVol, 0, safeFade, id);
+
+    if (entry.fadeTimer) clearTimeout(entry.fadeTimer);
+    entry.fadeTimer = setTimeout(() => {
+      try {
+        howl.stop(id);
+      } catch {
+        // Abaikan jika sudah berhenti
+      }
+      cleanupPlaybackEntry(entry);
+    }, safeFade + 20);
+  }
+
+  function stopChannel(channel, fadeMs = 120) {
+    if (!channel) return;
+    const current = activeChannelEntries.get(channel);
+    if (!current) return;
+    activeChannelEntries.delete(channel);
+    fadeOutAndStopEntry(current, fadeMs);
   }
 
   function clearWatchdog() {
@@ -258,7 +335,6 @@ export function createAudioManager() {
         }
       }
       if (dropIdx === -1) {
-        // Jika semua item memiliki prioritas sama atau lebih tinggi, buang item reguler atau item baru.
         if (priority >= TTS_PRIORITY.COMMENT) return false;
         ttsQueue.pop();
       } else {
@@ -331,6 +407,7 @@ export function createAudioManager() {
         ttsQueue = [];
         clearWatchdog();
         isSpeaking = false;
+        activePlaybackEntries.forEach((entry) => fadeOutAndStopEntry(entry, 0));
         try {
           if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
             window.speechSynthesis.cancel();
@@ -344,21 +421,73 @@ export function createAudioManager() {
     },
 
     /**
-     * Memutar SFX berdasarkan kunci pada PARIS.sfx.
+     * Memutar SFX berdasarkan kunci pada PARIS.sfx dengan dukungan:
+     * - `channel`: suara baru di channel yang sama menggantikan suara lama secara halus (anti tumpang tindih).
+     * - `maxDurationMs` + `fadeOutMs`: memotong & memudarkan SFX panjang tepat saat event selesai.
      */
     playSfx(key, options = {}) {
       if (muted || !unlocked) return null;
       const howl = getOrCreateSound(key);
       if (!howl) return null;
 
+      const channel = options.channel || null;
+      if (channel) {
+        stopChannel(channel, options.replaceFadeMs ?? 90);
+      }
+
       try {
+        const targetVol =
+          typeof options.volume === 'number'
+            ? options.volume
+            : (SFX_VOLUMES[key] ?? 0.5);
         const id = howl.play();
-        if (typeof options.volume === 'number') {
-          howl.volume(options.volume, id);
-        }
+        howl.volume(targetVol, id);
+
         if (typeof options.rate === 'number') {
           howl.rate(options.rate, id);
         }
+
+        const entry = {
+          key,
+          howl,
+          id,
+          channel,
+          volume: targetVol,
+          durationTimer: null,
+          fadeTimer: null,
+          stopped: false,
+        };
+
+        activePlaybackEntries.add(entry);
+        if (channel) {
+          activeChannelEntries.set(channel, entry);
+        }
+
+        howl.once(
+          'end',
+          () => {
+            cleanupPlaybackEntry(entry);
+          },
+          id,
+        );
+
+        const maxDurationMs =
+          options.maxDurationMs !== undefined
+            ? options.maxDurationMs
+            : SFX_MAX_DURATION_MS[key];
+
+        if (typeof maxDurationMs === 'number' && maxDurationMs > 0) {
+          const fadeOutMs = Math.min(
+            options.fadeOutMs ?? DEFAULT_FADE_OUT_MS,
+            Math.max(60, Math.floor(maxDurationMs * 0.45)),
+          );
+          const fadeStartDelay = Math.max(40, maxDurationMs - fadeOutMs);
+
+          entry.durationTimer = setTimeout(() => {
+            fadeOutAndStopEntry(entry, fadeOutMs);
+          }, fadeStartDelay);
+        }
+
         return id;
       } catch {
         return null;
@@ -366,31 +495,40 @@ export function createAudioManager() {
     },
 
     /**
+     * Menghentikan suara yang sedang berjalan pada channel tertentu secara halus.
+     */
+    stopChannel(channel, fadeMs = 140) {
+      stopChannel(channel, fadeMs);
+    },
+
+    /**
      * Memutar SFX pembayaran sesuai mode gate (Operator / Manless QRIS atau E-Money).
      */
-    playPaySfx(gateMode, preferredMethod) {
+    playPaySfx(gateMode, preferredMethod, options = {}) {
+      const mergedOptions = { channel: 'pay-regular', ...options };
+
       if (gateMode === GATE_MODES.OPERATOR) {
-        return this.playSfx('operatorPay');
+        return this.playSfx('operatorPay', mergedOptions);
       }
 
       const candidates = PARIS.gateModes[gateMode]?.paySfx || ['qrisSuccess', 'emoneyTap'];
       if (preferredMethod === 'qris' && candidates.includes('qrisSuccess')) {
-        return this.playSfx('qrisSuccess');
+        return this.playSfx('qrisSuccess', mergedOptions);
       }
       if (preferredMethod === 'emoney' && candidates.includes('emoneyTap')) {
-        return this.playSfx('emoneyTap');
+        return this.playSfx('emoneyTap', mergedOptions);
       }
       const pick = candidates[Math.floor(Math.random() * candidates.length)];
-      return this.playSfx(pick);
+      return this.playSfx(pick, mergedOptions);
     },
 
     /**
      * Memutar SFX kendaraan keluar sesuai PARIS.vehicles[vehicle].exitSfx.
      */
-    playVehicleExitSfx(vehicle) {
+    playVehicleExitSfx(vehicle, options = {}) {
       const safeVehicle = PARIS.vehicles[vehicle] ? vehicle : VEHICLES.MOBIL;
       const sfxKey = PARIS.vehicles[safeVehicle]?.exitSfx || 'mobil';
-      return this.playSfx(sfxKey);
+      return this.playSfx(sfxKey, options);
     },
 
     /**
@@ -417,6 +555,8 @@ export function createAudioManager() {
       ttsQueue = [];
       clearWatchdog();
       isSpeaking = false;
+      activePlaybackEntries.forEach((entry) => fadeOutAndStopEntry(entry, 0));
+      activeChannelEntries.clear();
       try {
         Howler.stop();
       } catch {

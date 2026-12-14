@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { EFFECTS, PHASES } from '@shared/events.js';
+import { EFFECTS, GATE_MODES, PHASES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
 import {
   audioManager,
@@ -34,7 +34,7 @@ export function useStageDirector({ stageState, enabled = true }) {
   const tipTimersRef = useRef(new Map());
   const treatedTimersRef = useRef(new Map());
   const idCounterRef = useRef(1);
-  const lastBigSpenderSfxAtRef = useRef(0);
+  const lastGiftSfxAtRef = useRef(0);
 
   // Referensi snapshot sebelumnya untuk mendeteksi transisi phase & palang.
   const prevStateRef = useRef({
@@ -68,7 +68,8 @@ export function useStageDirector({ stageState, enabled = true }) {
     };
   }, [enabled]);
 
-  // Deteksi transisi state kendaraan & palang parkir untuk memutar SFX yang sinkron.
+  // Deteksi transisi state kendaraan & palang parkir agar suara hanya muncul saat event berlangsung
+  // dan langsung berhenti halus begitu phase selesai (tidak menumpuk atau menggantung).
   useEffect(() => {
     if (!enabled || !stageState) return;
 
@@ -76,7 +77,8 @@ export function useStageDirector({ stageState, enabled = true }) {
     const vvipFront = stageState.lanes?.vvip?.visible?.[0] || null;
     const regularBarrierOpen = regularFront?.phase === PHASES.EXITING;
     const vvipBarrierOpen = vvipFront?.phase === PHASES.EXITING;
-    const gateMode = stageState.setup?.gateMode;
+    const gateMode = stageState.setup?.gateMode || GATE_MODES.MANLESS;
+    const serviceTiming = PARIS.rules.serviceMs[gateMode] || PARIS.rules.serviceMs.manless;
 
     const prev = prevStateRef.current;
 
@@ -95,15 +97,21 @@ export function useStageDirector({ stageState, enabled = true }) {
     }
 
     // --- Transisi Jalur Reguler ---
+    const regularWasPaying = prev.regularFrontPhase === PHASES.PAYING;
+    const regularIsPaying = regularFront?.phase === PHASES.PAYING && !regularFront.paid;
     const regularEnteredPaying =
-      regularFront &&
-      regularFront.phase === PHASES.PAYING &&
-      !regularFront.paid &&
+      regularIsPaying &&
       (prev.regularFrontId !== regularFront.id || prev.regularFrontPhase !== PHASES.PAYING);
 
     if (regularEnteredPaying) {
       const method = getManlessPaymentMethod(regularFront.id);
-      audioManager.playPaySfx(gateMode, method);
+      audioManager.playPaySfx(gateMode, method, {
+        channel: 'pay-regular',
+        maxDurationMs: Math.min(serviceTiming.paying - 100, 1400),
+      });
+    } else if (regularWasPaying && !regularIsPaying) {
+      // Hentikan suara bayar tepat saat fase paying selesai (atau ditraktir).
+      audioManager.stopChannel('pay-regular', 110);
     }
 
     const regularEnteredExiting =
@@ -112,10 +120,25 @@ export function useStageDirector({ stageState, enabled = true }) {
       (prev.regularFrontId !== regularFront.id || prev.regularFrontPhase !== PHASES.EXITING);
 
     if (regularEnteredExiting) {
-      audioManager.playSfx('gateOpen');
-      audioManager.playVehicleExitSfx(regularFront.vehicle);
+      // Hanya bunyi saat palang baru terbuka & kendaraan mulai melaju; dibatasi pas durasi exiting.
+      const exitWindow = Math.max(550, serviceTiming.exiting - 80);
+      if (!prev.regularBarrierOpen) {
+        audioManager.playSfx('gateOpen', {
+          channel: 'gate-regular',
+          maxDurationMs: Math.min(780, exitWindow),
+        });
+      }
+      audioManager.playVehicleExitSfx(regularFront.vehicle, {
+        channel: 'vehicle-regular',
+        maxDurationMs: Math.min(900, exitWindow),
+      });
     } else if (prev.regularBarrierOpen && !regularBarrierOpen) {
-      audioManager.playSfx('gateClose');
+      // Kendaraan selesai keluar & palang menutup: hentikan suara kendaraan, putar gateClose singkat.
+      audioManager.stopChannel('vehicle-regular', 130);
+      audioManager.playSfx('gateClose', {
+        channel: 'gate-regular',
+        maxDurationMs: 680,
+      });
     }
 
     // --- Transisi Jalur VVIP ---
@@ -125,10 +148,23 @@ export function useStageDirector({ stageState, enabled = true }) {
       (prev.vvipFrontId !== vvipFront.id || prev.vvipFrontPhase !== PHASES.EXITING);
 
     if (vvipEnteredExiting) {
-      audioManager.playSfx('gateOpen');
-      audioManager.playVehicleExitSfx(vvipFront.vehicle);
+      const exitWindow = Math.max(550, serviceTiming.exiting - 80);
+      if (!prev.vvipBarrierOpen) {
+        audioManager.playSfx('gateOpen', {
+          channel: 'gate-vvip',
+          maxDurationMs: Math.min(780, exitWindow),
+        });
+      }
+      audioManager.playVehicleExitSfx(vvipFront.vehicle, {
+        channel: 'vehicle-vvip',
+        maxDurationMs: Math.min(900, exitWindow),
+      });
     } else if (prev.vvipBarrierOpen && !vvipBarrierOpen) {
-      audioManager.playSfx('gateClose');
+      audioManager.stopChannel('vehicle-vvip', 130);
+      audioManager.playSfx('gateClose', {
+        channel: 'gate-vvip',
+        maxDurationMs: 680,
+      });
     }
 
     prevStateRef.current = {
@@ -237,24 +273,27 @@ export function useStageDirector({ stageState, enabled = true }) {
     });
   }, []);
 
-  const triggerTreatBanner = useCallback((effect, isBatch) => {
-    const entryIds = Array.isArray(effect.data?.entryIds) ? effect.data.entryIds : [];
-    highlightTreatedEntries(entryIds);
+  const triggerTreatBanner = useCallback(
+    (effect, isBatch) => {
+      const entryIds = Array.isArray(effect.data?.entryIds) ? effect.data.entryIds : [];
+      highlightTreatedEntries(entryIds);
 
-    const banner = {
-      id: `treat-${idCounterRef.current++}`,
-      username: effect.user?.username || 'Sultan',
-      avatarUrl: effect.user?.avatarUrl || '',
-      count: entryIds.length,
-      isBatch,
-    };
+      const banner = {
+        id: `treat-${idCounterRef.current++}`,
+        username: effect.user?.username || 'Sultan',
+        avatarUrl: effect.user?.avatarUrl || '',
+        count: entryIds.length,
+        isBatch,
+      };
 
-    setTreatBanner(banner);
-    if (treatBannerTimerRef.current) clearTimeout(treatBannerTimerRef.current);
-    treatBannerTimerRef.current = setTimeout(() => {
-      setTreatBanner(null);
-    }, TREAT_BANNER_MS);
-  }, [highlightTreatedEntries]);
+      setTreatBanner(banner);
+      if (treatBannerTimerRef.current) clearTimeout(treatBannerTimerRef.current);
+      treatBannerTimerRef.current = setTimeout(() => {
+        setTreatBanner(null);
+      }, TREAT_BANNER_MS);
+    },
+    [highlightTreatedEntries],
+  );
 
   const fireConfetti = useCallback(() => {
     setConfettiSignal((prev) => prev + 1);
@@ -274,7 +313,7 @@ export function useStageDirector({ stageState, enabled = true }) {
         }
 
         case EFFECTS.TIP: {
-          audioManager.playSfx('giftSmall');
+          audioManager.playSfx('giftSmall', { channel: 'gift' });
           audioManager.speakEffect(effect);
           triggerTipToast(effect);
           break;
@@ -284,29 +323,32 @@ export function useStageDirector({ stageState, enabled = true }) {
           const coins = Number(effect.data?.coins) || 0;
           const isBigSpender = coins >= PARIS.rules.coins.batchMin;
           if (isBigSpender) {
-            audioManager.playSfx('bigSpender');
-            lastBigSpenderSfxAtRef.current = Date.now();
+            audioManager.playSfx('bigSpender', { channel: 'gift' });
             fireConfetti();
           } else {
-            audioManager.playSfx('giftVip');
+            audioManager.playSfx('giftVip', { channel: 'gift' });
           }
+          lastGiftSfxAtRef.current = Date.now();
           audioManager.speakEffect(effect);
           enqueueSpotlight(effect);
           break;
         }
 
         case EFFECTS.TREAT: {
-          audioManager.playSfx('giftVip', { volume: 0.55 });
+          // Jangan timpa fanfare giftVip/bigSpender yang baru saja diputar oleh spotlight.
+          if (Date.now() - lastGiftSfxAtRef.current > 1500) {
+            audioManager.playSfx('giftVip', { channel: 'gift', volume: 0.5, maxDurationMs: 1600 });
+            lastGiftSfxAtRef.current = Date.now();
+          }
           audioManager.speakEffect(effect);
           triggerTreatBanner(effect, false);
           break;
         }
 
         case EFFECTS.BATCH_TREAT: {
-          // Hindari double bigSpender SFX jika baru saja diputar oleh spotlight 100+ coin < 1.5 dtk lalu.
-          if (Date.now() - lastBigSpenderSfxAtRef.current > 1500) {
-            audioManager.playSfx('bigSpender');
-            lastBigSpenderSfxAtRef.current = Date.now();
+          if (Date.now() - lastGiftSfxAtRef.current > 1500) {
+            audioManager.playSfx('bigSpender', { channel: 'gift' });
+            lastGiftSfxAtRef.current = Date.now();
           }
           audioManager.speakEffect(effect);
           triggerTreatBanner(effect, true);
@@ -315,24 +357,25 @@ export function useStageDirector({ stageState, enabled = true }) {
         }
 
         case EFFECTS.FOLLOW: {
-          audioManager.playSfx('follow');
+          audioManager.playSfx('follow', { channel: 'social' });
           audioManager.speakEffect(effect);
           break;
         }
 
         case EFFECTS.SHARE: {
-          audioManager.playSfx('share');
+          audioManager.playSfx('share', { channel: 'social' });
           audioManager.speakEffect(effect);
           break;
         }
 
         case EFFECTS.FEVER_START: {
-          audioManager.playSfx('feverStart');
+          audioManager.playSfx('feverStart', { channel: 'fever' });
           audioManager.speakEffect(effect);
           break;
         }
 
         case EFFECTS.FEVER_END: {
+          audioManager.stopChannel('fever', 200);
           audioManager.speakEffect(effect);
           break;
         }
