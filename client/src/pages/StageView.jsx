@@ -122,7 +122,7 @@ export default function StageView() {
               src={backgroundUrl}
               alt={`Latar PARIS ${themeConfig.label}`}
               className="h-[104%] w-full object-cover object-top"
-              style={{ transform: 'translateY(-78px)' }}
+              style={{ transform: 'translateY(-44px)' }}
               draggable={false}
               onError={() => setBgError(true)}
             />

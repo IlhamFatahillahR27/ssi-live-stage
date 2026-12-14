@@ -75,7 +75,7 @@ export default function GateStation({ gateMode, frontEntry }) {
     return (
       <div
         className="pointer-events-none absolute z-[26] select-none"
-        style={{ left: 1218, top: 38, width: 468, height: 742 }}
+        style={{ left: 1218, top: 124, width: 468, height: 800 }}
         data-gate-station="operator"
       >
         {/* Gelembung percakapan relevan di sisi KANAN ATAS petugas operator */}
@@ -131,9 +131,9 @@ export default function GateStation({ gateMode, frontEntry }) {
         </div>
 
         {/* Badan Pos Parkir Murni */}
-        <div className="relative mx-auto flex h-[624px] w-[430px] flex-col overflow-hidden rounded-b-2xl border-x-[5px] border-b-[5px] border-[#1E242B] bg-[#2B3644] shadow-[0_18px_36px_rgba(0,0,0,0.6)]">
+        <div className="relative mx-auto flex h-[682px] w-[430px] flex-col overflow-hidden rounded-b-2xl border-x-[5px] border-b-[5px] border-[#1E242B] bg-[#2B3644] shadow-[0_18px_36px_rgba(0,0,0,0.6)]">
           {/* Jendela Kaca Loket Lebar */}
-          <div className="relative flex h-[368px] w-full items-end justify-center overflow-hidden border-b-[12px] border-[#CBD5E1] bg-gradient-to-b from-[#162231] via-[#1E2D3D] to-[#26384B]">
+          <div className="relative flex h-[402px] w-full items-end justify-center overflow-hidden border-b-[12px] border-[#CBD5E1] bg-gradient-to-b from-[#162231] via-[#1E2D3D] to-[#26384B]">
             <div className="absolute top-2.5 h-2 w-60 rounded-full bg-amber-100/80 shadow-[0_0_20px_rgba(254,249,195,0.75)]" />
 
             {/* Monitor POS meja kecil */}
@@ -149,7 +149,7 @@ export default function GateStation({ gateMode, frontEntry }) {
             <img
               src={spriteSrc}
               alt="Petugas Operator PARIS"
-              className="animate-operator-breath relative z-10 h-[338px] w-[338px] object-contain object-bottom drop-shadow-[0_8px_16px_rgba(0,0,0,0.45)]"
+              className="animate-operator-breath relative z-10 h-[366px] w-[366px] object-contain object-bottom drop-shadow-[0_8px_16px_rgba(0,0,0,0.45)]"
               draggable={false}
             />
 
@@ -188,7 +188,7 @@ export default function GateStation({ gateMode, frontEntry }) {
   return (
     <div
       className="pointer-events-none absolute z-[26] select-none"
-      style={{ left: 1226, top: 36, width: 444, height: 744 }}
+      style={{ left: 1226, top: 122, width: 444, height: 804 }}
       data-gate-station="manless"
     >
       {/* Lampu Status LED di Atas Mesin */}
@@ -207,7 +207,7 @@ export default function GateStation({ gateMode, frontEntry }) {
       </div>
 
       {/* Bodi Mesin Manless PARIS */}
-      <div className="flex h-[696px] w-full flex-col rounded-[28px] border-[5px] border-[#1E242B] bg-[#FAF50A] p-3.5 shadow-[0_20px_40px_rgba(0,0,0,0.62)]">
+      <div className="flex h-[756px] w-full flex-col rounded-[28px] border-[5px] border-[#1E242B] bg-[#FAF50A] p-3.5 shadow-[0_20px_40px_rgba(0,0,0,0.62)]">
         <div className="flex flex-1 flex-col rounded-[20px] border-[4px] border-[#1E242B] bg-[#0B0F14] p-4">
           {/* Header Mesin + Lensa Kamera */}
           <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
@@ -226,7 +226,7 @@ export default function GateStation({ gateMode, frontEntry }) {
 
           {/* 1. KOTAK ORANYE: Layar Pilihan Metode Bayar (QRIS / E-Money) */}
           <div
-            className={`relative mt-3 flex h-[266px] w-full flex-col justify-between overflow-hidden rounded-2xl border-[3px] p-3.5 transition-colors duration-300 ${
+            className={`relative mt-3 flex h-[288px] w-full flex-col justify-between overflow-hidden rounded-2xl border-[3px] p-3.5 transition-colors duration-300 ${
               isExiting
                 ? 'border-[#10B981] bg-gradient-to-b from-[#059669] to-[#047857]'
                 : isPaying
@@ -373,7 +373,7 @@ export default function GateStation({ gateMode, frontEntry }) {
           </div>
 
           {/* 3. KOTAK BIRU: Area Logo PARIS Besar */}
-          <div className="mt-7 flex h-[126px] w-full items-center justify-center rounded-2xl border-[3px] border-[#FAF50A]/35 bg-gradient-to-b from-[#16202E] to-[#101823] px-5 shadow-inner">
+          <div className="mt-8 flex h-[142px] w-full items-center justify-center rounded-2xl border-[3px] border-[#FAF50A]/35 bg-gradient-to-b from-[#16202E] to-[#101823] px-5 shadow-inner">
             {!parisLogoError ? (
               <img
                 src={PARIS.logo}
