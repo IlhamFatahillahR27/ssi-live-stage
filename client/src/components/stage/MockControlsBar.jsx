@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { GATE_MODES } from '@shared/events.js';
+import { GATE_MODES, THEMES } from '@shared/events.js';
+import { PARIS } from '@shared/products.js';
 
 /**
  * Panel uji cepat khusus mode `?mock=1`.
@@ -19,6 +20,8 @@ export default function MockControlsBar({
     (state?.lanes?.vvip?.visible?.length || 0) > 0 ||
     (state?.lanes?.vvip?.waiting || 0) > 0;
   const isMuted = Boolean(state?.muted);
+  const isFever = Boolean(state?.fever?.active);
+  const activeTheme = state?.setup?.theme || THEMES.RUKO;
 
   if (!open) {
     return (
@@ -71,6 +74,33 @@ export default function MockControlsBar({
         </a>
       </div>
 
+      {/* Pilih Tema (3 Tema × 2 Mode = 6 Kombinasi) */}
+      <div className="mb-2.5">
+        <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          Tema Latar (3B)
+        </div>
+        <div className="grid grid-cols-3 gap-1.5">
+          {[
+            { id: THEMES.RUKO, label: PARIS.themes.ruko.label },
+            { id: THEMES.KAMPUS, label: PARIS.themes.kampus.label },
+            { id: THEMES.RUMAH_SAKIT, label: 'RS (Tenang)' },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => controls.setTheme(item.id)}
+              className={`rounded-md px-2 py-1.5 font-bold transition ${
+                activeTheme === item.id
+                  ? 'bg-[#FAF50A] text-[#1E242B]'
+                  : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Mode Gate & Mute */}
       <div className="mb-2.5">
         <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -104,6 +134,61 @@ export default function MockControlsBar({
             }`}
           >
             {isMuted ? '🔇 Muted' : '🔊 Audio'}
+          </button>
+        </div>
+      </div>
+
+      {/* Uji Event Tahap 3B: Follow, Share, Fever, NPC, Announcement */}
+      <div className="mb-2.5">
+        <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          Simulasi Event & Fever (3B)
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => controls.triggerFollow()}
+            className="rounded-md bg-emerald-700/90 px-2 py-1.5 font-bold text-white hover:bg-emerald-600"
+          >
+            ★ Follow Baru
+          </button>
+          <button
+            type="button"
+            onClick={() => controls.triggerShare()}
+            className="rounded-md bg-sky-700/90 px-2 py-1.5 font-bold text-white hover:bg-sky-600"
+          >
+            ↗ Share Live
+          </button>
+          <button
+            type="button"
+            onClick={() => controls.addLikes(120)}
+            className="rounded-md bg-amber-500/25 px-2 py-1.5 font-bold text-[#FAF50A] hover:bg-amber-500/35"
+          >
+            ❤ +120 Like
+          </button>
+          <button
+            type="button"
+            onClick={() => controls.toggleFever()}
+            className={`rounded-md px-2 py-1.5 font-black transition ${
+              isFever
+                ? 'bg-[#FAF50A] text-[#1E242B]'
+                : 'bg-amber-600 text-white hover:bg-amber-500'
+            }`}
+          >
+            {isFever ? '⚡ Stop Fever' : '⚡ Palang Kilat'}
+          </button>
+          <button
+            type="button"
+            onClick={() => controls.spawnNpcFront()}
+            className="rounded-md bg-cyan-800/90 px-2 py-1.5 font-bold text-cyan-100 hover:bg-cyan-700"
+          >
+            🤖 NPC Depan
+          </button>
+          <button
+            type="button"
+            onClick={() => controls.triggerAnnouncement()}
+            className="rounded-md bg-violet-700/90 px-2 py-1.5 font-bold text-white hover:bg-violet-600"
+          >
+            📢 Pengumuman
           </button>
         </div>
       </div>

@@ -387,12 +387,12 @@ Aset dibuat dengan skill `ssi-asset-generator` (palet PARIS: kuning `#FAF50A`, a
 
 #### B — Visual Event dan Tema Lain (agy)
 
-- [ ] Sambutan follow (member baru) dan notifikasi share.
-- [ ] `FeverProgressBar` dan efek visual serta SFX Fever Mode.
-- [ ] Tanda bot pada NPC.
-- [ ] Bacakan `announcement` lewat TTS.
-- [ ] Background tema Kampus (nuansa mahasiswa).
-- [ ] Background tema Rumah Sakit (nuansa tenang, tanpa klakson atau suara keras berlebihan).
+- [x] Sambutan follow (member baru) dan notifikasi share.
+- [x] `FeverProgressBar` dan efek visual serta SFX Fever Mode.
+- [x] Tanda bot pada NPC.
+- [x] Bacakan `announcement` lewat TTS.
+- [x] Background tema Kampus (nuansa mahasiswa).
+- [x] Background tema Rumah Sakit (nuansa tenang, tanpa klakson atau suara keras berlebihan).
 
 Teks pengumuman (minimal 8 variasi per tema) dan config tema ada di `shared/products.js`. agy menulis usulan teksnya di `docs/handoff/stage.md`, Claude memasukkannya saat sinkron.
 
