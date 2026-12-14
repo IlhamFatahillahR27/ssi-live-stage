@@ -312,17 +312,17 @@ Setiap AI hanya mencentang checklist di bagiannya sendiri.
 
 Aset dibuat dengan skill `ssi-asset-generator` (palet PARIS: kuning `#FAF50A`, aspal `#1E242B`). Safe zone TikTok: 15% atas untuk logo dan progress bar, 25% bawah dan 15% kanan tidak diisi hal penting.
 
-- [ ] Background 1080×1920 tema Ruko.
-- [ ] Kendaraan: motor, mobil, bus/truk, SUV VVIP, dengan slot lingkaran untuk foto profil dan beberapa varian warna.
-- [ ] Palang parkir dengan `id="barrier-arm"`, gate reguler, gate VVIP.
-- [ ] Booth beserta karakter petugas (Operator) dan kiosk QRIS / E-Money (Manless).
-- [ ] Badge VVIP dan label "LUNAS / DITRAKTIR".
-- [ ] `mocks/`: server tiruan dari `shared/fixtures/`, aktif dengan `/stage?mock=1`.
-- [ ] Kanvas 1080×1920 yang menyesuaikan ukuran window.
-- [ ] Branding permanen: logo PARIS, link landing page SSI, daftar perintah komentar.
-- [ ] `CharacterAvatar`: foto profil bulat + label username, fallback inisial.
-- [ ] `VehicleSprite`: kendaraan + avatar di posisi pengendara.
-- [ ] Tampilkan antrean dari `state:update`, termasuk "+N menunggu".
+- [x] Background 1080×1920 tema Ruko.
+- [x] Kendaraan: motor, mobil, bus/truk, SUV VVIP, dengan slot lingkaran untuk foto profil dan beberapa varian warna.
+- [x] Palang parkir dengan `id="barrier-arm"`, gate reguler, gate VVIP.
+- [x] Booth beserta karakter petugas (Operator) dan kiosk QRIS / E-Money (Manless).
+- [x] Badge VVIP dan label "LUNAS / DITRAKTIR".
+- [x] `mocks/`: server tiruan dari `shared/fixtures/`, aktif dengan `/stage?mock=1`.
+- [x] Kanvas 1080×1920 yang menyesuaikan ukuran window.
+- [x] Branding permanen: logo PARIS, link landing page SSI, daftar perintah komentar.
+- [x] `CharacterAvatar`: foto profil bulat + label username, fallback inisial.
+- [x] `VehicleSprite`: kendaraan + avatar di posisi pengendara.
+- [x] Tampilkan antrean dari `state:update`, termasuk "+N menunggu".
 
 #### Titik Sinkron 1
 
