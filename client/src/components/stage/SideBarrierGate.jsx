@@ -1,7 +1,10 @@
+import { useEffect, useRef } from 'react';
+import gsap from 'gsap';
+
 /**
  * Palang parkir tampak samping asli (3/4 side-view) untuk Gate Reguler dan Gate VVIP.
- * Saat tertutup, lengan palang melintang perspektif memblokir jalur tepat di depan kendaraan.
- * Saat terbuka (`isOpen`), `<g id="barrier-arm">` berayun naik ke atas secara mulus.
+ * Menggunakan GSAP pada `<g id="barrier-arm">` agar gerak naik/turun palang terasa mekanis
+ * (ayun naik responsif dengan overshoot ringan, turun mantap dengan redaman mekanis).
  */
 export default function SideBarrierGate({
   variant = 'regular',
@@ -9,6 +12,10 @@ export default function SideBarrierGate({
   className = '',
   style = {},
 }) {
+  const armRef = useRef(null);
+  const shadowRef = useRef(null);
+  const initializedRef = useRef(false);
+
   const isVvip = variant === 'vvip';
   const bodyFill = isVvip ? '#18181B' : '#FAF50A';
   const bodyStroke = isVvip ? '#F59E0B' : '#1E242B';
@@ -16,9 +23,49 @@ export default function SideBarrierGate({
   const tipFill = isVvip ? '#10B981' : '#EF4444';
   const ledColor = isOpen ? '#10B981' : isVvip ? '#F59E0B' : '#EF4444';
 
-  // Di tampak samping (lengan mengarah ke kiri-bawah), rotasi +82deg searah jarum jam
-  // mengangkat lengan palang tegak lurus ke langit!
-  const armTransform = isOpen ? 'rotate(82deg)' : 'rotate(0deg)';
+  useEffect(() => {
+    const armEl = armRef.current;
+    const shadowEl = shadowRef.current;
+    if (!armEl) return undefined;
+
+    const targetRotation = isOpen ? 82 : 0;
+    const targetShadowOpacity = isOpen ? 0 : 0.45;
+
+    // Posisikan langsung pada render awal tanpa melompat.
+    if (!initializedRef.current) {
+      initializedRef.current = true;
+      gsap.set(armEl, {
+        svgOrigin: '112 232',
+        rotation: targetRotation,
+      });
+      if (shadowEl) {
+        gsap.set(shadowEl, { opacity: targetShadowOpacity });
+      }
+      return undefined;
+    }
+
+    const tween = gsap.to(armEl, {
+      svgOrigin: '112 232',
+      rotation: targetRotation,
+      duration: isOpen ? 0.42 : 0.56,
+      ease: isOpen ? 'back.out(1.35)' : 'bounce.out',
+      overwrite: 'auto',
+    });
+
+    const shadowTween = shadowEl
+      ? gsap.to(shadowEl, {
+          opacity: targetShadowOpacity,
+          duration: isOpen ? 0.25 : 0.4,
+          ease: 'power2.out',
+          overwrite: 'auto',
+        })
+      : null;
+
+    return () => {
+      tween.kill();
+      shadowTween?.kill();
+    };
+  }, [isOpen]);
 
   return (
     <div
@@ -35,12 +82,10 @@ export default function SideBarrierGate({
       >
         {/* Bayangan lengan palang di aspal saat tertutup */}
         <polygon
+          ref={shadowRef}
           points="116,386 18,404 18,392 116,374"
           fill="#05080C"
-          style={{
-            opacity: isOpen ? 0 : 0.45,
-            transition: 'opacity 360ms ease',
-          }}
+          opacity={isOpen ? 0 : 0.45}
         />
 
         {/* Bayangan dasar mesin barrier */}
@@ -92,7 +137,7 @@ export default function SideBarrierGate({
           strokeWidth="3"
         />
         {isOpen && (
-          <circle cx="128" cy="162" r="20" fill="#10B981" opacity="0.28" />
+          <circle cx="128" cy="162" r="22" fill="#10B981" opacity="0.32" />
         )}
 
         {/* Panel servis & logo strip */}
@@ -112,13 +157,9 @@ export default function SideBarrierGate({
 
         {/* Lengan Palang Parkir Tampak Samping (berputar naik di poros 112, 232) */}
         <g
+          ref={armRef}
           id="barrier-arm"
           data-lane={variant}
-          style={{
-            transformOrigin: '112px 232px',
-            transform: armTransform,
-            transition: 'transform 460ms cubic-bezier(0.22, 1, 0.36, 1)',
-          }}
         >
           {/* Lengan perspektif meruncing ke arah depan-kiri */}
           <polygon

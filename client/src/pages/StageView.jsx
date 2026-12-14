@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { io } from 'socket.io-client';
 import { CONNECTION, EVENTS, PHASES, ROLES } from '@shared/events.js';
 import { DEFAULT_SETUP, PARIS } from '@shared/products.js';
+import EffectOverlay from '../components/stage/EffectOverlay.jsx';
 import GateStation from '../components/stage/GateStation.jsx';
 import MockControlsBar from '../components/stage/MockControlsBar.jsx';
 import RegularQueueLane from '../components/stage/RegularQueueLane.jsx';
 import SideBarrierGate from '../components/stage/SideBarrierGate.jsx';
+import SpotlightOverlay from '../components/stage/SpotlightOverlay.jsx';
 import StageCanvas from '../components/stage/StageCanvas.jsx';
 import StageHeaderPanel from '../components/stage/StageHeaderPanel.jsx';
+import { useStageDirector } from '../components/stage/useStageDirector.js';
 import VvipOverlay from '../components/stage/VvipOverlay.jsx';
 import { createMockStageSocket } from '../mocks/mockStageServer.js';
+import { audioManager } from '../utils/audioManager.js';
 
 const EMPTY_STAGE_STATE = {
   setup: { ...DEFAULT_SETUP },
@@ -33,8 +37,25 @@ export default function StageView() {
   const [stageState, setStageState] = useState(EMPTY_STAGE_STATE);
   const [lastEffect, setLastEffect] = useState(null);
   const [bgError, setBgError] = useState(false);
-  const [audioUnlocked, setAudioUnlocked] = useState(false);
+  const [audioUnlocked, setAudioUnlocked] = useState(() => audioManager.isUnlocked());
   const [mockControls, setMockControls] = useState(null);
+
+  const {
+    activeSpotlight,
+    spotlightPendingCount,
+    tipToasts,
+    treatBanner,
+    treatedEntryIds,
+    confettiSignal,
+    handleStageEffect,
+  } = useStageDirector({
+    stageState,
+    enabled: panelMode === 'game',
+  });
+
+  // Simpan referensi callback terbaru agar koneksi socket tidak di-reset saat render.
+  const handleStageEffectRef = useRef(handleStageEffect);
+  handleStageEffectRef.current = handleStageEffect;
 
   useEffect(() => {
     const socket = isMockMode
@@ -49,18 +70,19 @@ export default function StageView() {
       }
     };
 
-    const handleStageEffect = (effect) => {
+    const onStageEffect = (effect) => {
       if (effect) {
         setLastEffect(effect);
+        handleStageEffectRef.current(effect);
       }
     };
 
     socket.on(EVENTS.STATE_UPDATE, handleStateUpdate);
-    socket.on(EVENTS.STAGE_EFFECT, handleStageEffect);
+    socket.on(EVENTS.STAGE_EFFECT, onStageEffect);
 
     return () => {
       socket.off(EVENTS.STATE_UPDATE, handleStateUpdate);
-      socket.off(EVENTS.STAGE_EFFECT, handleStageEffect);
+      socket.off(EVENTS.STAGE_EFFECT, onStageEffect);
       socket.disconnect();
       setMockControls(null);
     };
@@ -75,17 +97,7 @@ export default function StageView() {
   }, [backgroundUrl]);
 
   function handleUnlockAudio() {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = new AudioCtx();
-        if (ctx.state === 'suspended') {
-          ctx.resume();
-        }
-      }
-    } catch {
-      // Abaikan jika browser tidak mendukung AudioContext.
-    }
+    audioManager.unlock();
     setAudioUnlocked(true);
   }
 
@@ -111,11 +123,14 @@ export default function StageView() {
   const vvipLane = stageState.lanes?.vvip || { visible: [], waiting: 0 };
   const frontRegular = regularLane.visible?.[0] || null;
   const isRegularBarrierOpen = frontRegular?.phase === PHASES.EXITING;
+  const hasVvipOverlay =
+    (vvipLane.visible?.length || 0) > 0 || (vvipLane.waiting || 0) > 0;
+  const isMuted = Boolean(stageState.muted);
 
   return (
     <>
       <StageCanvas width={1920} height={1080}>
-        {/* Background Tema Ruko Landscape 16:9 (digeser sedikit naik agar aspal jalan terasa lebih maju & lebar) */}
+        {/* Background Tema Ruko Landscape 16:9 */}
         <div className="absolute inset-0 bg-[#1B2128]">
           {!bgError && (
             <img
@@ -134,15 +149,19 @@ export default function StageView() {
           </div>
         </div>
 
-        {/* Overlay PiP Jalur VVIP di Kiri Atas (rasio & tata letak 16:9 identik jalur reguler) */}
+        {/* Overlay PiP Jalur VVIP di Kiri Atas */}
         <VvipOverlay
           vvipLane={vvipLane}
           gateMode={stageState.setup?.gateMode}
           backgroundUrl={backgroundUrl}
+          treatedEntryIds={treatedEntryIds}
         />
 
         {/* Antrean Kendaraan Reguler Ukuran Besar (Area Kiri ~63%) */}
-        <RegularQueueLane regularLane={regularLane} />
+        <RegularQueueLane
+          regularLane={regularLane}
+          treatedEntryIds={treatedEntryIds}
+        />
 
         {/* Pos Parkir Close-Up (Operator / Manless QRIS-EMoney di Area Tengah-Kanan ~25%) */}
         <GateStation
@@ -150,7 +169,7 @@ export default function StageView() {
           frontEntry={frontRegular}
         />
 
-        {/* Barrier Gate Tampak Samping Asli (berdiri di tepi depan-kanan jalan, di depan alas pos) */}
+        {/* Barrier Gate Tampak Samping Asli (GSAP mekanis naik/turun) */}
         <SideBarrierGate
           variant="regular"
           isOpen={isRegularBarrierOpen}
@@ -158,14 +177,41 @@ export default function StageView() {
           style={{ left: 1516, top: 280, width: 410, height: 795 }}
         />
 
+        {/* Kartu Spotlight VVIP Melayang di Area Atas (tanpa meredupkan layar, antrean otomatis) */}
+        <SpotlightOverlay
+          spotlight={activeSpotlight}
+          pendingCount={spotlightPendingCount}
+          hasVvipOverlay={hasVvipOverlay}
+        />
+
+        {/* Efek Tip, Banner Traktir/Batch, & Konfeti 100+ Coin */}
+        <EffectOverlay
+          tipToasts={tipToasts}
+          treatBanner={treatBanner}
+          confettiSignal={confettiSignal}
+          hasActiveSpotlight={Boolean(activeSpotlight)}
+          hasVvipOverlay={hasVvipOverlay}
+        />
+
+        {/* Indikator halus saat audio siaran di-mute dari panel kontrol */}
+        {isMuted && (
+          <div
+            className="pointer-events-none absolute bottom-5 left-6 z-[60] flex items-center gap-2 rounded-full border-2 border-red-400/80 bg-[#141A22]/92 px-4 py-1.5 text-[15px] font-black text-red-300 shadow-lg"
+            data-audio-muted="true"
+          >
+            <span>🔇</span>
+            <span>SUARA SIARAN MUTE</span>
+          </div>
+        )}
+
         {/* Tombol sekali klik untuk membuka izin audio Chrome (window capture TikTok LIVE Studio) */}
         {!audioUnlocked && (
           <button
             type="button"
             onClick={handleUnlockAudio}
-            className="absolute bottom-5 right-6 z-50 flex items-center gap-2 rounded-full border-2 border-[#FAF50A]/80 bg-[#141A22]/92 px-5 py-2 text-[16px] font-extrabold text-[#FAF50A] shadow-xl backdrop-blur-sm transition hover:bg-[#232D3A]"
+            className="absolute bottom-5 right-6 z-[65] flex items-center gap-2 rounded-full border-2 border-[#FAF50A]/85 bg-[#141A22]/95 px-5 py-2 text-[16px] font-extrabold text-[#FAF50A] shadow-xl backdrop-blur-sm transition hover:bg-[#232D3A]"
           >
-            <span>Klik sekali untuk aktifkan suara siaran</span>
+            <span>🔊 Klik sekali untuk aktifkan suara siaran</span>
           </button>
         )}
       </StageCanvas>
