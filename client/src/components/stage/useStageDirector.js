@@ -7,13 +7,26 @@ import {
 } from '../../utils/audioManager.js';
 
 const SPOTLIGHT_GAP_MS = 240;
-const TIP_DURATION_MS = 3400;
+const TIP_DURATION_MS = 3200;
 const TREAT_BANNER_MS = 4200;
 const TREATED_HIGHLIGHT_MS = 3600;
-const FOLLOW_DURATION_MS = 4200;
-const SHARE_DURATION_MS = 3200;
+const FOLLOW_DURATION_MS = 3800;
+const SHARE_DURATION_MS = 2600;
 const ANNOUNCEMENT_BANNER_MS = 6200;
 const VVIP_TTS_DELAY_MS = 380;
+
+const MAX_VISIBLE_TOASTS = 3;
+const MAX_PENDING_TOASTS = 12;
+const BUSY_TOAST_DURATION_MS = {
+  tip: 1250,
+  follow: 1450,
+  share: 1050,
+};
+const NORMAL_TOAST_DURATION_MS = {
+  tip: TIP_DURATION_MS,
+  follow: FOLLOW_DURATION_MS,
+  share: SHARE_DURATION_MS,
+};
 
 /**
  * Mengorkestrasi efek audio (Howler SFX + TTS Queue), antrean Spotlight,
@@ -25,9 +38,8 @@ const VVIP_TTS_DELAY_MS = 380;
 export function useStageDirector({ stageState, enabled = true }) {
   const [activeSpotlight, setActiveSpotlight] = useState(null);
   const [spotlightPendingCount, setSpotlightPendingCount] = useState(0);
-  const [tipToasts, setTipToasts] = useState([]);
-  const [followToasts, setFollowToasts] = useState([]);
-  const [shareToasts, setShareToasts] = useState([]);
+  const [rightToasts, setRightToasts] = useState([]);
+  const [pendingToastCount, setPendingToastCount] = useState(0);
   const [announcementBanner, setAnnouncementBanner] = useState(null);
   const [treatBanner, setTreatBanner] = useState(null);
   const [treatedEntryIds, setTreatedEntryIds] = useState(() => new Set());
@@ -39,9 +51,9 @@ export function useStageDirector({ stageState, enabled = true }) {
   const spotlightGapTimerRef = useRef(null);
   const treatBannerTimerRef = useRef(null);
   const announcementTimerRef = useRef(null);
-  const tipTimerRef = useRef(null);
-  const followTimerRef = useRef(null);
-  const shareTimerRef = useRef(null);
+  const visibleToastsRef = useRef([]);
+  const pendingToastsRef = useRef([]);
+  const toastTimersRef = useRef(new Map());
   const treatedTimersRef = useRef(new Map());
   const delayedTtsTimersRef = useRef(new Set());
   const idCounterRef = useRef(1);
@@ -86,9 +98,10 @@ export function useStageDirector({ stageState, enabled = true }) {
       if (spotlightGapTimerRef.current) clearTimeout(spotlightGapTimerRef.current);
       if (treatBannerTimerRef.current) clearTimeout(treatBannerTimerRef.current);
       if (announcementTimerRef.current) clearTimeout(announcementTimerRef.current);
-      if (tipTimerRef.current) clearTimeout(tipTimerRef.current);
-      if (followTimerRef.current) clearTimeout(followTimerRef.current);
-      if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+      toastTimersRef.current.forEach((entry) => clearTimeout(entry.timer));
+      toastTimersRef.current.clear();
+      visibleToastsRef.current = [];
+      pendingToastsRef.current = [];
       treatedTimersRef.current.forEach((timer) => clearTimeout(timer));
       treatedTimersRef.current.clear();
       delayedTtsTimersRef.current.forEach((timer) => clearTimeout(timer));
@@ -265,102 +278,176 @@ export function useStageDirector({ stageState, enabled = true }) {
     [showNextSpotlight],
   );
 
-  const triggerTipToast = useCallback((effect) => {
-    const username = effect.user?.username || 'Penonton';
-    const avatarUrl = effect.user?.avatarUrl || '';
-    const coins = Number(effect.data?.coins) || 1;
-    const now = Date.now();
-    const pulseKey = idCounterRef.current++;
+  const syncRightToastsState = useCallback(() => {
+    setRightToasts([...visibleToastsRef.current]);
+    setPendingToastCount(pendingToastsRef.current.length);
+  }, []);
 
-    if (tipTimerRef.current) clearTimeout(tipTimerRef.current);
+  const dismissRightToastRef = useRef(null);
 
-    setTipToasts((prev) => {
-      const current = prev[0];
-      if (current && current.username === username) {
-        return [
-          {
-            ...current,
-            avatarUrl: avatarUrl || current.avatarUrl,
-            coins: current.coins + coins,
-            count: (current.count || 1) + 1,
+  const scheduleToastDismiss = useCallback((id, durationMs) => {
+    const existing = toastTimersRef.current.get(id);
+    if (existing) clearTimeout(existing.timer);
+
+    const expiresAt = Date.now() + durationMs;
+    const timer = setTimeout(() => {
+      toastTimersRef.current.delete(id);
+      dismissRightToastRef.current?.(id);
+    }, durationMs);
+    toastTimersRef.current.set(id, { timer, expiresAt });
+  }, []);
+
+  const promotePendingToasts = useCallback(() => {
+    while (
+      visibleToastsRef.current.length < MAX_VISIBLE_TOASTS &&
+      pendingToastsRef.current.length > 0
+    ) {
+      const next = pendingToastsRef.current.shift();
+      visibleToastsRef.current.push(next);
+      const isBusy = pendingToastsRef.current.length > 0;
+      const duration = isBusy
+        ? BUSY_TOAST_DURATION_MS[next.kind] || 1100
+        : NORMAL_TOAST_DURATION_MS[next.kind] || 2800;
+      scheduleToastDismiss(next.id, duration);
+    }
+    syncRightToastsState();
+  }, [scheduleToastDismiss, syncRightToastsState]);
+
+  const dismissRightToast = useCallback(
+    (id) => {
+      const idx = visibleToastsRef.current.findIndex((item) => item.id === id);
+      if (idx !== -1) {
+        visibleToastsRef.current.splice(idx, 1);
+      }
+      promotePendingToasts();
+    },
+    [promotePendingToasts],
+  );
+  dismissRightToastRef.current = dismissRightToast;
+
+  /**
+   * Antrean pintar untuk popup kanan (Tip, Follow, Share):
+   * - Maksimal 3 kartu tampil bersamaan (tidak pernah menumpuk melebihi layar / Pos Parkir).
+   * - Spam dari user yang sama digabungkan in-place (koin / jumlah ×N bertambah).
+   * - User berbeda tidak dibuang, melainkan antre dan segera naik cepat begitu slot atas kosong;
+   *   saat antrean mulai terisi, kartu teratas otomatis dipercepat agar semua penonton kebagian tampil.
+   */
+  const enqueueRightToast = useCallback(
+    (kind, payload) => {
+      const username = payload.username || 'Penonton';
+      const avatarUrl = payload.avatarUrl || '';
+      const coins = Number(payload.coins) || 0;
+      const pulseKey = idCounterRef.current++;
+
+      // 1. Jika user yang sama sudah tampil (Tip/Share), gabungkan di tempat tanpa bikin kartu baru.
+      if (kind === 'tip' || kind === 'share') {
+        const visibleIdx = visibleToastsRef.current.findIndex(
+          (item) => item.kind === kind && item.username === username,
+        );
+        if (visibleIdx !== -1) {
+          const cur = visibleToastsRef.current[visibleIdx];
+          visibleToastsRef.current[visibleIdx] = {
+            ...cur,
+            avatarUrl: avatarUrl || cur.avatarUrl,
+            coins: kind === 'tip' ? cur.coins + coins : cur.coins,
+            count: (cur.count || 1) + 1,
             pulseKey,
-            updatedAt: now,
-          },
-        ];
+          };
+          const duration =
+            pendingToastsRef.current.length > 0
+              ? BUSY_TOAST_DURATION_MS[kind]
+              : NORMAL_TOAST_DURATION_MS[kind];
+          scheduleToastDismiss(cur.id, duration);
+          syncRightToastsState();
+          return;
+        }
+
+        // 2. Jika user yang sama sedang menunggu di antrean, gabungkan juga di antrean.
+        const pendingIdx = pendingToastsRef.current.findIndex(
+          (item) => item.kind === kind && item.username === username,
+        );
+        if (pendingIdx !== -1) {
+          const cur = pendingToastsRef.current[pendingIdx];
+          pendingToastsRef.current[pendingIdx] = {
+            ...cur,
+            avatarUrl: avatarUrl || cur.avatarUrl,
+            coins: kind === 'tip' ? cur.coins + coins : cur.coins,
+            count: (cur.count || 1) + 1,
+            pulseKey,
+          };
+          syncRightToastsState();
+          return;
+        }
       }
-      return [
-        {
-          id: `tip-${pulseKey}`,
-          username,
-          avatarUrl,
-          coins,
-          count: 1,
-          pulseKey,
-          updatedAt: now,
-        },
-      ];
-    });
 
-    tipTimerRef.current = setTimeout(() => {
-      tipTimerRef.current = null;
-      setTipToasts([]);
-    }, TIP_DURATION_MS);
-  }, []);
+      const item = {
+        id: `${kind}-${pulseKey}`,
+        kind,
+        username,
+        avatarUrl,
+        coins,
+        count: 1,
+        pulseKey,
+      };
 
-  const triggerFollowToast = useCallback((effect) => {
-    const id = `follow-${idCounterRef.current++}`;
-    const toast = {
-      id,
-      username: effect.user?.username || 'Member Baru',
-      avatarUrl: effect.user?.avatarUrl || '',
-      updatedAt: Date.now(),
-    };
-
-    if (followTimerRef.current) clearTimeout(followTimerRef.current);
-    setFollowToasts([toast]);
-
-    followTimerRef.current = setTimeout(() => {
-      followTimerRef.current = null;
-      setFollowToasts([]);
-    }, FOLLOW_DURATION_MS);
-  }, []);
-
-  const triggerShareToast = useCallback((effect) => {
-    const username = effect.user?.username || 'Penonton';
-    const avatarUrl = effect.user?.avatarUrl || '';
-    const now = Date.now();
-    const seq = idCounterRef.current++;
-
-    if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
-
-    setShareToasts((prev) => {
-      const current = prev[0];
-      if (current && current.username === username) {
-        return [
-          {
-            ...current,
-            avatarUrl: avatarUrl || current.avatarUrl,
-            count: (current.count || 1) + 1,
-            updatedAt: now,
-          },
-        ];
+      // 3. Masih ada slot kosong -> tampilkan langsung.
+      if (visibleToastsRef.current.length < MAX_VISIBLE_TOASTS) {
+        visibleToastsRef.current.push(item);
+        scheduleToastDismiss(item.id, NORMAL_TOAST_DURATION_MS[kind] || 2800);
+        syncRightToastsState();
+        return;
       }
-      return [
-        {
-          id: `share-${seq}`,
-          username,
-          avatarUrl,
-          count: 1,
-          updatedAt: now,
-        },
-      ];
-    });
 
-    shareTimerRef.current = setTimeout(() => {
-      shareTimerRef.current = null;
-      setShareToasts([]);
-    }, SHARE_DURATION_MS);
-  }, []);
+      // 4. Penuh (3 kartu tampil) -> masukkan ke antrean tunggu (tanpa melewatkan user lain).
+      if (pendingToastsRef.current.length >= MAX_PENDING_TOASTS) {
+        pendingToastsRef.current.shift();
+      }
+      pendingToastsRef.current.push(item);
+
+      // Percepat kartu paling atas jika sisa waktunya masih panjang agar cepat bergeser naik.
+      const oldest = visibleToastsRef.current[0];
+      if (oldest) {
+        const timerInfo = toastTimersRef.current.get(oldest.id);
+        const remaining = timerInfo ? timerInfo.expiresAt - Date.now() : 0;
+        if (remaining > 750) {
+          scheduleToastDismiss(oldest.id, 650);
+        }
+      }
+      syncRightToastsState();
+    },
+    [scheduleToastDismiss, syncRightToastsState],
+  );
+
+  const triggerTipToast = useCallback(
+    (effect) => {
+      enqueueRightToast('tip', {
+        username: effect.user?.username || 'Penonton',
+        avatarUrl: effect.user?.avatarUrl || '',
+        coins: Number(effect.data?.coins) || 1,
+      });
+    },
+    [enqueueRightToast],
+  );
+
+  const triggerFollowToast = useCallback(
+    (effect) => {
+      enqueueRightToast('follow', {
+        username: effect.user?.username || 'Member Baru',
+        avatarUrl: effect.user?.avatarUrl || '',
+      });
+    },
+    [enqueueRightToast],
+  );
+
+  const triggerShareToast = useCallback(
+    (effect) => {
+      enqueueRightToast('share', {
+        username: effect.user?.username || 'Penonton',
+        avatarUrl: effect.user?.avatarUrl || '',
+      });
+    },
+    [enqueueRightToast],
+  );
 
   const triggerAnnouncementBanner = useCallback((effect) => {
     const text = String(effect.data?.text || '').trim();
@@ -555,9 +642,8 @@ export function useStageDirector({ stageState, enabled = true }) {
   return {
     activeSpotlight,
     spotlightPendingCount,
-    tipToasts,
-    followToasts,
-    shareToasts,
+    rightToasts,
+    pendingToastCount,
     announcementBanner,
     treatBanner,
     treatedEntryIds,

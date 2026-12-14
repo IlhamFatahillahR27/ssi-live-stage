@@ -44,9 +44,8 @@ function getAnnouncementThemeStyle(theme) {
  * - Banner Pengumuman (PA) sinkron dengan pembacaan TTS.
  */
 export default function EffectOverlay({
-  tipToasts = [],
-  followToasts = [],
-  shareToasts = [],
+  rightToasts = [],
+  pendingToastCount = 0,
   announcementBanner = null,
   treatBanner = null,
   confettiSignal = 0,
@@ -157,16 +156,7 @@ export default function EffectOverlay({
         ? 68
         : 20;
   const announceStyle = getAnnouncementThemeStyle(theme);
-
-  // Gabungkan semua notifikasi kanan (Tip, Follow, Share) dan batasi ketat maks 2 kartu tampil
-  // agar saat spam share / gift 1-an coin tidak pernah menumpuk ke bawah atau menutupi Pos Parkir.
-  const rightStackItems = [
-    ...tipToasts.map((item) => ({ kind: 'tip', ...item })),
-    ...followToasts.map((item) => ({ kind: 'follow', ...item })),
-    ...shareToasts.map((item) => ({ kind: 'share', ...item })),
-  ]
-    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-    .slice(0, 2);
+  const visibleRightToasts = rightToasts.slice(0, 3);
 
   return (
     <div className="pointer-events-none absolute inset-0 z-[58] overflow-hidden select-none">
@@ -257,24 +247,28 @@ export default function EffectOverlay({
         </AnimatePresence>
       </div>
 
-      {/* Kolom Notifikasi Kanan Atas: Tip (1–19 coin), Sambutan Follow, & Notifikasi Share (maks 2 kartu) */}
+      {/* Kolom Notifikasi Kanan Atas: Tip (1–19 coin), Sambutan Follow, & Notifikasi Share (maks 3 slot bergulir cepat ke atas) */}
       <div
-        className="absolute right-6 flex max-h-[210px] w-[400px] flex-col items-end gap-2.5 transition-all duration-300"
+        className="absolute right-6 flex w-[400px] flex-col items-end gap-2 transition-[top] duration-200"
         style={{ top: rightStackTop }}
         data-social-toast-container="true"
       >
         <AnimatePresence mode="popLayout" initial={false}>
-          {rightStackItems.map((item) => {
+          {visibleRightToasts.map((item) => {
             if (item.kind === 'tip') {
               return (
                 <motion.div
                   key={item.id}
-                  layout
-                  initial={{ opacity: 0, x: 64, scale: 0.9 }}
-                  animate={{ opacity: 1, x: 0, scale: 1 }}
-                  exit={{ opacity: 0, x: 48, scale: 0.9, transition: { duration: 0.14 } }}
-                  transition={{ type: 'spring', stiffness: 460, damping: 28 }}
-                  className="relative flex w-full items-center gap-3 overflow-visible rounded-2xl border-[3px] border-[#FAF50A] bg-[#141A22]/94 px-4 py-2.5 shadow-[0_12px_28px_rgba(0,0,0,0.62)]"
+                  layout="position"
+                  initial={{ opacity: 0, y: 18, scale: 0.94 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -20, scale: 0.92, transition: { duration: 0.12, ease: 'easeIn' } }}
+                  transition={{
+                    layout: { duration: 0.16, ease: [0.22, 1, 0.36, 1] },
+                    duration: 0.18,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="relative flex w-full items-center gap-3 overflow-visible rounded-2xl border-[3px] border-[#FAF50A] bg-[#141A22]/94 px-4 py-2 shadow-[0_10px_24px_rgba(0,0,0,0.6)]"
                   data-tip-toast="true"
                 >
                   {/* Koin emas melayang naik (dipicu ulang saat user sama spam tip) */}
@@ -284,13 +278,13 @@ export default function EffectOverlay({
                       initial={{ opacity: 0, y: 12, scale: 0.6 }}
                       animate={{
                         opacity: [0, 1, 1, 0],
-                        y: [-4, -36 - coinIdx * 10],
+                        y: [-4, -34 - coinIdx * 9],
                         x: (coinIdx - 1) * 18,
-                        scale: [0.7, 1.15, 0.95],
+                        scale: [0.7, 1.12, 0.95],
                       }}
                       transition={{
-                        duration: 1.15,
-                        delay: coinIdx * 0.12,
+                        duration: 1.05,
+                        delay: coinIdx * 0.1,
                         ease: 'easeOut',
                       }}
                       className="pointer-events-none absolute -top-2 right-10 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#92400E] bg-[#FAF50A] text-[13px] font-black text-[#1E242B] shadow-md"
@@ -302,7 +296,7 @@ export default function EffectOverlay({
                   <CharacterAvatar
                     username={item.username}
                     avatarUrl={item.avatarUrl}
-                    size={48}
+                    size={44}
                     showLabel={false}
                   />
 
@@ -320,7 +314,7 @@ export default function EffectOverlay({
                         {item.username}
                       </span>
                     </div>
-                    <p className="mt-0.5 truncate text-[13px] font-bold text-amber-200">
+                    <p className="mt-0.5 truncate text-[12.5px] font-bold text-amber-200">
                       Terima kasih atas tipnya! Tetap di jalur reguler~
                     </p>
                   </div>
@@ -332,19 +326,23 @@ export default function EffectOverlay({
               return (
                 <motion.div
                   key={item.id}
-                  layout
-                  initial={{ opacity: 0, x: 64, scale: 0.9 }}
-                  animate={{ opacity: 1, x: 0, scale: 1 }}
-                  exit={{ opacity: 0, x: 48, scale: 0.9, transition: { duration: 0.14 } }}
-                  transition={{ type: 'spring', stiffness: 440, damping: 27 }}
-                  className="relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border-[3px] border-[#10B981] bg-gradient-to-r from-[#072B23]/96 via-[#0D3A30]/96 to-[#132934]/96 px-4 py-2.5 shadow-[0_12px_28px_rgba(0,0,0,0.62)]"
+                  layout="position"
+                  initial={{ opacity: 0, y: 18, scale: 0.94 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -20, scale: 0.92, transition: { duration: 0.12, ease: 'easeIn' } }}
+                  transition={{
+                    layout: { duration: 0.16, ease: [0.22, 1, 0.36, 1] },
+                    duration: 0.18,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border-[3px] border-[#10B981] bg-gradient-to-r from-[#072B23]/96 via-[#0D3A30]/96 to-[#132934]/96 px-4 py-2 shadow-[0_10px_24px_rgba(0,0,0,0.6)]"
                   data-follow-toast="true"
                 >
                   <div className="relative shrink-0">
                     <CharacterAvatar
                       username={item.username}
                       avatarUrl={item.avatarUrl}
-                      size={48}
+                      size={44}
                       showLabel={false}
                     />
                     <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#072B23] bg-[#FAF50A] text-[10px] font-black text-[#1E242B]">
@@ -358,7 +356,7 @@ export default function EffectOverlay({
                         ★ MEMBER BARU PARIS
                       </span>
                     </div>
-                    <div className="mt-0.5 truncate text-[17px] font-black text-white">
+                    <div className="mt-0.5 truncate text-[16px] font-black text-white">
                       Selamat datang, {item.username}!
                     </div>
                     <p className="truncate text-[12px] font-bold text-emerald-200/95">
@@ -372,11 +370,15 @@ export default function EffectOverlay({
             return (
               <motion.div
                 key={item.id}
-                layout
-                initial={{ opacity: 0, x: 60, scale: 0.9 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: 44, scale: 0.9, transition: { duration: 0.14 } }}
-                transition={{ type: 'spring', stiffness: 460, damping: 28 }}
+                layout="position"
+                initial={{ opacity: 0, y: 16, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -18, scale: 0.92, transition: { duration: 0.12, ease: 'easeIn' } }}
+                transition={{
+                  layout: { duration: 0.16, ease: [0.22, 1, 0.36, 1] },
+                  duration: 0.16,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
                 className="flex max-w-full items-center gap-2.5 rounded-full border-2 border-sky-400/85 bg-[#0F1E30]/94 py-1.5 pl-2.5 pr-4 shadow-[0_10px_24px_rgba(0,0,0,0.56)]"
                 data-share-toast="true"
               >
@@ -413,6 +415,16 @@ export default function EffectOverlay({
             );
           })}
         </AnimatePresence>
+
+        {/* Indikator ringkas bila masih ada notifikasi penonton lain di antrean */}
+        {pendingToastCount > 0 && (
+          <div
+            className="rounded-full border border-white/25 bg-[#121820]/90 px-3 py-0.5 text-[11px] font-extrabold text-slate-200 shadow"
+            data-pending-toast-count={pendingToastCount}
+          >
+            +{pendingToastCount} notifikasi berikutnya
+          </div>
+        )}
       </div>
     </div>
   );

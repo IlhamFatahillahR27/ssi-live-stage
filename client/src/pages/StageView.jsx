@@ -47,9 +47,8 @@ export default function StageView() {
   const {
     activeSpotlight,
     spotlightPendingCount,
-    tipToasts,
-    followToasts,
-    shareToasts,
+    rightToasts,
+    pendingToastCount,
     announcementBanner,
     treatBanner,
     treatedEntryIds,
@@ -314,9 +313,8 @@ export default function StageView() {
 
         {/* Efek Tip, Follow, Share, Pengumuman, Banner Traktir/Batch, & Konfeti 100+ Coin */}
         <EffectOverlay
-          tipToasts={tipToasts}
-          followToasts={followToasts}
-          shareToasts={shareToasts}
+          rightToasts={rightToasts}
+          pendingToastCount={pendingToastCount}
           announcementBanner={announcementBanner}
           treatBanner={treatBanner}
           confettiSignal={confettiSignal}
