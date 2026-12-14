@@ -115,17 +115,23 @@ export default function StageView() {
   return (
     <>
       <StageCanvas width={1920} height={1080}>
-        {/* Background Tema Ruko Landscape 16:9 */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#141E30] via-[#1E242B] to-[#11161C]">
+        {/* Background Tema Ruko Landscape 16:9 (digeser sedikit naik agar aspal jalan terasa lebih maju & lebar) */}
+        <div className="absolute inset-0 bg-[#1B2128]">
           {!bgError && (
             <img
               src={backgroundUrl}
               alt={`Latar PARIS ${themeConfig.label}`}
-              className="h-full w-full object-cover"
+              className="h-[104%] w-full object-cover object-top"
+              style={{ transform: 'translateY(-78px)' }}
               draggable={false}
               onError={() => setBgError(true)}
             />
           )}
+          {/* Lanjutan tepi aspal & trotoar depan agar jalan terasa maju dan menyatu ke bawah layar */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[112px] bg-gradient-to-b from-[#1E242B] via-[#1B2128] to-[#14191F]">
+            <div className="mt-[66px] h-[5px] w-full bg-white/75" />
+            <div className="h-[41px] w-full border-t-2 border-[#0F141A] bg-[#161C23]" />
+          </div>
         </div>
 
         {/* Overlay PiP Jalur VVIP di Kiri Atas (hanya muncul saat ada antrean/kendaraan VVIP) */}
@@ -140,12 +146,12 @@ export default function StageView() {
           frontEntry={frontRegular}
         />
 
-        {/* Barrier Gate Tampak Samping Asli (diperbesar seukuran kendaraan & pos, overlap di kanan bawah) */}
+        {/* Barrier Gate Tampak Samping Asli (berdiri di tepi depan-kanan jalan, di depan alas pos) */}
         <SideBarrierGate
           variant="regular"
           isOpen={isRegularBarrierOpen}
           className="absolute z-[45]"
-          style={{ left: 1516, top: 246, width: 410, height: 825 }}
+          style={{ left: 1516, top: 280, width: 410, height: 795 }}
         />
 
         {/* Tombol sekali klik untuk membuka izin audio Chrome (window capture TikTok LIVE Studio) */}
