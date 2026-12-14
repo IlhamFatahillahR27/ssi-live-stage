@@ -336,15 +336,15 @@ Aset dibuat dengan skill `ssi-asset-generator` (palet PARIS: kuning `#FAF50A`, a
 
 #### A — Koneksi TikTok (Claude)
 
-- [ ] `tiktokService.js`: connect/disconnect tanpa login berdasarkan username.
-- [ ] Petakan `chat`, `gift`, `follow`, `share`, `like` ke `eventNormalizer`.
-- [ ] Gift combo: proses sekali saat combo selesai agar coin tidak terhitung ganda.
-- [ ] Komentar hanya diterima jika berupa angka menu (toleransi spasi).
-- [ ] Auto-reconnect dengan jeda bertahap (5, 10, 20, maksimal 60 detik).
-- [ ] Bedakan pesan error: akun tidak sedang live, username salah, kena rate limit.
-- [ ] `/api/avatar`: proxy dan cache foto profil (URL TikTok bisa kedaluwarsa).
-- [ ] `/api/tts` jika jalur B dipilih.
-- [ ] Simpan log event ke file untuk debugging dan replay.
+- [x] `tiktokService.js`: connect/disconnect tanpa login berdasarkan username.
+- [x] Petakan `chat`, `gift`, `follow`, `share`, `like` ke `eventNormalizer`.
+- [x] Gift combo: proses sekali saat combo selesai agar coin tidak terhitung ganda.
+- [x] Komentar hanya diterima jika berupa angka menu (toleransi spasi).
+- [x] Auto-reconnect dengan jeda bertahap (5, 10, 20, maksimal 60 detik).
+- [x] Bedakan pesan error: akun tidak sedang live, username salah, kena rate limit.
+- [x] `/api/avatar`: proxy dan cache foto profil (URL TikTok bisa kedaluwarsa).
+- [x] `/api/tts` jika jalur B dipilih. (Tidak dibuat: jalur A dipilih di Tahap 0.)
+- [x] Simpan log event ke file untuk debugging dan replay.
 
 #### B — Animasi, Spotlight, Audio (agy, tema Ruko)
 

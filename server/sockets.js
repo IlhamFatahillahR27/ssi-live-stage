@@ -9,6 +9,8 @@ export function createBroadcaster(io) {
   return {
     emitState: (state) => io.to(VIEWERS).emit(EVENTS.STATE_UPDATE, state),
     emitEffect: (effect) => io.to(ROLES.STAGE).emit(EVENTS.STAGE_EFFECT, effect),
+    // Alert hanya untuk panel kontrol, tidak pernah ke stage (audio siaran).
+    emitAlert: (alert) => io.to(ROLES.CONTROL).emit(EVENTS.ALERT_OPERATOR, alert),
   };
 }
 
@@ -35,5 +37,7 @@ export function registerSockets(io, engine) {
 
     on(EVENTS.CONTROL_SETUP, (payload) => engine.applySetup(payload));
     on(EVENTS.CONTROL_SIMULATE, (payload) => engine.simulate(payload));
+    on(EVENTS.CONTROL_CONNECT, () => engine.connectTikTok());
+    on(EVENTS.CONTROL_DISCONNECT, () => engine.disconnectTikTok());
   });
 }

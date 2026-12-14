@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { EVENTS, ROLES } from '@shared/events.js';
 
+const ALERT_LIMIT = 5;
+
 /**
  * Sambungan socket panel kontrol. `state` selalu snapshot terbaru dari server,
  * jadi refresh halaman langsung memulihkan tampilan.
@@ -10,6 +12,8 @@ export function useControlSocket() {
   const socketRef = useRef(null);
   const [state, setState] = useState(null);
   const [linked, setLinked] = useState(false);
+  // Alert terbaru di atas. Suaranya dikerjakan di Tahap 3 (alertManager).
+  const [alerts, setAlerts] = useState([]);
 
   useEffect(() => {
     const socket = io({ auth: { role: ROLES.CONTROL } });
@@ -17,6 +21,9 @@ export function useControlSocket() {
     socket.on('connect', () => setLinked(true));
     socket.on('disconnect', () => setLinked(false));
     socket.on(EVENTS.STATE_UPDATE, setState);
+    socket.on(EVENTS.ALERT_OPERATOR, (alert) =>
+      setAlerts((current) => [{ ...alert, id: Date.now() + Math.random(), at: new Date() }, ...current].slice(0, ALERT_LIMIT)),
+    );
     return () => {
       socket.disconnect();
       socketRef.current = null;
@@ -25,5 +32,7 @@ export function useControlSocket() {
 
   const send = useCallback((event, payload) => socketRef.current?.emit(event, payload), []);
 
-  return { state, linked, send };
+  const dismissAlert = useCallback((id) => setAlerts((current) => current.filter((alert) => alert.id !== id)), []);
+
+  return { state, linked, alerts, dismissAlert, send };
 }

@@ -16,6 +16,31 @@ const tiktokEvent = (overrides) => ({
   ...overrides,
 });
 
+/** TikTokService palsu: mencatat panggilan dan menyimpan callback engine. */
+function fakeTikTok() {
+  const fake = { calls: [], status: 'disconnected', callbacks: null };
+  fake.create = (callbacks) => {
+    fake.callbacks = callbacks;
+    return {
+      get status() {
+        return fake.status;
+      },
+      connect: async (username) => {
+        fake.calls.push(['connect', username]);
+        if (!username) return;
+        fake.status = 'connected';
+        callbacks.onStatus('connected');
+      },
+      disconnect: async () => {
+        fake.calls.push(['disconnect']);
+        fake.status = 'disconnected';
+        callbacks.onStatus('disconnected');
+      },
+    };
+  };
+  return fake;
+}
+
 describe('Engine', () => {
   it('komentar angka menu memasukkan user ke antrean, teks lain diabaikan', () => {
     const effects = [];
@@ -110,6 +135,53 @@ describe('Engine', () => {
     engine.dispose();
   });
 
+  it('event TikTok: hanya komentar angka menu yang diproses dan dicatat ke log', () => {
+    const logged = [];
+    const effects = [];
+    const engine = new Engine({
+      emitEffect: (effect) => effects.push(effect),
+      eventLog: { start() {}, stop() {}, write: (event) => logged.push(event) },
+    });
+    engine.handleTikTokEvent(tiktokEvent({ value: ' 1 ' }));
+    engine.handleTikTokEvent(tiktokEvent({ userId: 'tt-2', value: 'halo semua' }));
+    engine.handleTikTokEvent(tiktokEvent({ userId: 'tt-3', value: '1 2' }));
+    engine.handleTikTokEvent(tiktokEvent({ userId: 'tt-4', type: 'like', value: 5 }));
+    engine.dispose();
+
+    assert.equal(effects.length, 1);
+    assert.deepEqual(logged.map((event) => event.type), ['comment', 'like']);
+  });
+
+  it('status koneksi TikTok masuk ke state dan dipancarkan', async () => {
+    const fake = fakeTikTok();
+    const states = [];
+    const engine = new Engine({ emitState: (state) => states.push(state.connection), createTikTok: fake.create });
+    engine.applySetup({ username: 'akun_uji' });
+    await engine.connectTikTok();
+    assert.deepEqual(fake.calls, [['connect', 'akun_uji']]);
+    assert.equal(engine.getState().connection, 'connected');
+    await engine.disconnectTikTok();
+    assert.equal(engine.getState().connection, 'disconnected');
+    assert.ok(states.includes('connected'));
+    engine.dispose();
+  });
+
+  it('alert dari service diteruskan, username kosong tidak membuka log', async () => {
+    const fake = fakeTikTok();
+    const alerts = [];
+    const started = [];
+    const engine = new Engine({
+      emitAlert: (alert) => alerts.push(alert),
+      createTikTok: fake.create,
+      eventLog: { start: (name) => started.push(name), stop() {}, write() {} },
+    });
+    await engine.connectTikTok();
+    assert.deepEqual(started, []);
+    fake.callbacks.onAlert({ code: 'error', message: 'x' });
+    assert.deepEqual(alerts, [{ code: 'error', message: 'x' }]);
+    engine.dispose();
+  });
+
   it('state sesuai kontrak bagian 5.2', () => {
     const engine = new Engine();
     const state = engine.getState();
@@ -125,6 +197,7 @@ describe('Socket.io', () => {
   let io;
   let engine;
   let url;
+  const tiktok = fakeTikTok();
   const sockets = [];
 
   const client = (role) => {
@@ -143,7 +216,7 @@ describe('Socket.io', () => {
   before(async () => {
     httpServer = createServer();
     io = new Server(httpServer);
-    engine = new Engine(createBroadcaster(io));
+    engine = new Engine({ ...createBroadcaster(io), createTikTok: tiktok.create });
     registerSockets(io, engine);
     await new Promise((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
     url = `http://127.0.0.1:${httpServer.address().port}`;
@@ -215,6 +288,37 @@ describe('Socket.io', () => {
     control.emit(EVENTS.CONTROL_SETUP, { username: 'akun_uji', theme: 'rumah-sakit', gateMode: 'operator' });
     const state = await updated;
     assert.deepEqual(state.setup, { username: 'akun_uji', theme: 'rumah-sakit', gateMode: 'operator' });
+  });
+
+  it('control:connect dan disconnect diteruskan, alert hanya ke control', async () => {
+    const stage = client(ROLES.STAGE);
+    const control = client(ROLES.CONTROL);
+    const stageAlerts = collect(stage, EVENTS.ALERT_OPERATOR);
+    const controlAlerts = collect(control, EVENTS.ALERT_OPERATOR);
+    await Promise.all([next(stage, EVENTS.STATE_UPDATE), next(control, EVENTS.STATE_UPDATE)]);
+
+    control.emit(EVENTS.CONTROL_SETUP, { username: 'akun_uji' });
+    await settle();
+    const connected = new Promise((resolve) =>
+      control.on(EVENTS.STATE_UPDATE, (state) => state.connection === 'connected' && resolve(state)),
+    );
+    control.emit(EVENTS.CONTROL_CONNECT);
+    assert.equal((await connected).connection, 'connected');
+
+    tiktok.callbacks.onAlert({ code: 'disconnect', message: 'putus' });
+    await settle();
+    assert.deepEqual(controlAlerts, [{ code: 'disconnect', message: 'putus' }]);
+    assert.equal(stageAlerts.length, 0);
+
+    // Stage tidak boleh mengendalikan koneksi.
+    const callsBefore = tiktok.calls.length;
+    stage.emit(EVENTS.CONTROL_DISCONNECT);
+    await settle();
+    assert.equal(tiktok.calls.length, callsBefore);
+
+    control.emit(EVENTS.CONTROL_DISCONNECT);
+    await settle();
+    assert.deepEqual(tiktok.calls.at(-1), ['disconnect']);
   });
 
   it('payload rusak dari control tidak menjatuhkan server', async () => {
