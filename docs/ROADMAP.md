@@ -187,8 +187,8 @@ Kontrak ini membuat kedua track bisa bekerja tanpa saling menunggu. Server adala
 | `control:setup` | control → server | `{ username, theme, gateMode }` |
 | `control:connect` / `control:disconnect` | control → server | kosong |
 | `control:simulate` | control → server | `{ kind, value }`, `kind`: `comment`, `gift`, `follow`, `share`, `like` |
-| `control:override` | control → server | `{ action, value }`, `action`: `clear_queue`, `set_npc`, `set_mute` |
-| `alert:operator` | server → control saja | `{ code, message }`, `code`: `disconnect`, `error`, `queue_overload` |
+| `control:override` | control → server | `{ action, value }`, `action`: `clear_queue`, `set_npc`, `set_mute`, `set_tts`, `set_chat_tts`, `block_user` |
+| `alert:operator` | server → control saja | `{ code, message }`, `code`: `disconnect`, `error`, `queue_overload`, `suspicious_chat`. `suspicious_chat` menambah `{ userId, username, text }`. |
 
 Saat tersambung, client menyebutkan perannya: `io({ auth: { role } })` dengan `role` `stage` atau `control`. Bentuk `value` untuk `control:simulate` dan `control:override` dijelaskan di `shared/events.js`.
 
@@ -219,7 +219,9 @@ Saat tersambung, client menyebutkan perannya: `io({ auth: { role } })` dengan `r
   },
   "fever": { "active": false, "likes": 0, "target": 500, "endsAt": null },
   "muted": false,
-  "npcEnabled": true
+  "npcEnabled": true,
+  "ttsEnabled": true,
+  "chatTtsEnabled": false
 }
 ```
 
@@ -230,6 +232,8 @@ Saat tersambung, client menyebutkan perannya: `io({ auth: { role } })` dengan `r
 | `connection` | `disconnected`, `connecting`, `connected`, `reconnecting` |
 | `vehicle` | `motor`, `mobil`, `bus`, `vvip` |
 | `phase` | `queued`, `at_gate`, `paying`, `exiting` |
+| `ttsEnabled` | `true` = TTS menyala. `false` = semua TTS mati, SFX tetap jalan. |
+| `chatTtsEnabled` | `true` = teks `chat_walker` dengan `speak: true` boleh dibacakan. Default `false` (opt-in operator). |
 
 `visible` diurutkan dari yang paling dekat gate. Pergantian `phase` dan lamanya diatur server.
 
@@ -248,6 +252,9 @@ Bentuk umum: `{ "type": "...", "user": { "username", "avatarUrl" }, "data": {} }
 | `share` | `{}` |
 | `fever_start` / `fever_end` | `{ endsAt }` / `{}` (tanpa `user`) |
 | `announcement` | `{ text }` (tanpa `user`) |
+| `chat_walker` | `{ text, speak }`. `text` maksimal `rules.chatWalker.maxLength` karakter, sudah disaring. `speak: true` jika lolos filter ketat dan boleh dibacakan TTS (jika `ttsEnabled` dan `chatTtsEnabled`). |
+
+Komentar bebas (bukan `1`/`2`/`3`) hanya menjadi `chat_walker` saat kedua jalur kosong, dibatasi `rules.chatWalker.cooldownMs`. Komentar yang terdeteksi promosi/judol tidak pernah menjadi `chat_walker`; operator menerimanya lewat `alert:operator` `suspicious_chat`. User yang di-`block_user` tidak muncul di stage dan tidak dibacakan (sampai server restart).
 
 ### 5.4 HTTP
 
