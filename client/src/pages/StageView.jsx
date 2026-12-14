@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { io } from 'socket.io-client';
-import { CONNECTION, EVENTS, PHASES, ROLES } from '@shared/events.js';
+import { CONNECTION, EVENTS, PHASES, ROLES, THEMES } from '@shared/events.js';
 import { DEFAULT_SETUP, PARIS } from '@shared/products.js';
 import EffectOverlay from '../components/stage/EffectOverlay.jsx';
+import FeverOverlay from '../components/stage/FeverOverlay.jsx';
 import GateStation from '../components/stage/GateStation.jsx';
 import MockControlsBar from '../components/stage/MockControlsBar.jsx';
 import RegularQueueLane from '../components/stage/RegularQueueLane.jsx';
@@ -47,6 +48,9 @@ export default function StageView() {
     activeSpotlight,
     spotlightPendingCount,
     tipToasts,
+    followToasts,
+    shareToasts,
+    announcementBanner,
     treatBanner,
     treatedEntryIds,
     confettiSignal,
@@ -128,25 +132,46 @@ export default function StageView() {
   const isRegularBarrierOpen = frontRegular?.phase === PHASES.EXITING;
   const hasActiveSpotlight = Boolean(activeSpotlight);
   const isMuted = Boolean(stageState.muted);
+  const isFever = Boolean(stageState.fever?.active);
+  const isCalmTheme = activeTheme === THEMES.RUMAH_SAKIT;
+
+  const themeBackdropTint =
+    activeTheme === THEMES.RUMAH_SAKIT
+      ? 'from-teal-950/20 via-transparent to-[#15242B]/85'
+      : activeTheme === THEMES.KAMPUS
+        ? 'from-sky-950/12 via-transparent to-[#1B222C]/80'
+        : 'from-transparent via-[#1B2128]/75 to-[#1E242B]';
+
+  const islandFill =
+    activeTheme === THEMES.RUMAH_SAKIT
+      ? '#1A2930'
+      : activeTheme === THEMES.KAMPUS
+        ? '#1F2734'
+        : '#1E2631';
 
   return (
     <>
       <StageCanvas width={STAGE_WIDTH} height={STAGE_HEIGHT}>
-        {/* Latar Opsi A: Deretan Ruko di bagian atas + jalan aspal perspektif turun dari atas ke loket bawah */}
-        <div className="absolute inset-0 bg-[#181E25]">
-          {/* Area Ruko Atas */}
+        {/* Latar Opsi A: Bangunan tema (Ruko / Kampus / Rumah Sakit) di atas + jalan aspal perspektif turun ke loket */}
+        <div
+          className="absolute inset-0 bg-[#181E25]"
+          data-stage-theme={activeTheme}
+        >
+          {/* Area Bangunan Tema Atas */}
           <div className="absolute inset-x-0 top-0 h-[560px] overflow-hidden bg-[#1B2128]">
             {!bgError && (
               <img
                 src={backgroundUrl}
                 alt={`Latar PARIS ${themeConfig.label}`}
-                className="h-full w-full object-cover object-top"
+                className="h-full w-full object-cover object-top transition-opacity duration-500"
                 draggable={false}
                 onError={() => setBgError(true)}
               />
             )}
-            {/* Gradasi halus tepi bawah ruko menyatu ke area parkiran */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent via-[#1B2128]/75 to-[#1E242B]" />
+            {/* Gradasi halus tepi bawah bangunan menyatu ke area parkiran */}
+            <div
+              className={`pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b ${themeBackdropTint}`}
+            />
           </div>
 
           {/* Lapisan Jalan Aspal Perspektif: Turun dari Atas-Kiri -> Belok ke Loket & Keluar Kanan */}
@@ -230,7 +255,7 @@ export default function StageView() {
             {/* Pulau beton di belakang Pos Parkir (sisi kanan tengah) */}
             <path
               d="M520 946 L1080 946 L1080 468 L352 468 Z"
-              fill="#1E2631"
+              fill={islandFill}
               opacity="0.72"
             />
 
@@ -240,6 +265,18 @@ export default function StageView() {
           </svg>
         </div>
 
+        {/* Rambu Zona Tenang khusus Tema Rumah Sakit (tanpa suara keras/klakson) */}
+        {isCalmTheme && (
+          <div
+            className="pointer-events-none absolute z-[24] flex items-center gap-2 rounded-full border-2 border-teal-300/75 bg-[#0D232A]/90 px-3.5 py-1 text-[12px] font-black tracking-wide text-teal-100 shadow-lg"
+            style={{ left: 374, top: 478 }}
+            data-hospital-calm-sign="true"
+          >
+            <span>🏥</span>
+            <span>ZONA TENANG • TANPA KLAKSON</span>
+          </div>
+        )}
+
         {/* Overlay PiP Jalur VVIP di Kiri Atas (otomatis turun saat Spotlight aktif agar tidak bertabrakan) */}
         <VvipOverlay
           vvipLane={vvipLane}
@@ -247,26 +284,38 @@ export default function StageView() {
           backgroundUrl={backgroundUrl}
           treatedEntryIds={treatedEntryIds}
           hasActiveSpotlight={hasActiveSpotlight}
+          isFever={isFever}
         />
 
         {/* Antrean Kendaraan Reguler: Paling Depan Solid + Antrean Belakang Turun dari Atas & Transparan */}
         <RegularQueueLane
           regularLane={regularLane}
           treatedEntryIds={treatedEntryIds}
+          isFever={isFever}
         />
 
         {/* Pos Parkir Besar & Jelas (Operator / Manless QRIS-EMoney di Kanan-Bawah) */}
         <GateStation
           gateMode={stageState.setup?.gateMode}
           frontEntry={frontRegular}
+          theme={activeTheme}
         />
 
         {/* Barrier Gate Tampak Samping Asli (GSAP mekanis naik/turun) */}
         <SideBarrierGate
           variant="regular"
           isOpen={isRegularBarrierOpen}
+          isFever={isFever}
           className="absolute z-[45]"
           style={{ left: 792, top: 616, width: 288, height: 590 }}
+        />
+
+        {/* Efek Visual Fever Mode (Palang Kilat) + FeverProgressBar Compact */}
+        <FeverOverlay
+          fever={stageState.fever}
+          isCalmTheme={isCalmTheme}
+          isMuted={isMuted}
+          hasActiveSpotlight={hasActiveSpotlight}
         />
 
         {/* Kartu Spotlight VVIP Melayang di Area Atas */}
@@ -275,12 +324,17 @@ export default function StageView() {
           pendingCount={spotlightPendingCount}
         />
 
-        {/* Efek Tip, Banner Traktir/Batch, & Konfeti 100+ Coin */}
+        {/* Efek Tip, Follow, Share, Pengumuman, Banner Traktir/Batch, & Konfeti 100+ Coin */}
         <EffectOverlay
           tipToasts={tipToasts}
+          followToasts={followToasts}
+          shareToasts={shareToasts}
+          announcementBanner={announcementBanner}
           treatBanner={treatBanner}
           confettiSignal={confettiSignal}
           hasActiveSpotlight={hasActiveSpotlight}
+          isFever={isFever}
+          theme={activeTheme}
         />
 
         {/* Indikator halus saat audio siaran di-mute dari panel kontrol */}

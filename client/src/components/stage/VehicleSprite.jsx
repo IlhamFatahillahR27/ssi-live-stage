@@ -43,6 +43,7 @@ export default function VehicleSprite({
       style={{ width: renderWidth, height: renderHeight }}
       data-entry-id={entry.id}
       data-phase={phase}
+      data-is-npc={isNpc ? 'true' : 'false'}
       data-just-treated={justTreated ? 'true' : 'false'}
       animate={
         isExiting
@@ -180,7 +181,7 @@ export default function VehicleSprite({
           }}
         >
           <div
-            className={`flex items-center whitespace-nowrap rounded-full font-extrabold leading-tight shadow-lg ${
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded-full font-extrabold leading-tight shadow-lg ${
               isGiant
                 ? 'px-4 py-1 text-[21px]'
                 : isHero
@@ -191,11 +192,38 @@ export default function VehicleSprite({
                 ? 'border-2 border-[#FAF50A] bg-[#18181B]/95 text-[#FAF50A]'
                 : paid
                   ? 'border-2 border-[#10B981] bg-[#064E3B]/95 text-emerald-100'
-                  : 'border border-white/35 bg-[#141A22]/94 text-white'
+                  : isNpc
+                    ? 'border-2 border-sky-400/80 bg-[#0F1E2E]/95 text-sky-100'
+                    : 'border border-white/35 bg-[#141A22]/94 text-white'
             }`}
-            style={{ maxWidth: isGiant ? 280 : isHero ? 200 : 145 }}
+            style={{ maxWidth: isGiant ? 310 : isHero ? 225 : 165 }}
           >
             <span className="truncate">{username}</span>
+            {isNpc && (
+              <span
+                data-npc-bot-badge="true"
+                className={`inline-flex shrink-0 items-center gap-0.5 rounded-full border border-sky-300/75 bg-sky-400/20 font-black uppercase tracking-wider text-sky-200 ${
+                  isGiant
+                    ? 'px-2 py-0.5 text-[13px]'
+                    : isHero
+                      ? 'px-1.5 py-0.5 text-[10.5px]'
+                      : 'px-1 py-0 text-[9px]'
+                }`}
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  className={isGiant ? 'h-3.5 w-3.5' : isHero ? 'h-3 w-3' : 'h-2.5 w-2.5'}
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <rect x="9" y="1.5" width="2" height="3" rx="1" />
+                  <rect x="3.5" y="5" width="13" height="10.5" rx="3" />
+                  <circle cx="7.5" cy="10" r="1.4" fill="#0F1E2E" />
+                  <circle cx="12.5" cy="10" r="1.4" fill="#0F1E2E" />
+                </svg>
+                <span>BOT</span>
+              </span>
+            )}
           </div>
         </div>
       )}

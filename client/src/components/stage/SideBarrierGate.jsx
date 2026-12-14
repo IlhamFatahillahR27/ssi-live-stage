@@ -9,6 +9,7 @@ import gsap from 'gsap';
 export default function SideBarrierGate({
   variant = 'regular',
   isOpen = false,
+  isFever = false,
   className = '',
   style = {},
 }) {
@@ -44,10 +45,12 @@ export default function SideBarrierGate({
       return undefined;
     }
 
+    const speedFactor = isFever ? 0.52 : 1;
+
     const tween = gsap.to(armEl, {
       svgOrigin: '112 232',
       rotation: targetRotation,
-      duration: isOpen ? 0.42 : 0.56,
+      duration: (isOpen ? 0.42 : 0.56) * speedFactor,
       ease: isOpen ? 'back.out(1.35)' : 'bounce.out',
       overwrite: 'auto',
     });
@@ -55,7 +58,7 @@ export default function SideBarrierGate({
     const shadowTween = shadowEl
       ? gsap.to(shadowEl, {
           opacity: targetShadowOpacity,
-          duration: isOpen ? 0.25 : 0.4,
+          duration: (isOpen ? 0.25 : 0.4) * speedFactor,
           ease: 'power2.out',
           overwrite: 'auto',
         })
@@ -65,7 +68,7 @@ export default function SideBarrierGate({
       tween.kill();
       shadowTween?.kill();
     };
-  }, [isOpen]);
+  }, [isOpen, isFever]);
 
   return (
     <div

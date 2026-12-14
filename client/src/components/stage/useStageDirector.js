@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { EFFECTS, GATE_MODES, PHASES } from '@shared/events.js';
+import { EFFECTS, GATE_MODES, PHASES, THEMES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
 import {
   audioManager,
@@ -10,6 +10,9 @@ const SPOTLIGHT_GAP_MS = 240;
 const TIP_DURATION_MS = 3400;
 const TREAT_BANNER_MS = 4200;
 const TREATED_HIGHLIGHT_MS = 3600;
+const FOLLOW_DURATION_MS = 4200;
+const SHARE_DURATION_MS = 3200;
+const ANNOUNCEMENT_BANNER_MS = 6200;
 
 /**
  * Mengorkestrasi efek audio (Howler SFX + TTS Queue), antrean Spotlight,
@@ -22,6 +25,9 @@ export function useStageDirector({ stageState, enabled = true }) {
   const [activeSpotlight, setActiveSpotlight] = useState(null);
   const [spotlightPendingCount, setSpotlightPendingCount] = useState(0);
   const [tipToasts, setTipToasts] = useState([]);
+  const [followToasts, setFollowToasts] = useState([]);
+  const [shareToasts, setShareToasts] = useState([]);
+  const [announcementBanner, setAnnouncementBanner] = useState(null);
   const [treatBanner, setTreatBanner] = useState(null);
   const [treatedEntryIds, setTreatedEntryIds] = useState(() => new Set());
   const [confettiSignal, setConfettiSignal] = useState(0);
@@ -31,7 +37,10 @@ export function useStageDirector({ stageState, enabled = true }) {
   const spotlightTimerRef = useRef(null);
   const spotlightGapTimerRef = useRef(null);
   const treatBannerTimerRef = useRef(null);
+  const announcementTimerRef = useRef(null);
   const tipTimersRef = useRef(new Map());
+  const followTimersRef = useRef(new Map());
+  const shareTimersRef = useRef(new Map());
   const treatedTimersRef = useRef(new Map());
   const idCounterRef = useRef(1);
   const lastGiftSfxAtRef = useRef(0);
@@ -53,6 +62,18 @@ export function useStageDirector({ stageState, enabled = true }) {
     audioManager.setMuted(Boolean(stageState?.muted));
   }, [enabled, stageState?.muted]);
 
+  // Sinkronisasi tema aktif (profil audio tenang untuk tema Rumah Sakit).
+  useEffect(() => {
+    if (!enabled) return;
+    audioManager.setTheme(stageState?.setup?.theme || THEMES.RUKO);
+  }, [enabled, stageState?.setup?.theme]);
+
+  // Sinkronisasi loop audio Fever Mode (`inFeverMode`) dengan state.fever.active.
+  useEffect(() => {
+    if (!enabled) return;
+    audioManager.setFeverActive(Boolean(stageState?.fever?.active));
+  }, [enabled, stageState?.fever?.active]);
+
   // Bersihkan seluruh timer dan audio saat unmount / panel berubah.
   useEffect(() => {
     if (!enabled) return undefined;
@@ -60,8 +81,13 @@ export function useStageDirector({ stageState, enabled = true }) {
       if (spotlightTimerRef.current) clearTimeout(spotlightTimerRef.current);
       if (spotlightGapTimerRef.current) clearTimeout(spotlightGapTimerRef.current);
       if (treatBannerTimerRef.current) clearTimeout(treatBannerTimerRef.current);
+      if (announcementTimerRef.current) clearTimeout(announcementTimerRef.current);
       tipTimersRef.current.forEach((timer) => clearTimeout(timer));
       tipTimersRef.current.clear();
+      followTimersRef.current.forEach((timer) => clearTimeout(timer));
+      followTimersRef.current.clear();
+      shareTimersRef.current.forEach((timer) => clearTimeout(timer));
+      shareTimersRef.current.clear();
       treatedTimersRef.current.forEach((timer) => clearTimeout(timer));
       treatedTimersRef.current.clear();
       audioManager.stopAll();
@@ -78,7 +104,15 @@ export function useStageDirector({ stageState, enabled = true }) {
     const regularBarrierOpen = regularFront?.phase === PHASES.EXITING;
     const vvipBarrierOpen = vvipFront?.phase === PHASES.EXITING;
     const gateMode = stageState.setup?.gateMode || GATE_MODES.MANLESS;
-    const serviceTiming = PARIS.rules.serviceMs[gateMode] || PARIS.rules.serviceMs.manless;
+    const baseTiming = PARIS.rules.serviceMs[gateMode] || PARIS.rules.serviceMs.manless;
+    const feverMult = stageState.fever?.active
+      ? PARIS.rules.fever.serviceMultiplier || 0.4
+      : 1;
+    const serviceTiming = {
+      at_gate: Math.round(baseTiming.at_gate * feverMult),
+      paying: Math.round(baseTiming.paying * feverMult),
+      exiting: Math.round(baseTiming.exiting * feverMult),
+    };
 
     const prev = prevStateRef.current;
 
@@ -107,7 +141,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       const method = getManlessPaymentMethod(regularFront.id);
       audioManager.playPaySfx(gateMode, method, {
         channel: 'pay-regular',
-        maxDurationMs: Math.min(serviceTiming.paying - 100, 1400),
+        maxDurationMs: Math.max(320, Math.min(serviceTiming.paying - 80, 1400)),
       });
     } else if (regularWasPaying && !regularIsPaying) {
       // Hentikan suara bayar tepat saat fase paying selesai (atau ditraktir).
@@ -121,7 +155,7 @@ export function useStageDirector({ stageState, enabled = true }) {
 
     if (regularEnteredExiting) {
       // Hanya bunyi saat palang baru terbuka & kendaraan mulai melaju; dibatasi pas durasi exiting.
-      const exitWindow = Math.max(550, serviceTiming.exiting - 80);
+      const exitWindow = Math.max(360, serviceTiming.exiting - 60);
       if (!prev.regularBarrierOpen) {
         audioManager.playSfx('gateOpen', {
           channel: 'gate-regular',
@@ -137,7 +171,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       audioManager.stopChannel('vehicle-regular', 130);
       audioManager.playSfx('gateClose', {
         channel: 'gate-regular',
-        maxDurationMs: 680,
+        maxDurationMs: Math.min(680, Math.max(340, serviceTiming.exiting)),
       });
     }
 
@@ -148,7 +182,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       (prev.vvipFrontId !== vvipFront.id || prev.vvipFrontPhase !== PHASES.EXITING);
 
     if (vvipEnteredExiting) {
-      const exitWindow = Math.max(550, serviceTiming.exiting - 80);
+      const exitWindow = Math.max(360, serviceTiming.exiting - 60);
       if (!prev.vvipBarrierOpen) {
         audioManager.playSfx('gateOpen', {
           channel: 'gate-vvip',
@@ -163,7 +197,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       audioManager.stopChannel('vehicle-vvip', 130);
       audioManager.playSfx('gateClose', {
         channel: 'gate-vvip',
-        maxDurationMs: 680,
+        maxDurationMs: Math.min(680, Math.max(340, serviceTiming.exiting)),
       });
     }
 
@@ -237,13 +271,64 @@ export function useStageDirector({ stageState, enabled = true }) {
       coins: Number(effect.data?.coins) || 1,
     };
 
-    setTipToasts((prev) => [...prev.slice(-2), toast]);
+    setTipToasts((prev) => [...prev.slice(-1), toast]);
 
     const timer = setTimeout(() => {
       setTipToasts((prev) => prev.filter((item) => item.id !== id));
       tipTimersRef.current.delete(id);
     }, TIP_DURATION_MS);
     tipTimersRef.current.set(id, timer);
+  }, []);
+
+  const triggerFollowToast = useCallback((effect) => {
+    const id = `follow-${idCounterRef.current++}`;
+    const toast = {
+      id,
+      username: effect.user?.username || 'Member Baru',
+      avatarUrl: effect.user?.avatarUrl || '',
+    };
+
+    setFollowToasts((prev) => [...prev.slice(-1), toast]);
+
+    const timer = setTimeout(() => {
+      setFollowToasts((prev) => prev.filter((item) => item.id !== id));
+      followTimersRef.current.delete(id);
+    }, FOLLOW_DURATION_MS);
+    followTimersRef.current.set(id, timer);
+  }, []);
+
+  const triggerShareToast = useCallback((effect) => {
+    const id = `share-${idCounterRef.current++}`;
+    const toast = {
+      id,
+      username: effect.user?.username || 'Penonton',
+      avatarUrl: effect.user?.avatarUrl || '',
+    };
+
+    setShareToasts((prev) => [...prev.slice(-1), toast]);
+
+    const timer = setTimeout(() => {
+      setShareToasts((prev) => prev.filter((item) => item.id !== id));
+      shareTimersRef.current.delete(id);
+    }, SHARE_DURATION_MS);
+    shareTimersRef.current.set(id, timer);
+  }, []);
+
+  const triggerAnnouncementBanner = useCallback((effect) => {
+    const text = String(effect.data?.text || '').trim();
+    if (!text) return;
+
+    const banner = {
+      id: `announce-${idCounterRef.current++}`,
+      text,
+    };
+
+    setAnnouncementBanner(banner);
+    if (announcementTimerRef.current) clearTimeout(announcementTimerRef.current);
+    const durationMs = Math.min(9500, Math.max(ANNOUNCEMENT_BANNER_MS, text.length * 85));
+    announcementTimerRef.current = setTimeout(() => {
+      setAnnouncementBanner(null);
+    }, durationMs);
   }, []);
 
   const highlightTreatedEntries = useCallback((entryIds) => {
@@ -359,29 +444,34 @@ export function useStageDirector({ stageState, enabled = true }) {
         case EFFECTS.FOLLOW: {
           audioManager.playSfx('follow', { channel: 'social' });
           audioManager.speakEffect(effect);
+          triggerFollowToast(effect);
           break;
         }
 
         case EFFECTS.SHARE: {
           audioManager.playSfx('share', { channel: 'social' });
           audioManager.speakEffect(effect);
+          triggerShareToast(effect);
           break;
         }
 
         case EFFECTS.FEVER_START: {
-          audioManager.playSfx('feverStart', { channel: 'fever' });
+          audioManager.playSfx('feverStart', { channel: 'fever-stinger' });
+          audioManager.setFeverActive(true);
           audioManager.speakEffect(effect);
           break;
         }
 
         case EFFECTS.FEVER_END: {
-          audioManager.stopChannel('fever', 200);
+          audioManager.stopChannel('fever-stinger', 200);
+          audioManager.setFeverActive(false);
           audioManager.speakEffect(effect);
           break;
         }
 
         case EFFECTS.ANNOUNCEMENT: {
           audioManager.speakEffect(effect);
+          triggerAnnouncementBanner(effect);
           break;
         }
 
@@ -389,13 +479,25 @@ export function useStageDirector({ stageState, enabled = true }) {
           break;
       }
     },
-    [enabled, enqueueSpotlight, fireConfetti, triggerTipToast, triggerTreatBanner],
+    [
+      enabled,
+      enqueueSpotlight,
+      fireConfetti,
+      triggerAnnouncementBanner,
+      triggerFollowToast,
+      triggerShareToast,
+      triggerTipToast,
+      triggerTreatBanner,
+    ],
   );
 
   return {
     activeSpotlight,
     spotlightPendingCount,
     tipToasts,
+    followToasts,
+    shareToasts,
+    announcementBanner,
     treatBanner,
     treatedEntryIds,
     confettiSignal,

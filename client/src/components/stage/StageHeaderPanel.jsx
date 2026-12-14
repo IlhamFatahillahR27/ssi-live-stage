@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { THEMES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
+import FeverProgressBar from './FeverProgressBar.jsx';
 
 /**
  * Panel Heading & Branding Terpisah (`/stage?panel=header`).
@@ -17,15 +19,12 @@ export default function StageHeaderPanel({ state }) {
     target: PARIS.rules.likeTarget,
   };
 
-  const themeLabel = PARIS.themes[setup.theme]?.label || PARIS.themes.ruko.label;
+  const themeId = setup.theme || THEMES.RUKO;
+  const themeLabel = PARIS.themes[themeId]?.label || PARIS.themes.ruko.label;
   const gateModeLabel =
     PARIS.gateModes[setup.gateMode]?.label || PARIS.gateModes.manless.label;
   const landingUrl = PARIS.landingPageUrl?.trim();
-
-  const targetLikes = Math.max(1, fever.target || PARIS.rules.likeTarget);
-  const progressPct = fever.active
-    ? 100
-    : Math.min(100, Math.round(((fever.likes || 0) / targetLikes) * 100));
+  const isCalmTheme = themeId === THEMES.RUMAH_SAKIT;
 
   return (
     <main className="flex h-screen w-screen flex-col justify-start gap-2.5 overflow-hidden bg-gradient-to-br from-[#0F1722] via-[#17202C] to-[#0D131B] p-3.5 text-white select-none">
@@ -126,28 +125,11 @@ export default function StageHeaderPanel({ state }) {
       </section>
 
       {/* Baris 3: Progress Bar Fever Mode (Palang Kilat) */}
-      <section className="rounded-2xl border border-white/15 bg-[#121820]/92 px-5 py-2.5 shadow-inner">
-        <div className="mb-1.5 flex items-center justify-between text-xs font-black uppercase tracking-wider">
-          <span className={fever.active ? 'text-[#FAF50A]' : 'text-slate-300'}>
-            {fever.active
-              ? '⚡ PALANG KILAT AKTIF! SEMUA JALUR SUPER CEPAT'
-              : '⚡ TAP LIKE UNTUK AKTIFKAN PALANG KILAT'}
-          </span>
-          <span className="text-[#FAF50A]">
-            {fever.likes || 0} / {targetLikes} LIKE
-          </span>
-        </div>
-        <div className="h-3.5 w-full overflow-hidden rounded-full bg-slate-800 p-0.5">
-          <div
-            className={`h-full rounded-full transition-all duration-500 ${
-              fever.active
-                ? 'bg-gradient-to-r from-[#FAF50A] via-[#F59E0B] to-[#10B981]'
-                : 'bg-gradient-to-r from-[#F59E0B] to-[#FAF50A]'
-            }`}
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-      </section>
+      <FeverProgressBar
+        fever={fever}
+        variant="header"
+        isCalmTheme={isCalmTheme}
+      />
     </main>
   );
 }

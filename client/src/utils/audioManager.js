@@ -1,5 +1,5 @@
 import { Howl, Howler } from 'howler';
-import { EFFECTS, GATE_MODES, VEHICLES } from '@shared/events.js';
+import { EFFECTS, GATE_MODES, THEMES, VEHICLES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
 
 export const TTS_PRIORITY = {
@@ -55,6 +55,24 @@ const SFX_MAX_DURATION_MS = {
 };
 
 const DEFAULT_FADE_OUT_MS = 180;
+const FEVER_LOOP_CHANNEL = 'fever-loop';
+
+// Profil audio tenang untuk tema Rumah Sakit (tanpa suara kendaraan keras / klakson berlebihan).
+const HOSPITAL_VOLUME_MULTIPLIER = {
+  motor: 0.25,
+  mobil: 0.28,
+  bus: 0.25,
+  feverStart: 0.52,
+  inFeverMode: 0.48,
+  bigSpender: 0.55,
+  giftVip: 0.58,
+  default: 0.74,
+};
+
+function getThemeVolumeMultiplier(theme, sfxKey) {
+  if (theme !== THEMES.RUMAH_SAKIT) return 1;
+  return HOSPITAL_VOLUME_MULTIPLIER[sfxKey] ?? HOSPITAL_VOLUME_MULTIPLIER.default;
+}
 
 /**
  * Memilih metode bayar Manless ('qris' | 'emoney') secara deterministik berdasarkan entry.id
@@ -122,6 +140,8 @@ export function createAudioManager() {
 
   let unlocked = false;
   let muted = false;
+  let currentTheme = THEMES.RUKO;
+  let feverLoopDesired = false;
   let ttsQueue = [];
   let isSpeaking = false;
   let activeWatchdog = null;
@@ -266,9 +286,15 @@ export function createAudioManager() {
     try {
       const utterance = new SpeechSynthesisUtterance(next.text);
       utterance.lang = PARIS.tts.lang;
-      utterance.rate = next.priority === TTS_PRIORITY.VVIP ? 1.04 : 1.08;
-      utterance.pitch = 1.0;
-      utterance.volume = 1.0;
+      if (currentTheme === THEMES.RUMAH_SAKIT) {
+        utterance.rate = 0.96;
+        utterance.pitch = 0.98;
+        utterance.volume = 0.88;
+      } else {
+        utterance.rate = next.priority === TTS_PRIORITY.VVIP ? 1.04 : 1.08;
+        utterance.pitch = 1.0;
+        utterance.volume = 1.0;
+      }
 
       const voice = resolveIndonesianVoice();
       if (voice) {
@@ -358,6 +384,111 @@ export function createAudioManager() {
     return true;
   }
 
+  function playSfxInternal(key, options = {}) {
+    if (muted || !unlocked) return null;
+    const howl = getOrCreateSound(key);
+    if (!howl) return null;
+
+    const channel = options.channel || null;
+    if (channel) {
+      stopChannel(channel, options.replaceFadeMs ?? 90);
+    }
+
+    try {
+      const baseVol =
+        typeof options.volume === 'number'
+          ? options.volume
+          : (SFX_VOLUMES[key] ?? 0.5);
+      const targetVol = Math.max(
+        0,
+        Math.min(1, baseVol * getThemeVolumeMultiplier(currentTheme, key)),
+      );
+      const isLoop = Boolean(options.loop);
+      const id = howl.play();
+      howl.loop(isLoop, id);
+
+      if (typeof options.fadeInMs === 'number' && options.fadeInMs > 0) {
+        howl.volume(0, id);
+        howl.fade(0, targetVol, options.fadeInMs, id);
+      } else {
+        howl.volume(targetVol, id);
+      }
+
+      if (typeof options.rate === 'number') {
+        howl.rate(options.rate, id);
+      }
+
+      const entry = {
+        key,
+        howl,
+        id,
+        channel,
+        baseVolume: baseVol,
+        volume: targetVol,
+        loop: isLoop,
+        durationTimer: null,
+        fadeTimer: null,
+        stopped: false,
+      };
+
+      activePlaybackEntries.add(entry);
+      if (channel) {
+        activeChannelEntries.set(channel, entry);
+      }
+
+      if (!isLoop) {
+        howl.once(
+          'end',
+          () => {
+            cleanupPlaybackEntry(entry);
+          },
+          id,
+        );
+      }
+
+      const maxDurationMs =
+        options.maxDurationMs !== undefined
+          ? options.maxDurationMs
+          : isLoop
+            ? null
+            : SFX_MAX_DURATION_MS[key];
+
+      if (typeof maxDurationMs === 'number' && maxDurationMs > 0) {
+        const fadeOutMs = Math.min(
+          options.fadeOutMs ?? DEFAULT_FADE_OUT_MS,
+          Math.max(60, Math.floor(maxDurationMs * 0.45)),
+        );
+        const fadeStartDelay = Math.max(40, maxDurationMs - fadeOutMs);
+
+        entry.durationTimer = setTimeout(() => {
+          fadeOutAndStopEntry(entry, fadeOutMs);
+        }, fadeStartDelay);
+      }
+
+      return id;
+    } catch {
+      return null;
+    }
+  }
+
+  function syncFeverLoopPlayback() {
+    const existing = activeChannelEntries.get(FEVER_LOOP_CHANNEL);
+    if (!feverLoopDesired || muted || !unlocked) {
+      if (existing) {
+        stopChannel(FEVER_LOOP_CHANNEL, 380);
+      }
+      return;
+    }
+    if (existing && !existing.stopped && existing.howl.playing(existing.id)) {
+      return;
+    }
+    playSfxInternal('inFeverMode', {
+      channel: FEVER_LOOP_CHANNEL,
+      loop: true,
+      fadeInMs: 360,
+    });
+  }
+
   return {
     /**
      * Membuka izin audio browser (Chrome window capture) setelah satu klik user.
@@ -378,6 +509,7 @@ export function createAudioManager() {
       preloadAllSfx();
 
       if (!muted) {
+        syncFeverLoopPlayback();
         pumpTts();
       }
     },
@@ -388,6 +520,42 @@ export function createAudioManager() {
 
     isMuted() {
       return muted;
+    },
+
+    getTheme() {
+      return currentTheme;
+    },
+
+    /**
+     * Sinkronisasi tema aktif agar tema Rumah Sakit menerapkan profil audio tenang.
+     */
+    setTheme(nextTheme) {
+      const normalized = nextTheme || THEMES.RUKO;
+      if (currentTheme === normalized) return;
+      currentTheme = normalized;
+
+      // Sesuaikan volume suara aktif (terutama loop Fever Mode) secara halus saat ganti tema.
+      activePlaybackEntries.forEach((entry) => {
+        if (entry.stopped || !entry.howl.playing(entry.id)) return;
+        const nextVol = Math.max(
+          0,
+          Math.min(1, entry.baseVolume * getThemeVolumeMultiplier(currentTheme, entry.key)),
+        );
+        const curVol =
+          typeof entry.howl.volume(entry.id) === 'number'
+            ? entry.howl.volume(entry.id)
+            : entry.volume;
+        entry.volume = nextVol;
+        entry.howl.fade(curVol, nextVol, 280, entry.id);
+      });
+    },
+
+    /**
+     * Sinkronisasi status loop audio Fever Mode (`inFeverMode`).
+     */
+    setFeverActive(active) {
+      feverLoopDesired = Boolean(active);
+      syncFeverLoopPlayback();
     },
 
     /**
@@ -416,6 +584,7 @@ export function createAudioManager() {
           // Abaikan
         }
       } else if (unlocked) {
+        syncFeverLoopPlayback();
         pumpTts();
       }
     },
@@ -423,75 +592,11 @@ export function createAudioManager() {
     /**
      * Memutar SFX berdasarkan kunci pada PARIS.sfx dengan dukungan:
      * - `channel`: suara baru di channel yang sama menggantikan suara lama secara halus (anti tumpang tindih).
+     * - `loop`: memutar berulang (mis. `inFeverMode`) hingga dihentikan lewat `stopChannel`.
      * - `maxDurationMs` + `fadeOutMs`: memotong & memudarkan SFX panjang tepat saat event selesai.
      */
     playSfx(key, options = {}) {
-      if (muted || !unlocked) return null;
-      const howl = getOrCreateSound(key);
-      if (!howl) return null;
-
-      const channel = options.channel || null;
-      if (channel) {
-        stopChannel(channel, options.replaceFadeMs ?? 90);
-      }
-
-      try {
-        const targetVol =
-          typeof options.volume === 'number'
-            ? options.volume
-            : (SFX_VOLUMES[key] ?? 0.5);
-        const id = howl.play();
-        howl.volume(targetVol, id);
-
-        if (typeof options.rate === 'number') {
-          howl.rate(options.rate, id);
-        }
-
-        const entry = {
-          key,
-          howl,
-          id,
-          channel,
-          volume: targetVol,
-          durationTimer: null,
-          fadeTimer: null,
-          stopped: false,
-        };
-
-        activePlaybackEntries.add(entry);
-        if (channel) {
-          activeChannelEntries.set(channel, entry);
-        }
-
-        howl.once(
-          'end',
-          () => {
-            cleanupPlaybackEntry(entry);
-          },
-          id,
-        );
-
-        const maxDurationMs =
-          options.maxDurationMs !== undefined
-            ? options.maxDurationMs
-            : SFX_MAX_DURATION_MS[key];
-
-        if (typeof maxDurationMs === 'number' && maxDurationMs > 0) {
-          const fadeOutMs = Math.min(
-            options.fadeOutMs ?? DEFAULT_FADE_OUT_MS,
-            Math.max(60, Math.floor(maxDurationMs * 0.45)),
-          );
-          const fadeStartDelay = Math.max(40, maxDurationMs - fadeOutMs);
-
-          entry.durationTimer = setTimeout(() => {
-            fadeOutAndStopEntry(entry, fadeOutMs);
-          }, fadeStartDelay);
-        }
-
-        return id;
-      } catch {
-        return null;
-      }
+      return playSfxInternal(key, options);
     },
 
     /**
@@ -552,6 +657,7 @@ export function createAudioManager() {
      * Menghentikan semua audio & mengosongkan antrean TTS (saat unmount).
      */
     stopAll() {
+      feverLoopDesired = false;
       ttsQueue = [];
       clearWatchdog();
       isSpeaking = false;

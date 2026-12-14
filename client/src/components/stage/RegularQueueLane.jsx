@@ -37,11 +37,13 @@ function getFrontSlotX(phase) {
 export default function RegularQueueLane({
   regularLane,
   treatedEntryIds,
+  isFever = false,
 }) {
   const visible = (regularLane?.visible || []).slice(0, PARIS.rules.maxVisible.regular);
   const waiting = regularLane?.waiting || 0;
   const frontEntry = visible[0] || null;
   const isFrontExiting = frontEntry?.phase === PHASES.EXITING;
+  const speedFactor = isFever ? 0.55 : 1;
 
   return (
     <section className="pointer-events-none absolute inset-0 z-[35]">
@@ -87,20 +89,20 @@ export default function RegularQueueLane({
                 top: isFront || isExiting ? slot.top : slot.top - 40,
                 opacity: 0,
                 transition: {
-                  duration: isFront || isExiting ? 0.52 : 0.28,
+                  duration: (isFront || isExiting ? 0.52 : 0.28) * speedFactor,
                   ease: isFront || isExiting ? [0.45, 0, 0.9, 0.55] : 'easeOut',
                 },
               }}
               transition={{
                 left: {
-                  duration: isExiting ? 0.72 : isFront ? 0.6 : 0.52,
+                  duration: (isExiting ? 0.72 : isFront ? 0.6 : 0.52) * speedFactor,
                   ease: isExiting ? [0.42, 0, 0.85, 0.5] : [0.22, 1, 0.36, 1],
                 },
                 top: {
-                  duration: 0.58,
+                  duration: 0.58 * speedFactor,
                   ease: [0.22, 1, 0.36, 1],
                 },
-                opacity: { duration: 0.38 },
+                opacity: { duration: 0.38 * speedFactor },
               }}
               style={{
                 zIndex: isFront ? 38 : 32 - idx,
