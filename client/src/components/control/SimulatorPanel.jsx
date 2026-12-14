@@ -1,7 +1,7 @@
 import { EVENTS, SIMULATE_KINDS } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
 
-const { coins } = PARIS.rules;
+const { coins, likeTarget } = PARIS.rules;
 
 // Nilai coin diambil dari config supaya tombol selalu pas di batas aturan.
 const BUTTONS = [
@@ -15,6 +15,7 @@ const BUTTONS = [
   { label: 'Follow', simulate: { kind: SIMULATE_KINDS.FOLLOW } },
   { label: 'Share', simulate: { kind: SIMULATE_KINDS.SHARE } },
   { label: 'Boom Like (100)', simulate: { kind: SIMULATE_KINDS.LIKE, value: 100 } },
+  { label: `Penuhi Like (${likeTarget})`, simulate: { kind: SIMULATE_KINDS.LIKE, value: likeTarget } },
 ];
 
 export default function SimulatorPanel({ onSend }) {

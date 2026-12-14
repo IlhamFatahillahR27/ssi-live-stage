@@ -321,6 +321,30 @@ describe('Socket.io', () => {
     assert.deepEqual(tiktok.calls.at(-1), ['disconnect']);
   });
 
+  it('control:override mengubah mute dan NPC untuk semua client, stage tidak boleh mengirimnya', async () => {
+    const stage = client(ROLES.STAGE);
+    const control = client(ROLES.CONTROL);
+    await Promise.all([next(stage, EVENTS.STATE_UPDATE), next(control, EVENTS.STATE_UPDATE)]);
+
+    stage.emit(EVENTS.CONTROL_OVERRIDE, { action: 'set_mute', value: true });
+    await settle();
+    assert.equal(engine.getState().muted, false);
+
+    const updated = next(stage, EVENTS.STATE_UPDATE);
+    control.emit(EVENTS.CONTROL_OVERRIDE, { action: 'set_mute', value: true });
+    control.emit(EVENTS.CONTROL_OVERRIDE, { action: 'set_npc', value: false });
+    const state = await updated;
+    assert.equal(state.muted, true);
+    await settle();
+    assert.equal(engine.getState().npcEnabled, false);
+
+    control.emit(EVENTS.CONTROL_OVERRIDE, { action: 'set_mute', value: false });
+    control.emit(EVENTS.CONTROL_OVERRIDE, { action: 'set_npc', value: true });
+    await settle();
+    assert.equal(engine.getState().muted, false);
+    assert.equal(engine.getState().npcEnabled, true);
+  });
+
   it('payload rusak dari control tidak menjatuhkan server', async () => {
     const control = client(ROLES.CONTROL);
     await next(control, EVENTS.STATE_UPDATE);

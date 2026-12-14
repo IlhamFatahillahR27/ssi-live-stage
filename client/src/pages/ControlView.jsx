@@ -1,4 +1,6 @@
+import AlertSoundTest from '../components/control/AlertSoundTest.jsx';
 import AlertList from '../components/control/AlertList.jsx';
+import BroadcastControls from '../components/control/BroadcastControls.jsx';
 import ConnectionStatus from '../components/control/ConnectionStatus.jsx';
 import QueueList from '../components/control/QueueList.jsx';
 import SetupForm from '../components/control/SetupForm.jsx';
@@ -39,11 +41,17 @@ export default function ControlView() {
           <Card title="Koneksi TikTok">
             <TikTokConnect setup={state.setup} connection={state.connection} onSend={send} />
           </Card>
+          <Card title="Kontrol Siaran">
+            <BroadcastControls state={state} onSend={send} />
+          </Card>
           <Card title="Simulasi">
             <SimulatorPanel onSend={send} />
           </Card>
           <Card title="Antrean">
             <QueueList lanes={state.lanes} onSend={send} />
+          </Card>
+          <Card title="Tes Suara Alert">
+            <AlertSoundTest />
           </Card>
         </div>
       ) : (

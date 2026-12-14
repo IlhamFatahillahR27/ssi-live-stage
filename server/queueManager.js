@@ -11,6 +11,7 @@ export class QueueManager {
    * @param {object} options
    * @param {object} [options.product] definisi produk (default PARIS)
    * @param {() => string} [options.getGateMode] mode gate saat ini, menentukan lama tiap phase
+   * @param {() => number} [options.getServiceMultiplier] pengali lama phase (Fever Mode < 1), dibaca tiap phase baru
    * @param {() => void} [options.onChange] dipanggil setiap state antrean berubah
    * @param {Function} [options.schedule] pengganti setTimeout (untuk test)
    * @param {Function} [options.cancel] pengganti clearTimeout (untuk test)
@@ -19,6 +20,7 @@ export class QueueManager {
   constructor({
     product = PARIS,
     getGateMode = () => GATE_MODES.MANLESS,
+    getServiceMultiplier = () => 1,
     onChange = () => {},
     schedule = setTimeout,
     cancel = clearTimeout,
@@ -26,6 +28,7 @@ export class QueueManager {
   } = {}) {
     this.product = product;
     this.getGateMode = getGateMode;
+    this.getServiceMultiplier = getServiceMultiplier;
     this.onChange = onChange;
     this.schedule = schedule;
     this.cancel = cancel;
@@ -189,7 +192,7 @@ export class QueueManager {
   _enter(lane, entry, phase) {
     this._stopTimer(lane);
     entry.phase = phase;
-    const ms = this.rules.serviceMs[this.getGateMode()][phase];
+    const ms = Math.round(this.rules.serviceMs[this.getGateMode()][phase] * this.getServiceMultiplier());
     lane.timer = this.schedule(() => this._advance(lane, entry), ms);
   }
 

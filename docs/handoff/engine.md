@@ -102,10 +102,35 @@ Perilaku yang perlu diketahui:
 
 Catatan git: file Track B (`client/src/components/stage/`, `client/src/utils/`, `client/src/index.css`) muncul sebagai perubahan/untracked di folder ini. Tidak saya ubah dan tidak saya commit.
 
+## Tahap 3 bagian A selesai: Logika Event, Idle, Alert
+
+Cara menguji:
+
+- `npm test --prefix server`: 113 test. `engineEvents.test.js` baru (follow, fever, NPC/idle, override, ganti tema/gate, `queue_overload`) dengan jam tiruan, jadi 30 detik idle dan 20 detik fever tidak benar-benar ditunggu.
+- `npm run dev`, buka `/control` dan `/stage` di tab terpisah. Kartu **Kontrol Siaran** (bar like/fever, toggle NPC, toggle suara siaran, Clear Queue dengan konfirmasi). Kartu **Tes Suara Alert** membunyikan tiga alert tanpa harus memutus koneksi.
+- Fever: tombol **Penuhi Like (500)** di Simulasi memicu `fever_start`. 20 detik kemudian `fever_end`.
+- Idle: diam 30 detik, NPC masuk dan `announcement` terkirim. Klik apa pun di Simulasi menghentikannya dan hitungan mulai lagi.
+
+Perilaku yang perlu diketahui Track B:
+
+- **Follow**: satu `follow` per `userId` per sesi. Sesi baru dimulai saat operator menekan **Sambungkan** dari kondisi terputus. Penonton simulasi selalu baru, jadi tombol Follow selalu menghasilkan sambutan.
+- **Fever**: `state.fever.likes` naik sampai `target`. Saat penuh: `fever.active: true`, `likes` = `target`, `endsAt` = timestamp ms (`Date.now()` server), lalu `state:update` dulu, baru `stage:effect` `fever_start` `{ endsAt }`. Setelah `PARIS.rules.fever.durationMs`: `fever_end`, `active: false`, `likes: 0`, `endsAt: null`. Like selama fever dibuang, jadi tidak ada fever bertumpuk dan bar tidak perlu menampilkan like baru.
+- **Palang Kilat**: lama tiap phase dikali `PARIS.rules.fever.serviceMultiplier` (0.4), berlaku mulai phase berikutnya. Phase yang sedang berjalan tetap selesai dengan jadwal lamanya. Tidak ada field baru di state, stage cukup membaca `fever.active` untuk efek visual.
+- **NPC**: muncul setelah `PARIS.rules.idle.afterMs` tanpa interaksi nyata, lalu tiap `npcEveryMs`. Komentar selain angka menu dan NPC sendiri tidak dihitung sebagai interaksi. NPC hanya masuk jika jalur reguler kosong, sehingga penonton asli tidak pernah menunggu NPC. NPC **tidak** mengirim `stage:effect` `join` (supaya TTS tidak ramai); stage mengenalinya lewat `isNpc: true` di state. `userId` `npc-{n}`, `avatarUrl` kosong, nama bergilir dari `PARIS.npcNames`.
+- **Announcement**: dikirim saat idle dimulai, lalu tiap `announcementEveryMs`, bergilir dari `PARIS.themes[theme].announcements` sesuai tema yang aktif saat itu. Berhenti saat ada interaksi. Toggle NPC mati tidak menghentikan pengumuman.
+- **Override** (`control:override`): `clear_queue`, `set_npc`, `set_mute` memengaruhi semua client lewat `state:update` (`muted`, `npcEnabled`). Hanya control yang boleh mengirim. `set_mute` hanya disimpan di state; membisukan suara adalah tugas stage.
+- **Ganti tema / mode gate**: `control:setup` sudah berlaku tanpa restart. Antrean tidak dikosongkan. Mode gate baru dipakai mulai phase berikutnya.
+- **Alert**: `queue_overload` dikirim sekali saat total antrean (kedua jalur, termasuk "+N menunggu") melebihi `PARIS.rules.queueOverload` (50). Alert baru bisa bunyi lagi setelah antrean turun ke separuh batas. Suara alert hanya di `/control` lewat `client/src/utils/alertManager.js`: memakai `PARIS.alertSfx`, dan jika file belum ada diganti beep bernada beda per jenis alert.
+- Test `tiktokService.test.js` ("jeda mengikuti urutan...") kadang gagal di Windows karena `sleep(80)` melawan timer 2-4 ms. Sudah ada sebelum Tahap 3, lolos jika diulang.
+
+File Track A baru/berubah: `server/engine.js`, `queueManager.js`, `sockets.js`, `engineEvents.test.js`, `client/src/utils/alertManager.js`, `client/src/components/control/BroadcastControls.jsx`, `AlertSoundTest.jsx`, `SimulatorPanel.jsx`, `useControlSocket.js`, `client/src/pages/ControlView.jsx`.
+
 ## Butuh dari track lain
 
-- Tidak ada.
+- **Track B (agy)**: draf teks `announcement` minimal 8 variasi per tema (Ruko, Kampus, Rumah Sakit) di `docs/handoff/stage.md`. Saat ini tiap tema baru punya 3 teks di `shared/products.js`; rotasi tetap jalan, hanya cepat berulang. Saya memasukkannya saat sinkron.
+- **Track B (agy)**: baca `fever.active` untuk efek Palang Kilat, `isNpc` untuk tanda bot, dan `muted` dari state. NPC tidak punya effect `join`.
 
 ## Usulan perubahan kontrak
 
-- Tidak ada.
+- Belum ada usulan baru dari Track A.
+- Usulan agy di `stage.md` (`chat_walker`, `set_tts`, `set_chat_tts`, `block_user`, `suspicious_chat`, `ttsEnabled`, `chatTtsEnabled`, `chatWalker` di `PARIS.rules`) **belum dikerjakan**. Semuanya mengubah `shared/` dan bagian 5 roadmap, jadi menunggu persetujuan Anda dan dikerjakan di `main` (AGENTS.md aturan 2). Filter promosi/judol dan tombol Block juga tidak ada di checklist Tahap 3 bagian A.

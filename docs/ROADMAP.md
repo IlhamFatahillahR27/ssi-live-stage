@@ -370,13 +370,13 @@ Aset dibuat dengan skill `ssi-asset-generator` (palet PARIS: kuning `#FAF50A`, a
 
 #### A — Logika Event, Idle, Alert (Claude)
 
-- [ ] Follow dihitung satu kali per user per sesi.
-- [ ] Akumulasi like dan Fever Mode **Palang Kilat** (layanan dipercepat). Like selama fever tidak memicu fever bertumpuk.
-- [ ] NPC muncul jika tidak ada interaksi 30 detik, ditandai `isNpc`. Penonton asli selalu didahulukan.
-- [ ] Kirim `announcement` bergilir saat idle.
-- [ ] Ganti tema dan mode gate tanpa restart server.
-- [ ] Panel kontrol: Clear Queue (dengan konfirmasi), toggle NPC, mute/unmute.
-- [ ] `alertManager.js`: suara hanya di `/control` saat koneksi putus, error, atau antrean lebih dari 50.
+- [x] Follow dihitung satu kali per user per sesi.
+- [x] Akumulasi like dan Fever Mode **Palang Kilat** (layanan dipercepat). Like selama fever tidak memicu fever bertumpuk.
+- [x] NPC muncul jika tidak ada interaksi 30 detik, ditandai `isNpc`. Penonton asli selalu didahulukan.
+- [x] Kirim `announcement` bergilir saat idle.
+- [x] Ganti tema dan mode gate tanpa restart server.
+- [x] Panel kontrol: Clear Queue (dengan konfirmasi), toggle NPC, mute/unmute.
+- [x] `alertManager.js`: suara hanya di `/control` saat koneksi putus, error, atau antrean lebih dari 50.
 
 #### B — Visual Event dan Tema Lain (agy)
 

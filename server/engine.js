@@ -2,9 +2,12 @@
 // Satu Engine = satu sesi siaran. Server hanya meneruskan event socket ke sini.
 
 import {
+  ALERT_CODES,
   CONNECTION,
   EFFECTS,
   GATE_MODES,
+  LANES,
+  OVERRIDE_ACTIONS,
   SIMULATE_KINDS,
   THEMES,
 } from '../shared/events.js';
@@ -25,7 +28,8 @@ export class Engine {
    * @param {(state: object) => void} options.emitState kirim `state:update` ke stage dan control
    * @param {(effect: object) => void} options.emitEffect kirim `stage:effect` ke stage
    * @param {(alert: {code: string, message: string}) => void} [options.emitAlert] kirim `alert:operator` ke control
-   * @param {object} [options.queueOptions] diteruskan ke QueueManager (untuk test)
+   * @param {object} [options.queueOptions] diteruskan ke QueueManager (untuk test).
+   *   `schedule`, `cancel`, `random`, dan `now` juga dipakai engine untuk Fever dan idle.
    * @param {(callbacks: object) => object} [options.createTikTok] pabrik TikTokService (untuk test)
    * @param {EventLog} [options.eventLog] log event TikTok (untuk debugging dan replay)
    */
@@ -45,7 +49,21 @@ export class Engine {
     this.eventLog = eventLog;
     this.setup = { ...DEFAULT_SETUP };
     this.connection = CONNECTION.DISCONNECTED;
+    this.random = queueOptions.random ?? Math.random;
+    this.schedule = queueOptions.schedule ?? setTimeout;
+    this.cancel = queueOptions.cancel ?? clearTimeout;
+    this.now = queueOptions.now ?? Date.now;
     this.simulated = new SimulatedUsers(queueOptions.random);
+    this.muted = false;
+    this.npcEnabled = true;
+    // Fever Mode "Palang Kilat". `likes` penuh (= target) selama fever aktif.
+    this.fever = { active: false, likes: 0, endsAt: null };
+    // userId yang sudah disambut follow pada sesi ini (direset saat operator menyambung).
+    this.followed = new Set();
+    this.npcCount = 0;
+    this.announcementCount = 0;
+    this.overloaded = false;
+    this.timers = { fever: null, idle: null, npc: null, announcement: null };
     // userId -> URL foto profil asli. Dipakai /api/avatar.
     this.avatarSources = new Map();
     this.tiktok = createTikTok({
@@ -56,9 +74,14 @@ export class Engine {
     this.queue = new QueueManager({
       product,
       getGateMode: () => this.setup.gateMode,
-      onChange: () => this.emitState(this.getState()),
+      getServiceMultiplier: () => (this.fever.active ? this.product.rules.fever.serviceMultiplier : 1),
+      onChange: () => {
+        this.emitState(this.getState());
+        this._checkOverload();
+      },
       ...queueOptions,
     });
+    this._restartIdle();
   }
 
   /** Snapshot penuh sesuai ROADMAP bagian 5.2. */
@@ -67,9 +90,9 @@ export class Engine {
       setup: { ...this.setup },
       connection: this.connection,
       lanes: this.queue.snapshot(),
-      fever: { active: false, likes: 0, target: this.product.rules.likeTarget, endsAt: null },
-      muted: false,
-      npcEnabled: true,
+      fever: { ...this.fever, target: this.product.rules.likeTarget },
+      muted: this.muted,
+      npcEnabled: this.npcEnabled,
     };
   }
 
@@ -83,6 +106,29 @@ export class Engine {
     if (Object.values(GATE_MODES).includes(payload?.gateMode)) next.gateMode = payload.gateMode;
     this.setup = next;
     this.emitState(this.getState());
+  }
+
+  /** `control:override`. Aksi atau nilai yang tidak valid diabaikan. */
+  override(payload) {
+    switch (payload?.action) {
+      case OVERRIDE_ACTIONS.CLEAR_QUEUE:
+        this.queue.clear();
+        break;
+      case OVERRIDE_ACTIONS.SET_NPC:
+        if (typeof payload.value === 'boolean') {
+          this.npcEnabled = payload.value;
+          this.emitState(this.getState());
+        }
+        break;
+      case OVERRIDE_ACTIONS.SET_MUTE:
+        if (typeof payload.value === 'boolean') {
+          this.muted = payload.value;
+          this.emitState(this.getState());
+        }
+        break;
+      default:
+        break;
+    }
   }
 
   /** `control:simulate`: ubah jadi event tunggal lalu proses seperti event asli. */
@@ -103,6 +149,8 @@ export class Engine {
       await this.tiktok.connect(''); // service mengirim alert username kosong
       return;
     }
+    // Sambungan baru = sesi siaran baru: sambutan follow dihitung dari awal.
+    if (this.tiktok.status === CONNECTION.DISCONNECTED) this.followed.clear();
     this.eventLog?.start(this.setup.username);
     await this.tiktok.connect(this.setup.username);
     // Gagal fatal (akun tidak live, username salah): tidak ada sesi, file log ditutup.
@@ -129,28 +177,143 @@ export class Engine {
     switch (event.type) {
       case SIMULATE_KINDS.COMMENT: {
         const command = this._menuCommand(event.value);
-        if (command) this._send(this.queue.join(user, command.vehicle));
+        if (!command) break;
+        this._restartIdle();
+        this._send(this.queue.join(user, command.vehicle));
         break;
       }
       case SIMULATE_KINDS.GIFT:
+        this._restartIdle();
         this._send(this.queue.gift(user, event.value));
         break;
       case SIMULATE_KINDS.FOLLOW:
+        this._restartIdle();
+        // Satu kali per user per sesi. Follow ulang (unfollow lalu follow lagi) diabaikan.
+        if (this.followed.has(user.userId)) break;
+        this.followed.add(user.userId);
         this._send([{ type: EFFECTS.FOLLOW, user: effectUser(user), data: {} }]);
         break;
       case SIMULATE_KINDS.SHARE:
+        this._restartIdle();
         this._send([{ type: EFFECTS.SHARE, user: effectUser(user), data: {} }]);
         break;
+      case SIMULATE_KINDS.LIKE:
+        this._restartIdle();
+        this._addLikes(event.value);
+        break;
       default:
-        // like: akumulasi dan Fever Mode dikerjakan di Tahap 3.
         break;
     }
   }
 
   dispose() {
+    for (const name of Object.keys(this.timers)) this._stopTimer(name);
     this.tiktok.disconnect();
     this.eventLog?.stop();
     this.queue.dispose();
+  }
+
+  // ---- Fever Mode ----
+
+  /** Like selama fever tidak dihitung, jadi fever tidak bisa bertumpuk. */
+  _addLikes(count) {
+    if (this.fever.active) return;
+    const target = this.product.rules.likeTarget;
+    this.fever.likes = Math.min(target, this.fever.likes + count);
+    if (this.fever.likes >= target) this._startFever();
+    else this.emitState(this.getState());
+  }
+
+  _startFever() {
+    const { durationMs } = this.product.rules.fever;
+    this.fever = { active: true, likes: this.product.rules.likeTarget, endsAt: this.now() + durationMs };
+    this._startTimer('fever', () => this._endFever(), durationMs);
+    this.emitState(this.getState());
+    this._send([{ type: EFFECTS.FEVER_START, data: { endsAt: this.fever.endsAt } }]);
+  }
+
+  _endFever() {
+    this.timers.fever = null;
+    this.fever = { active: false, likes: 0, endsAt: null };
+    this.emitState(this.getState());
+    this._send([{ type: EFFECTS.FEVER_END, data: {} }]);
+  }
+
+  // ---- Idle: NPC dan pengumuman ----
+
+  /** Dipanggil tiap ada interaksi nyata: hentikan NPC/pengumuman, hitung 30 detik dari awal. */
+  _restartIdle() {
+    this._stopTimer('npc');
+    this._stopTimer('announcement');
+    this._startTimer('idle', () => this._startIdle(), this.product.rules.idle.afterMs);
+  }
+
+  _startIdle() {
+    this.timers.idle = null;
+    this._npcTick();
+    this._announcementTick();
+  }
+
+  _npcTick() {
+    this._spawnNpc();
+    this._startTimer('npc', () => this._npcTick(), this.product.rules.idle.npcEveryMs);
+  }
+
+  /**
+   * NPC hanya masuk jika jalur reguler kosong, jadi penonton asli tidak pernah menunggu NPC.
+   * NPC tidak mengirim effect `join`; kehadirannya cukup lewat `isNpc` di state.
+   */
+  _spawnNpc() {
+    const names = this.product.npcNames;
+    if (!this.npcEnabled || names.length === 0 || this.queue.lanes[LANES.REGULAR].entries.length > 0) return;
+    const { commands } = this.product;
+    this.npcCount += 1;
+    const user = {
+      userId: `npc-${this.npcCount}`,
+      username: names[(this.npcCount - 1) % names.length],
+      avatarUrl: '',
+      isNpc: true,
+    };
+    this.queue.join(user, commands[Math.floor(this.random() * commands.length)].vehicle);
+  }
+
+  _announcementTick() {
+    const texts = this.product.themes[this.setup.theme]?.announcements ?? [];
+    if (texts.length > 0) {
+      const text = texts[this.announcementCount % texts.length];
+      this.announcementCount += 1;
+      this._send([{ type: EFFECTS.ANNOUNCEMENT, data: { text } }]);
+    }
+    this._startTimer('announcement', () => this._announcementTick(), this.product.rules.idle.announcementEveryMs);
+  }
+
+  // ---- Alert ----
+
+  /** Alert `queue_overload` sekali saat melewati batas. Reset jika antrean turun ke separuh batas. */
+  _checkOverload() {
+    const limit = this.product.rules.queueOverload;
+    const size = this.queue.size;
+    if (!this.overloaded && size > limit) {
+      this.overloaded = true;
+      this.emitAlert({
+        code: ALERT_CODES.QUEUE_OVERLOAD,
+        message: `Antrean menumpuk: ${size} kendaraan (batas ${limit}). Pertimbangkan Clear Queue.`,
+      });
+    } else if (this.overloaded && size <= limit / 2) {
+      this.overloaded = false;
+    }
+  }
+
+  _startTimer(name, fn, ms) {
+    this._stopTimer(name);
+    const handle = this.schedule(fn, ms);
+    handle?.unref?.(); // timer idle tidak boleh menahan proses
+    this.timers[name] = handle;
+  }
+
+  _stopTimer(name) {
+    if (this.timers[name] !== null) this.cancel(this.timers[name]);
+    this.timers[name] = null;
   }
 
   _menuCommand(text) {
