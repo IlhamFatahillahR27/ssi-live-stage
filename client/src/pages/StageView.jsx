@@ -134,8 +134,12 @@ export default function StageView() {
           </div>
         </div>
 
-        {/* Overlay PiP Jalur VVIP di Kiri Atas (hanya muncul saat ada antrean/kendaraan VVIP) */}
-        <VvipOverlay vvipLane={vvipLane} />
+        {/* Overlay PiP Jalur VVIP di Kiri Atas (rasio & tata letak 16:9 identik jalur reguler) */}
+        <VvipOverlay
+          vvipLane={vvipLane}
+          gateMode={stageState.setup?.gateMode}
+          backgroundUrl={backgroundUrl}
+        />
 
         {/* Antrean Kendaraan Reguler Ukuran Besar (Area Kiri ~63%) */}
         <RegularQueueLane regularLane={regularLane} />

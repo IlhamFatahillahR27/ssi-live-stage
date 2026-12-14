@@ -1,13 +1,45 @@
-import { PHASES } from '@shared/events.js';
+import { useState } from 'react';
+import { GATE_MODES, PHASES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
+import CloudSpeechBubble from './CloudSpeechBubble.jsx';
 import SideBarrierGate from './SideBarrierGate.jsx';
 import VehicleSprite from './VehicleSprite.jsx';
 
+const PIP_VIEW_WIDTH = 760;
+const PIP_VIEW_HEIGHT = 428; // Rasio persis 16:9 terhadap 1920×1080
+const PIP_SCALE = PIP_VIEW_WIDTH / 1920;
+
+function getVvipDialog(frontEntry, isOperator) {
+  const name = frontEntry?.username || 'Sultan';
+  const phase = frontEntry?.phase;
+
+  if (isOperator) {
+    if (phase === PHASES.EXITING) {
+      return { tone: 'green', text: `Silakan melaju ${name}! Terima kasih banyak 👍` };
+    }
+    return { tone: 'yellow', text: `Selamat datang ${name}! Jalur VVIP siap melayani ✨` };
+  }
+
+  if (phase === PHASES.EXITING) {
+    return { tone: 'green', text: 'AKSES VVIP DISETUJUI. PALANG TERBUKA. SILAKAN MELAJU.' };
+  }
+  return { tone: 'yellow', text: 'TAMU VVIP TERDETEKSI. AKSES PRIORITAS BEBAS ANTRE.' };
+}
+
 /**
- * Overlay Picture-in-Picture (PiP) Jalur VVIP di kiri atas Panel Game (kotak cokelat pada sketsa).
- * HANYA muncul ketika ada kendaraan atau antrean di jalur VVIP (`visible.length > 0 || waiting > 0`).
+ * Overlay Picture-in-Picture (PiP) Jalur VVIP di kiri atas Panel Game.
+ * Merender scene 1920×1080 yang diskalakan presisi 16:9 sehingga rasio kendaraan,
+ * kedalaman pos, bubble awan, dan barrier tampak samping identik dengan jalur reguler.
+ * HANYA muncul saat ada kendaraan atau antrean di jalur VVIP.
  */
-export default function VvipOverlay({ vvipLane }) {
+export default function VvipOverlay({
+  vvipLane,
+  gateMode = GATE_MODES.MANLESS,
+  backgroundUrl = PARIS.themes.ruko.background,
+}) {
+  const [bgError, setBgError] = useState(false);
+  const [logoError, setLogoError] = useState(false);
+
   const visible = (vvipLane?.visible || []).slice(0, PARIS.rules.maxVisible.vvip);
   const waiting = vvipLane?.waiting || 0;
 
@@ -16,19 +48,21 @@ export default function VvipOverlay({ vvipLane }) {
   }
 
   const frontEntry = visible[0];
+  const isOperator = gateMode === GATE_MODES.OPERATOR;
   const isBarrierOpen = frontEntry?.phase === PHASES.EXITING;
+  const dialog = getVvipDialog(frontEntry, isOperator);
 
   return (
     <aside
-      className="animate-pip-enter pointer-events-none absolute left-7 top-6 z-40 flex flex-col overflow-hidden rounded-3xl border-[4px] border-[#FAF50A] bg-[#0E131A]/95 shadow-[0_22px_54px_rgba(0,0,0,0.75)] backdrop-blur-md"
-      style={{ width: 742, height: 486 }}
+      className="animate-pip-enter pointer-events-none absolute left-7 top-6 z-40 flex flex-col overflow-hidden rounded-3xl border-[4px] border-[#FAF50A] bg-[#0B0F14] shadow-[0_22px_54px_rgba(0,0,0,0.78)]"
+      style={{ width: PIP_VIEW_WIDTH + 8 }}
       data-vvip-overlay="active"
     >
-      {/* Bar Atas PiP: LIVE CAM • VVIP FAST LANE */}
-      <div className="flex items-center justify-between border-b-2 border-[#F59E0B]/50 bg-gradient-to-r from-[#18181B] via-[#27200A] to-[#18181B] px-5 py-3">
+      {/* Bar Atas PiP: LIVE CAM • GATE VVIP */}
+      <div className="flex items-center justify-between border-b-2 border-[#F59E0B]/60 bg-gradient-to-r from-[#18181B] via-[#2B2208] to-[#18181B] px-5 py-2.5">
         <div className="flex items-center gap-3">
           <span className="h-3.5 w-3.5 animate-pulse rounded-full bg-[#FAF50A] shadow-[0_0_12px_#FAF50A]" />
-          <span className="text-[20px] font-black tracking-wider text-[#FAF50A]">
+          <span className="text-[19px] font-black tracking-wider text-[#FAF50A]">
             LIVE CAM • GATE VVIP
           </span>
         </div>
@@ -45,82 +79,275 @@ export default function VvipOverlay({ vvipLane }) {
         </div>
       </div>
 
-      {/* Mini Stage Jalur VVIP */}
-      <div className="relative flex-1 overflow-hidden bg-gradient-to-b from-[#131822] via-[#1C212A] to-[#151920]">
-        {/* Aksen spotlight emas di langit PiP */}
-        <div className="pointer-events-none absolute -top-16 left-1/3 h-48 w-72 rounded-full bg-[#FAF50A]/12 blur-2xl" />
+      {/* Viewport 16:9 yang menskalakan scene penuh 1920×1080 persis seperti jalur reguler */}
+      <div
+        className="relative overflow-hidden bg-[#141A22]"
+        style={{ width: PIP_VIEW_WIDTH, height: PIP_VIEW_HEIGHT }}
+      >
+        <div
+          className="relative origin-top-left"
+          style={{
+            width: 1920,
+            height: 1080,
+            transform: `scale(${PIP_SCALE})`,
+          }}
+        >
+          {/* Background Ruko 16:9 dengan nuansa emas VVIP */}
+          <div className="absolute inset-0 bg-[#1B2128]">
+            {!bgError && (
+              <img
+                src={backgroundUrl}
+                alt="Latar Gate VVIP"
+                className="h-[104%] w-full object-cover object-top brightness-90"
+                style={{ transform: 'translateY(-44px)' }}
+                draggable={false}
+                onError={() => setBgError(true)}
+              />
+            )}
+            {/* Nuansa hangat emas mewah di latar atas */}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#FAF50A]/10 via-transparent to-[#090C10]/35" />
 
-        {/* Latar dinding VVIP modern */}
-        <div className="absolute inset-x-0 top-0 h-[178px] border-b-4 border-[#F59E0B]/70 bg-gradient-to-b from-[#161B26] to-[#202632]">
-          {/* Papan Gate VVIP di sisi kiri latar PiP agar tidak menabrak jendela petugas */}
+            {/* Lanjutan aspal depan dengan garis tepi emas VVIP */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[112px] bg-gradient-to-b from-[#1E242B] via-[#1B2128] to-[#14191F]">
+              <div className="mt-[66px] h-[6px] w-full bg-gradient-to-r from-[#F59E0B] via-[#FAF50A] to-[#F59E0B]" />
+              <div className="h-[40px] w-full border-t-2 border-[#0F141A] bg-[#161C23]" />
+            </div>
+          </div>
+
+          {/* Papan Gate VVIP di sisi kiri atas jalan */}
           <img
             src="/assets/props/paris/gate-vvip.svg"
             alt="VVIP Fast Lane"
-            className="absolute left-5 top-5 h-16 w-auto opacity-95"
+            className="absolute left-12 top-10 z-20 h-36 w-auto drop-shadow-[0_10px_24px_rgba(0,0,0,0.65)]"
             draggable={false}
           />
-          {/* Petugas hormat VVIP di jendela mini */}
-          <div className="absolute bottom-0 right-[142px] flex h-[126px] w-[124px] items-end justify-center overflow-hidden rounded-t-xl border-x-2 border-t-2 border-[#F59E0B]/70 bg-[#0F172A]/90">
-            <img
-              src="/assets/props/paris/operator/operator-vvip.svg"
-              alt="Petugas VVIP"
-              className="animate-operator-breath h-[116px] w-[116px] object-contain object-bottom"
-              draggable={false}
-            />
-          </div>
-        </div>
 
-        {/* Jalan Aspal VVIP */}
-        <div className="absolute inset-x-0 bottom-0 top-[178px] bg-[#1A2028]">
-          {/* Garis tepi emas VVIP */}
-          <div className="h-2 w-full bg-gradient-to-r from-[#F59E0B] via-[#FAF50A] to-[#F59E0B]" />
-          {/* Marka putus-putus emas redup */}
-          <div className="mt-[106px] flex justify-around px-6 opacity-35">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-2 w-16 rounded-full bg-[#FAF50A]" />
-            ))}
-          </div>
-          {/* Garis berhenti VVIP */}
+          {/* POS VVIP (posisi & ukuran identik dengan GateStation reguler: left 1218, top 124) */}
+          {isOperator ? (
+            <div
+              className="pointer-events-none absolute z-[26]"
+              style={{ left: 1218, top: 124, width: 468, height: 800 }}
+            >
+              <CloudSpeechBubble
+                text={dialog.text}
+                tone={dialog.tone}
+                className="absolute -right-[218px] -top-[28px] z-50"
+              />
+
+              {/* Atap Kanopi Pos VVIP Hitam-Emas */}
+              <div className="relative mx-auto w-[458px]">
+                <div className="mx-auto mb-1 flex w-24 items-center justify-center rounded-t-xl border-2 border-[#F59E0B] bg-[#18181B] py-1">
+                  <span
+                    className={`h-3.5 w-14 rounded-full ${
+                      isBarrierOpen
+                        ? 'bg-[#10B981] shadow-[0_0_16px_#10B981]'
+                        : 'bg-[#FAF50A] shadow-[0_0_16px_#FAF50A]'
+                    }`}
+                  />
+                </div>
+                <div className="rounded-t-3xl border-[4px] border-[#F59E0B] bg-[#18181B] px-4 py-3 shadow-xl">
+                  <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-[#F59E0B] via-[#FAF50A] to-[#F59E0B] px-4 py-2">
+                    <span className="text-[20px] font-black tracking-wider text-[#18181B]">
+                      POS VVIP
+                    </span>
+                    <span className="rounded-lg bg-[#18181B] px-3 py-0.5 text-[13px] font-black uppercase tracking-wider text-[#FAF50A]">
+                      FAST LANE
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Badan Pos VVIP */}
+              <div className="relative mx-auto flex h-[682px] w-[430px] flex-col overflow-hidden rounded-b-2xl border-x-[5px] border-b-[5px] border-[#F59E0B] bg-[#18181B] shadow-[0_18px_36px_rgba(0,0,0,0.65)]">
+                <div className="relative flex h-[402px] w-full items-end justify-center overflow-hidden border-b-[12px] border-[#F59E0B] bg-gradient-to-b from-[#13151B] via-[#1D1B14] to-[#242014]">
+                  <div className="absolute top-2.5 h-2 w-60 rounded-full bg-[#FAF50A]/80 shadow-[0_0_22px_rgba(250,245,10,0.8)]" />
+                  <img
+                    src={
+                      isBarrierOpen
+                        ? '/assets/props/paris/operator/operator-approve.svg'
+                        : '/assets/props/paris/operator/operator-vvip.svg'
+                    }
+                    alt="Petugas VVIP PARIS"
+                    className="animate-operator-breath relative z-10 h-[366px] w-[366px] object-contain object-bottom"
+                    draggable={false}
+                  />
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between bg-gradient-to-b from-[#1E1E22] to-[#121215] px-5 py-4">
+                  <div className="flex items-center justify-center rounded-2xl border-[3px] border-[#F59E0B]/70 bg-[#0B0C10] px-5 py-4 shadow-inner">
+                    {!logoError ? (
+                      <img
+                        src={PARIS.logo}
+                        alt={PARIS.name}
+                        className="h-16 w-auto object-contain"
+                        draggable={false}
+                        onError={() => setLogoError(true)}
+                      />
+                    ) : (
+                      <span className="text-[36px] font-black tracking-widest text-[#FAF50A]">
+                        {PARIS.name}
+                      </span>
+                    )}
+                  </div>
+                  <div className="h-5 overflow-hidden rounded-md border-2 border-[#F59E0B] bg-[repeating-linear-gradient(-45deg,#FAF50A,#FAF50A_16px,#18181B_16px,#18181B_32px)]" />
+                </div>
+              </div>
+              <div className="mx-auto -mt-1 h-4 w-[458px] rounded-b-xl border-x-[3px] border-b-[3px] border-[#F59E0B] bg-[#27272A]" />
+            </div>
+          ) : (
+            <div
+              className="pointer-events-none absolute z-[26]"
+              style={{ left: 1226, top: 122, width: 444, height: 804 }}
+            >
+              <CloudSpeechBubble
+                text={dialog.text}
+                tone={dialog.tone}
+                isMachine
+                className="absolute -right-[242px] -top-[58px] z-50"
+              />
+
+              <div className="mx-auto mb-1 flex h-8 w-52 items-center justify-center rounded-t-2xl border-[3px] border-[#F59E0B] bg-[#18181B]">
+                <div
+                  className={`h-3.5 w-40 rounded-full ${
+                    isBarrierOpen
+                      ? 'bg-[#10B981] shadow-[0_0_20px_#10B981]'
+                      : 'bg-[#FAF50A] shadow-[0_0_20px_#FAF50A]'
+                  }`}
+                />
+              </div>
+
+              <div className="flex h-[756px] w-full flex-col rounded-[28px] border-[5px] border-[#F59E0B] bg-gradient-to-b from-[#FAF50A] to-[#F59E0B] p-3.5 shadow-[0_20px_40px_rgba(0,0,0,0.68)]">
+                <div className="flex flex-1 flex-col rounded-[20px] border-[4px] border-[#18181B] bg-[#0B0C10] p-4">
+                  <div className="flex items-center justify-between border-b border-amber-500/30 pb-2.5">
+                    <div>
+                      <div className="text-[21px] font-black leading-none tracking-wider text-[#FAF50A]">
+                        VVIP AUTO EXIT
+                      </div>
+                      <div className="mt-1 text-[12px] font-bold tracking-wide text-amber-200">
+                        FAST LANE • PRIORITY PASS
+                      </div>
+                    </div>
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#F59E0B] bg-[#18181B]">
+                      <div className="h-4 w-4 rounded-full bg-[#FAF50A]" />
+                    </div>
+                  </div>
+
+                  {/* Layar VVIP Besar */}
+                  <div
+                    className={`mt-3 flex h-[288px] flex-col items-center justify-center rounded-2xl border-[3px] p-5 text-center ${
+                      isBarrierOpen
+                        ? 'border-[#10B981] bg-gradient-to-b from-[#059669] to-[#047857]'
+                        : 'border-[#FAF50A] bg-gradient-to-b from-[#231D0A] to-[#12100A]'
+                    }`}
+                  >
+                    <div className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-[#FAF50A] bg-[#18181B] text-[42px] font-black text-[#FAF50A]">
+                      {isBarrierOpen ? '✓' : '★'}
+                    </div>
+                    <div className="mt-3 text-[32px] font-black tracking-wide text-white">
+                      {isBarrierOpen ? 'SILAKAN MELAJU!' : 'VVIP ACCESS'}
+                    </div>
+                    <div className="mt-1.5 rounded-full bg-[#FAF50A] px-4 py-1 text-[14px] font-black uppercase text-[#18181B]">
+                      {isBarrierOpen ? 'PALANG VVIP TERBUKA' : 'BEBAS ANTRE • GRATIS'}
+                    </div>
+                  </div>
+
+                  {/* Tombol Merah & Slot Printer */}
+                  <div className="mt-4 flex items-center justify-between px-1.5">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full border-[3.5px] border-amber-200 bg-gradient-to-b from-[#FF5A5A] to-[#DC2626]">
+                        <div className="h-5 w-5 rounded-full border-2 border-white/75 bg-red-400/40" />
+                      </div>
+                      <span className="text-[12px] font-black uppercase text-amber-200">
+                        VIP PASS
+                      </span>
+                    </div>
+                    <div className="flex h-8 w-[168px] items-center justify-center rounded-lg border-2 border-amber-500/60 bg-[#3F3F46] px-2.5">
+                      <div className="h-2 w-full rounded-full bg-[#09090B]" />
+                    </div>
+                  </div>
+
+                  {/* Logo PARIS Besar */}
+                  <div className="mt-8 flex h-[142px] w-full items-center justify-center rounded-2xl border-[3px] border-[#F59E0B]/50 bg-[#141418] px-5">
+                    {!logoError ? (
+                      <img
+                        src={PARIS.logo}
+                        alt={PARIS.name}
+                        className="h-20 w-auto object-contain"
+                        draggable={false}
+                        onError={() => setLogoError(true)}
+                      />
+                    ) : (
+                      <span className="text-[42px] font-black tracking-widest text-[#FAF50A]">
+                        {PARIS.name}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-auto pt-4">
+                    <div className="h-5 overflow-hidden rounded-lg bg-[repeating-linear-gradient(-45deg,#FAF50A,#FAF50A_16px,#18181B_16px,#18181B_32px)]" />
+                  </div>
+                </div>
+              </div>
+              <div className="mx-auto -mt-1 h-4 w-[420px] rounded-b-xl border-x-[3px] border-b-[3px] border-[#F59E0B] bg-[#27272A]" />
+            </div>
+          )}
+
+          {/* Garis berhenti emas di aspal depan */}
           <div
-            className="absolute rounded-full bg-[#FAF50A]/85 shadow-[0_0_12px_rgba(250,245,10,0.6)]"
-            style={{ left: 562, top: 24, width: 7, height: 190 }}
+            className="absolute z-[32] rounded-full bg-[#FAF50A]/90 shadow-[0_0_16px_rgba(250,245,10,0.65)]"
+            style={{ left: 1476, top: 932, width: 12, height: 112 }}
+          />
+
+          {/* Kendaraan Jalur VVIP (ukuran & posisi identik dengan jalur reguler!) */}
+          <section className="pointer-events-none absolute inset-0 z-[35]">
+            {visible.map((entry, idx) => {
+              const isFront = idx === 0;
+              const centerX = isFront
+                ? entry.phase === PHASES.EXITING
+                  ? 1560
+                  : 1072
+                : 460;
+              const scale = isFront ? 4.05 : 1.95;
+
+              return (
+                <div
+                  key={entry.id}
+                  className="absolute transition-all duration-500 ease-out"
+                  style={{
+                    left: centerX,
+                    top: isFront ? 1054 : 1018,
+                    transform: 'translate(-50%, -100%)',
+                    zIndex: isFront ? 38 : 30 - idx,
+                  }}
+                >
+                  <div className={entry.phase !== PHASES.EXITING ? 'animate-engine-idle' : ''}>
+                    <VehicleSprite entry={entry} scale={scale} />
+                  </div>
+                </div>
+              );
+            })}
+
+            {waiting > 0 && (
+              <div
+                className="absolute z-40 flex items-center gap-3 rounded-full border-[3px] border-[#FAF50A] bg-[#18181B]/95 px-6 py-2 shadow-xl"
+                style={{ left: 32, top: 1002 }}
+              >
+                <span className="h-3.5 w-3.5 animate-pulse rounded-full bg-[#FAF50A]" />
+                <span className="text-[22px] font-black text-[#FAF50A]">
+                  +{waiting} menunggu
+                </span>
+              </div>
+            )}
+          </section>
+
+          {/* Barrier Gate VVIP Tampak Samping Asli (posisi & ukuran identik dengan jalur reguler!) */}
+          <SideBarrierGate
+            variant="vvip"
+            isOpen={isBarrierOpen}
+            className="absolute z-[45]"
+            style={{ left: 1516, top: 280, width: 410, height: 795 }}
           />
         </div>
-
-        {/* Kendaraan VVIP (hingga 2 tampil) */}
-        {visible.map((entry, idx) => {
-          const isFront = idx === 0;
-          const centerX = isFront
-            ? entry.phase === PHASES.EXITING
-              ? 645
-              : 432
-            : 158;
-
-          return (
-            <div
-              key={entry.id}
-              className="absolute transition-all duration-500 ease-out"
-              style={{
-                left: centerX,
-                top: 382,
-                transform: 'translate(-50%, -100%)',
-                zIndex: 25 - idx,
-              }}
-            >
-              <div className={entry.phase !== PHASES.EXITING ? 'animate-engine-idle' : ''}>
-                <VehicleSprite entry={entry} scale={isFront ? 1.22 : 1.0} />
-              </div>
-            </div>
-          );
-        })}
-
-        {/* Palang VVIP Tampak Samping di Kanan Bawah PiP */}
-        <SideBarrierGate
-          variant="vvip"
-          isOpen={isBarrierOpen}
-          className="absolute z-30"
-          style={{ left: 572, top: 184, width: 156, height: 240 }}
-        />
       </div>
     </aside>
   );

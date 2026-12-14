@@ -63,23 +63,12 @@ export default function CloudSpeechBubble({
         </svg>
 
         {/* Teks percakapan tepat di dalam ruang awan */}
-        <div className="absolute inset-x-12 bottom-[62px] top-[34px] flex flex-col items-center justify-center text-center">
-          {isMachine && (
-            <span
-              className={`mb-1 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.16em] ${
-                tone === 'green'
-                  ? 'bg-[#1E242B]/25 text-white'
-                  : 'bg-[#1E242B] text-[#FAF50A]'
-              }`}
-            >
-              AUDIO MESIN
-            </span>
-          )}
+        <div className="absolute inset-x-12 bottom-[62px] top-[34px] flex items-center justify-center text-center">
           <p
             className={`font-black leading-snug ${textClass} ${
               isMachine
-                ? 'font-mono text-[14.5px] uppercase tracking-tight'
-                : 'text-[17px] tracking-tight'
+                ? 'font-mono text-[15.5px] uppercase tracking-tight'
+                : 'text-[17.5px] tracking-tight'
             }`}
           >
             {text}
