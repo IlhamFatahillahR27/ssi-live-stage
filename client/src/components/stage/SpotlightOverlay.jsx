@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import CharacterAvatar from './CharacterAvatar.jsx';
 
 /**
- * Kartu melayang Spotlight VVIP di area atas Panel Game.
+ * Kartu melayang Spotlight VVIP di area atas Panel Game (kanvas 1080×1280).
  * - Tidak meredupkan latar/layar (tanpa backdrop gelap).
  * - Hilang otomatis sesuai durasi `PARIS.rules.spotlightMs` (±5 detik).
  * - Mendukung antrean beberapa gift bersamaan (`pendingCount`).
@@ -10,27 +10,21 @@ import CharacterAvatar from './CharacterAvatar.jsx';
 export default function SpotlightOverlay({
   spotlight,
   pendingCount = 0,
-  hasVvipOverlay = false,
 }) {
-  // Saat VVIP PiP aktif di kiri atas (x: 28..796), geser Spotlight ke ruang atas tengah (x: 816..1466)
-  // agar tidak menutupi PiP, wajah petugas operator, maupun CloudSpeechBubble di kanan atas.
-  const targetLeft = hasVvipOverlay ? 816 : 620;
-
   return (
     <div
-      className="pointer-events-none absolute top-5 z-[55] select-none transition-[left] duration-500 ease-out"
-      style={{ left: targetLeft, width: 648 }}
+      className="pointer-events-none absolute inset-x-7 top-4 z-[55] select-none"
       data-spotlight-overlay={spotlight ? 'active' : 'idle'}
     >
       <AnimatePresence mode="wait">
         {spotlight && (
           <motion.div
             key={spotlight.id}
-            initial={{ opacity: 0, y: -42, scale: 0.9 }}
+            initial={{ opacity: 0, y: -38, scale: 0.92 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -28, scale: 0.94 }}
+            exit={{ opacity: 0, y: -26, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 360, damping: 26 }}
-            className={`relative overflow-hidden rounded-3xl border-[4px] p-4 shadow-[0_20px_52px_rgba(0,0,0,0.68)] ${
+            className={`relative overflow-hidden rounded-3xl border-[4px] p-3.5 shadow-[0_20px_52px_rgba(0,0,0,0.68)] ${
               spotlight.isBigSpender
                 ? 'border-[#FAF50A] bg-gradient-to-r from-[#1A1405]/96 via-[#2E2207]/96 to-[#13221C]/96'
                 : 'border-[#FAF50A] bg-gradient-to-r from-[#161920]/96 via-[#27200B]/96 to-[#161920]/96'
@@ -51,7 +45,7 @@ export default function SpotlightOverlay({
                   <CharacterAvatar
                     username={spotlight.username}
                     avatarUrl={spotlight.avatarUrl}
-                    size={84}
+                    size={78}
                     isVvip
                     showLabel={false}
                   />
@@ -79,7 +73,7 @@ export default function SpotlightOverlay({
                   )}
                 </div>
 
-                <p className="mt-1 text-[15px] font-bold text-amber-100/95">
+                <p className="mt-1 text-[16px] font-bold text-amber-100/95">
                   {spotlight.isBigSpender
                     ? 'Semua kendaraan di layar langsung LUNAS & bebas melaju!'
                     : 'Melaju lewat Jalur VVIP di PARIS!'}
@@ -88,7 +82,7 @@ export default function SpotlightOverlay({
             </div>
 
             {/* Bilah progres hitung mundur ±5 detik */}
-            <div className="relative z-10 mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+            <div className="relative z-10 mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
               <motion.div
                 key={`bar-${spotlight.id}`}
                 initial={{ scaleX: 1 }}

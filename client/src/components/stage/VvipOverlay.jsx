@@ -6,8 +6,8 @@ import CloudSpeechBubble from './CloudSpeechBubble.jsx';
 import SideBarrierGate from './SideBarrierGate.jsx';
 import VehicleSprite from './VehicleSprite.jsx';
 
-const PIP_VIEW_WIDTH = 760;
-const PIP_VIEW_HEIGHT = 428; // Rasio persis 16:9 terhadap 1920×1080
+const PIP_VIEW_WIDTH = 496;
+const PIP_VIEW_HEIGHT = 279; // Rasio persis 16:9 terhadap 1920×1080
 const PIP_SCALE = PIP_VIEW_WIDTH / 1920;
 
 function getVvipDialog(frontEntry, isOperator) {
@@ -44,6 +44,7 @@ export default function VvipOverlay({
   gateMode = GATE_MODES.MANLESS,
   backgroundUrl = PARIS.themes.ruko.background,
   treatedEntryIds,
+  hasActiveSpotlight = false,
 }) {
   const [bgError, setBgError] = useState(false);
   const [logoError, setLogoError] = useState(false);
@@ -57,6 +58,7 @@ export default function VvipOverlay({
   const isBarrierOpen = frontEntry?.phase === PHASES.EXITING;
   const isPaying = frontEntry?.phase === PHASES.PAYING;
   const dialog = getVvipDialog(frontEntry, isOperator);
+  const topOffset = hasActiveSpotlight ? 162 : 20;
 
   return (
     <AnimatePresence>
@@ -67,15 +69,15 @@ export default function VvipOverlay({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -20, scale: 0.94 }}
           transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-          className="pointer-events-none absolute left-7 top-6 z-40 flex flex-col overflow-hidden rounded-3xl border-[4px] border-[#FAF50A] bg-[#0B0F14] shadow-[0_22px_54px_rgba(0,0,0,0.78)]"
-          style={{ width: PIP_VIEW_WIDTH + 8 }}
+          className="pointer-events-none absolute left-6 z-40 flex flex-col overflow-hidden rounded-3xl border-[4px] border-[#FAF50A] bg-[#0B0F14] shadow-[0_22px_54px_rgba(0,0,0,0.78)] transition-[top] duration-300"
+          style={{ width: PIP_VIEW_WIDTH + 8, top: topOffset }}
           data-vvip-overlay="active"
         >
           {/* Bar Atas PiP: LIVE CAM • GATE VVIP */}
-          <div className="flex items-center justify-between border-b-2 border-[#F59E0B]/60 bg-gradient-to-r from-[#18181B] via-[#2B2208] to-[#18181B] px-5 py-2.5">
-            <div className="flex items-center gap-3">
-              <span className="h-3.5 w-3.5 animate-pulse rounded-full bg-[#FAF50A] shadow-[0_0_12px_#FAF50A]" />
-              <span className="text-[19px] font-black tracking-wider text-[#FAF50A]">
+          <div className="flex items-center justify-between border-b-2 border-[#F59E0B]/60 bg-gradient-to-r from-[#18181B] via-[#2B2208] to-[#18181B] px-4 py-2">
+            <div className="flex items-center gap-2.5">
+              <span className="h-3 w-3 animate-pulse rounded-full bg-[#FAF50A] shadow-[0_0_12px_#FAF50A]" />
+              <span className="text-[16px] font-black tracking-wider text-[#FAF50A]">
                 LIVE CAM • GATE VVIP
               </span>
             </div>

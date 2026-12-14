@@ -28,7 +28,7 @@ export default function StageHeaderPanel({ state }) {
     : Math.min(100, Math.round(((fever.likes || 0) / targetLikes) * 100));
 
   return (
-    <main className="flex h-screen w-screen flex-col justify-between gap-2.5 overflow-hidden bg-gradient-to-br from-[#0F1722] via-[#17202C] to-[#0D131B] p-3.5 text-white select-none">
+    <main className="flex h-screen w-screen flex-col justify-start gap-2.5 overflow-hidden bg-gradient-to-br from-[#0F1722] via-[#17202C] to-[#0D131B] p-3.5 text-white select-none">
       {/* Baris 1: Logo PARIS + Info Tema/Mode + Logo SSI & Landing Page */}
       <header className="flex items-center justify-between gap-4 rounded-2xl border-2 border-[#FAF50A]/55 bg-[#121820]/90 px-5 py-3 shadow-[0_10px_28px_rgba(0,0,0,0.45)]">
         <div className="flex items-center gap-4">

@@ -31,8 +31,8 @@ export default function VehicleSprite({
   const avatarCenterY = (spec.avatar.cy / VEHICLE_VIEWBOX.height) * renderHeight;
   const avatarSize = Math.round(((spec.avatar.r * 2) / VEHICLE_VIEWBOX.width) * renderWidth);
 
-  const isGiant = scale >= 3.0;
-  const isHero = scale >= 1.4;
+  const isGiant = scale >= 2.4;
+  const isHero = scale >= 1.3;
   const isAtGate = phase === PHASES.AT_GATE;
   const isPaying = phase === PHASES.PAYING;
   const isExiting = phase === PHASES.EXITING;

@@ -2,12 +2,13 @@ import { useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'framer-motion';
 import CharacterAvatar from './CharacterAvatar.jsx';
+import { STAGE_HEIGHT, STAGE_WIDTH } from './StageCanvas.jsx';
 
 const CONFETTI_COLORS = ['#FAF50A', '#F59E0B', '#10B981', '#FFFFFF', '#38BDF8', '#FB7185'];
 
 /**
- * Lapisan animasi efek sesaat di atas kanvas 1920×1080:
- * - Konfeti untuk gift 100+ coin / batch_treat (diikat ke canvas internal 1920×1080).
+ * Lapisan animasi efek sesaat di atas kanvas 1080×1280:
+ * - Konfeti untuk gift 100+ coin / batch_treat (diikat ke canvas internal 1080×1280).
  * - Animasi Tip (1–19 coin) dengan koin melayang & ucapan terima kasih.
  * - Banner selebrasi Traktir & Traktir 1 Batch.
  */
@@ -16,7 +17,6 @@ export default function EffectOverlay({
   treatBanner = null,
   confettiSignal = 0,
   hasActiveSpotlight = false,
-  hasVvipOverlay = false,
 }) {
   const confettiCanvasRef = useRef(null);
   const confettiInstanceRef = useRef(null);
@@ -42,39 +42,37 @@ export default function EffectOverlay({
     const shoot = confettiInstanceRef.current;
     const timers = [];
 
-    // Semburan awal dari sisi kiri & kanan atas
     shoot({
-      particleCount: 70,
-      angle: 55,
-      spread: 72,
-      startVelocity: 62,
-      origin: { x: 0.14, y: 0.42 },
+      particleCount: 65,
+      angle: 60,
+      spread: 68,
+      startVelocity: 58,
+      origin: { x: 0.1, y: 0.36 },
       colors: CONFETTI_COLORS,
       ticks: 240,
-      scalar: 1.25,
+      scalar: 1.2,
     });
     shoot({
-      particleCount: 70,
-      angle: 125,
-      spread: 72,
-      startVelocity: 62,
-      origin: { x: 0.86, y: 0.42 },
+      particleCount: 65,
+      angle: 120,
+      spread: 68,
+      startVelocity: 58,
+      origin: { x: 0.9, y: 0.36 },
       colors: CONFETTI_COLORS,
       ticks: 240,
-      scalar: 1.25,
+      scalar: 1.2,
     });
 
-    // Semburan susulan dari tengah atas agar terasa meriah selama ±2 detik
     timers.push(
       setTimeout(() => {
         shoot({
-          particleCount: 95,
-          spread: 110,
-          startVelocity: 50,
-          origin: { x: 0.55, y: 0.2 },
+          particleCount: 90,
+          spread: 105,
+          startVelocity: 48,
+          origin: { x: 0.5, y: 0.18 },
           colors: CONFETTI_COLORS,
           ticks: 260,
-          scalar: 1.3,
+          scalar: 1.25,
         });
       }, 320),
     );
@@ -82,21 +80,21 @@ export default function EffectOverlay({
     timers.push(
       setTimeout(() => {
         shoot({
-          particleCount: 55,
-          angle: 65,
-          spread: 60,
-          startVelocity: 54,
-          origin: { x: 0.25, y: 0.55 },
+          particleCount: 50,
+          angle: 68,
+          spread: 58,
+          startVelocity: 52,
+          origin: { x: 0.18, y: 0.52 },
           colors: CONFETTI_COLORS,
           ticks: 210,
           scalar: 1.15,
         });
         shoot({
-          particleCount: 55,
-          angle: 115,
-          spread: 60,
-          startVelocity: 54,
-          origin: { x: 0.75, y: 0.55 },
+          particleCount: 50,
+          angle: 112,
+          spread: 58,
+          startVelocity: 52,
+          origin: { x: 0.82, y: 0.52 },
           colors: CONFETTI_COLORS,
           ticks: 210,
           scalar: 1.15,
@@ -109,29 +107,29 @@ export default function EffectOverlay({
     };
   }, [confettiSignal]);
 
-  const bannerLeft = hasVvipOverlay ? 816 : 620;
-  const bannerTop = hasActiveSpotlight ? 174 : 28;
+  const bannerTop = hasActiveSpotlight ? 162 : 18;
+  const tipTop = hasActiveSpotlight ? 164 : 20;
 
   return (
     <div className="pointer-events-none absolute inset-0 z-[58] overflow-hidden select-none">
-      {/* Kanvas Konfeti Internal 1920×1080 agar selalu masuk tangkapan layar */}
+      {/* Kanvas Konfeti Internal 1080×1280 agar selalu masuk tangkapan layar */}
       <canvas
         ref={confettiCanvasRef}
-        width={1920}
-        height={1080}
+        width={STAGE_WIDTH}
+        height={STAGE_HEIGHT}
         className="pointer-events-none absolute inset-0 h-full w-full"
       />
 
       {/* Banner Selebrasi Traktir & Batch Traktir */}
       <div
-        className="absolute transition-all duration-300"
-        style={{ left: bannerLeft, top: bannerTop, width: 648 }}
+        className="absolute inset-x-7 transition-all duration-300"
+        style={{ top: bannerTop }}
       >
         <AnimatePresence>
           {treatBanner && (
             <motion.div
               key={treatBanner.id}
-              initial={{ opacity: 0, y: -18, scale: 0.88 }}
+              initial={{ opacity: 0, y: -18, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -14, scale: 0.92 }}
               transition={{ type: 'spring', stiffness: 420, damping: 24 }}
@@ -171,7 +169,8 @@ export default function EffectOverlay({
 
       {/* Kartu Animasi Tip (1–19 coin) dengan koin melayang */}
       <div
-        className="absolute right-7 top-6 flex w-[410px] flex-col items-end gap-2.5"
+        className="absolute right-6 flex w-[388px] flex-col items-end gap-2.5 transition-all duration-300"
+        style={{ top: tipTop }}
         data-tip-container="true"
       >
         <AnimatePresence>
@@ -200,7 +199,7 @@ export default function EffectOverlay({
                     delay: coinIdx * 0.14,
                     ease: 'easeOut',
                   }}
-                  className="pointer-events-none absolute -top-2 right-12 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#92400E] bg-[#FAF50A] text-[13px] font-black text-[#1E242B] shadow-md"
+                  className="pointer-events-none absolute -top-2 right-10 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#92400E] bg-[#FAF50A] text-[13px] font-black text-[#1E242B] shadow-md"
                 >
                   Rp
                 </motion.span>
@@ -209,7 +208,7 @@ export default function EffectOverlay({
               <CharacterAvatar
                 username={tip.username}
                 avatarUrl={tip.avatarUrl}
-                size={50}
+                size={48}
                 showLabel={false}
               />
 
@@ -222,7 +221,7 @@ export default function EffectOverlay({
                     {tip.username}
                   </span>
                 </div>
-                <p className="mt-0.5 truncate text-[13.5px] font-bold text-amber-200">
+                <p className="mt-0.5 truncate text-[13px] font-bold text-amber-200">
                   Terima kasih atas tipnya! Tetap di jalur reguler~
                 </p>
               </div>
