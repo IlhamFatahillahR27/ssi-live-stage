@@ -1,6 +1,7 @@
-import { EVENTS, GATE_MODES, PHASES, THEMES } from '@shared/events.js';
+import { EFFECTS, EVENTS, GATE_MODES, PHASES, THEMES, VEHICLES } from '@shared/events.js';
 import stageEffectsFixture from '@shared/fixtures/stage-effects.json';
 import stateUpdateFixture from '@shared/fixtures/state-update.json';
+import { PARIS } from '@shared/products.js';
 
 function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -13,7 +14,7 @@ const DEFAULT_VVIP_ENTRY = {
   userId: 'u7',
   username: 'sultan',
   avatarUrl: '/api/avatar?u=u7',
-  vehicle: 'vvip',
+  vehicle: VEHICLES.VVIP,
   color: 'gold',
   phase: PHASES.AT_GATE,
   paid: true,
@@ -59,7 +60,7 @@ export const MOCK_PRESETS = {
         userId: 'u8',
         username: 'bos_parkir',
         avatarUrl: '/api/avatar?u=u8',
-        vehicle: 'vvip',
+        vehicle: VEHICLES.VVIP,
         color: 'gold',
         phase: PHASES.QUEUED,
         paid: true,
@@ -94,9 +95,25 @@ export const MOCK_PRESETS = {
  */
 export function createMockStageSocket(initialPreset = 'default') {
   const listeners = new Map();
+  const timers = new Set();
   const builder = MOCK_PRESETS[initialPreset] || MOCK_PRESETS.default;
   let state = builder();
   let closed = false;
+  let mockEntrySeq = 100;
+
+  function schedule(fn, ms) {
+    const id = setTimeout(() => {
+      timers.delete(id);
+      if (!closed) fn();
+    }, ms);
+    timers.add(id);
+    return id;
+  }
+
+  function clearAllTimers() {
+    timers.forEach((id) => clearTimeout(id));
+    timers.clear();
+  }
 
   function emit(event, payload) {
     if (closed) return;
@@ -139,6 +156,7 @@ export function createMockStageSocket(initialPreset = 'default') {
 
     disconnect() {
       closed = true;
+      clearAllTimers();
       listeners.clear();
     },
 
@@ -157,9 +175,10 @@ export function createMockStageSocket(initialPreset = 'default') {
         }));
       },
       loadPreset(presetKey) {
-        const builder = MOCK_PRESETS[presetKey];
-        if (!builder) return;
-        updateState(() => builder());
+        const nextBuilder = MOCK_PRESETS[presetKey];
+        if (!nextBuilder) return;
+        clearAllTimers();
+        updateState(() => nextBuilder());
       },
       toggleVvip() {
         updateState((prev) => {
@@ -197,6 +216,219 @@ export function createMockStageSocket(initialPreset = 'default') {
         if (!effect) return;
         emit(EVENTS.STAGE_EFFECT, effect);
       },
+
+      /**
+       * Jalankan 1 siklus penuh kendaraan reguler: at_gate -> paying -> exiting -> keluar.
+       */
+      runRegularCycle() {
+        const mode = state.setup?.gateMode || GATE_MODES.MANLESS;
+        const timing = PARIS.rules.serviceMs[mode] || PARIS.rules.serviceMs.manless;
+
+        if (state.lanes.regular.visible.length === 0) {
+          const id = `m${mockEntrySeq++}`;
+          updateState((prev) => {
+            prev.lanes.regular.visible.push({
+              id,
+              userId: id,
+              username: `penonton_${mockEntrySeq}`,
+              avatarUrl: '',
+              vehicle: VEHICLES.MOBIL,
+              color: 'blue',
+              phase: PHASES.AT_GATE,
+              paid: false,
+              isNpc: false,
+            });
+            return prev;
+          });
+        } else {
+          updateState((prev) => {
+            prev.lanes.regular.visible[0].phase = PHASES.AT_GATE;
+            prev.lanes.regular.visible[0].paid = false;
+            return prev;
+          });
+        }
+
+        const activeId = state.lanes.regular.visible[0]?.id;
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.JOIN,
+          user: {
+            username: state.lanes.regular.visible[0]?.username || 'budi',
+            avatarUrl: '',
+          },
+          data: { vehicle: state.lanes.regular.visible[0]?.vehicle || VEHICLES.MOBIL },
+        });
+
+        schedule(() => {
+          updateState((prev) => {
+            const front = prev.lanes.regular.visible[0];
+            if (front && front.id === activeId) front.phase = PHASES.PAYING;
+            return prev;
+          });
+        }, timing.at_gate);
+
+        schedule(() => {
+          updateState((prev) => {
+            const front = prev.lanes.regular.visible[0];
+            if (front && front.id === activeId) {
+              front.phase = PHASES.EXITING;
+              front.paid = true;
+            }
+            return prev;
+          });
+        }, timing.at_gate + timing.paying);
+
+        schedule(() => {
+          updateState((prev) => {
+            if (prev.lanes.regular.visible[0]?.id === activeId) {
+              prev.lanes.regular.visible.shift();
+              if (prev.lanes.regular.visible[0]) {
+                prev.lanes.regular.visible[0].phase = PHASES.AT_GATE;
+              }
+            }
+            return prev;
+          });
+        }, timing.at_gate + timing.paying + timing.exiting);
+      },
+
+      /**
+       * Jalankan 1 siklus penuh jalur VVIP: spotlight -> at_gate -> exiting -> keluar.
+       */
+      runVvipCycle() {
+        const mode = state.setup?.gateMode || GATE_MODES.MANLESS;
+        const timing = PARIS.rules.serviceMs[mode] || PARIS.rules.serviceMs.manless;
+        const id = `vv${mockEntrySeq++}`;
+        const username = `sultan_${mockEntrySeq - 100}`;
+
+        updateState((prev) => {
+          prev.lanes.vvip.visible = [
+            {
+              id,
+              userId: id,
+              username,
+              avatarUrl: '',
+              vehicle: VEHICLES.VVIP,
+              color: 'gold',
+              phase: PHASES.AT_GATE,
+              paid: true,
+              isNpc: false,
+            },
+          ];
+          return prev;
+        });
+
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.SPOTLIGHT,
+          user: { username, avatarUrl: '' },
+          data: { coins: 50 },
+        });
+
+        schedule(() => {
+          updateState((prev) => {
+            if (prev.lanes.vvip.visible[0]?.id === id) {
+              prev.lanes.vvip.visible[0].phase = PHASES.EXITING;
+            }
+            return prev;
+          });
+        }, timing.at_gate);
+
+        schedule(() => {
+          updateState((prev) => {
+            if (prev.lanes.vvip.visible[0]?.id === id) {
+              prev.lanes.vvip.visible.shift();
+            }
+            return prev;
+          });
+        }, timing.at_gate + timing.exiting);
+      },
+
+      /**
+       * Uji antrean Spotlight: 3 gift VVIP datang bersamaan.
+       */
+      triggerSpotlightQueue() {
+        [
+          { username: 'sultan_pertama', coins: 25 },
+          { username: 'bos_kedua', coins: 60 },
+          { username: 'raja_ketiga', coins: 120 },
+        ].forEach((item) => {
+          emit(EVENTS.STAGE_EFFECT, {
+            type: EFFECTS.SPOTLIGHT,
+            user: { username: item.username, avatarUrl: '' },
+            data: { coins: item.coins },
+          });
+        });
+      },
+
+      /**
+       * Uji traktir kendaraan di depan pengirim (20-99 coin).
+       */
+      triggerTreat() {
+        const targets = state.lanes.regular.visible.slice(0, 2).map((e) => e.id);
+        updateState((prev) => {
+          prev.lanes.regular.visible.slice(0, 2).forEach((entry) => {
+            entry.paid = true;
+            if (entry.phase === PHASES.PAYING) {
+              entry.phase = PHASES.EXITING;
+            }
+          });
+          return prev;
+        });
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.TREAT,
+          user: { username: 'sultan_baik', avatarUrl: '' },
+          data: { entryIds: targets },
+        });
+      },
+
+      /**
+       * Uji Big Spender 100+ coin: Spotlight emas + Traktir 1 Batch + Konfeti + Sorakan.
+       */
+      triggerBigSpender() {
+        const targets = [
+          ...state.lanes.regular.visible.map((e) => e.id),
+          ...state.lanes.vvip.visible.map((e) => e.id),
+        ];
+        updateState((prev) => {
+          prev.lanes.regular.visible.forEach((entry) => {
+            entry.paid = true;
+            if (entry.phase === PHASES.PAYING) entry.phase = PHASES.EXITING;
+          });
+          return prev;
+        });
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.SPOTLIGHT,
+          user: { username: 'sultan_agung', avatarUrl: '' },
+          data: { coins: 150 },
+        });
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.BATCH_TREAT,
+          user: { username: 'sultan_agung', avatarUrl: '' },
+          data: { entryIds: targets },
+        });
+      },
+
+      /**
+       * Uji prioritas & pembatasan antrean TTS (Komentar banjir -> Follow -> VVIP).
+       */
+      triggerTtsPriorityTest() {
+        for (let i = 1; i <= 5; i += 1) {
+          emit(EVENTS.STAGE_EFFECT, {
+            type: EFFECTS.JOIN,
+            user: { username: `user_${i}`, avatarUrl: '' },
+            data: { vehicle: VEHICLES.MOTOR },
+          });
+        }
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.FOLLOW,
+          user: { username: 'member_baru', avatarUrl: '' },
+          data: {},
+        });
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.SPOTLIGHT,
+          user: { username: 'sultan_vip', avatarUrl: '' },
+          data: { coins: 88 },
+        });
+      },
+
       effectKeys: Object.keys(stageEffectsFixture),
     },
   };
