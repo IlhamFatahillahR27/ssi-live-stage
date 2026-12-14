@@ -1,6 +1,7 @@
 import ConnectionStatus from '../components/control/ConnectionStatus.jsx';
 import QueueList from '../components/control/QueueList.jsx';
 import SetupForm from '../components/control/SetupForm.jsx';
+import StageShortcuts from '../components/control/StageShortcuts.jsx';
 import SimulatorPanel from '../components/control/SimulatorPanel.jsx';
 import { useControlSocket } from '../components/control/useControlSocket.js';
 
@@ -25,6 +26,9 @@ export default function ControlView() {
 
       {state ? (
         <div className="grid gap-4 md:grid-cols-3">
+          <Card title="Buka Stage (tab baru)">
+            <StageShortcuts />
+          </Card>
           <Card title="Setup">
             <SetupForm key={JSON.stringify(state.setup)} setup={state.setup} onSend={send} />
           </Card>

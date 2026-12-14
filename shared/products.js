@@ -73,8 +73,8 @@ export const PARIS = {
     maxVisible: { regular: 6, vvip: 2 },
     // Lama tiap phase dalam milidetik.
     serviceMs: {
-      [GATE_MODES.OPERATOR]: { at_gate: 1500, paying: 3500, exiting: 1500 },
-      [GATE_MODES.MANLESS]: { at_gate: 1500, paying: 2000, exiting: 1500 },
+      [GATE_MODES.OPERATOR]: { at_gate: 1000, paying: 2000, exiting: 1000 },
+      [GATE_MODES.MANLESS]: { at_gate: 1000, paying: 1200, exiting: 1000 },
     },
     coins: { vvipMin: 20, batchMin: 100 },
     likeTarget: 500,
