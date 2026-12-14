@@ -326,9 +326,9 @@ Aset dibuat dengan skill `ssi-asset-generator` (palet PARIS: kuning `#FAF50A`, a
 
 #### Titik Sinkron 1
 
-- [ ] Tombol simulasi di `/control` memunculkan kendaraan yang benar di `/stage`.
-- [ ] Aturan bagian 2 berlaku (VVIP, traktir, batch).
-- [ ] State pulih setelah halaman di-refresh.
+- [x] Tombol simulasi di `/control` memunculkan kendaraan yang benar di `/stage`.
+- [x] Aturan bagian 2 berlaku (VVIP, traktir, batch).
+- [x] State pulih setelah halaman di-refresh.
 
 ---
 
