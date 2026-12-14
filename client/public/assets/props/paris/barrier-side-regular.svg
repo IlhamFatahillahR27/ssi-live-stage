@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 420" fill="none">
+  <!-- Ground shadow under barrier base -->
+  <ellipse cx="146" cy="396" rx="74" ry="14" fill="#090D12" opacity="0.55" />
+
+  <!-- Concrete island plinth (3/4 side view) -->
+  <path d="M78 378 L210 378 L222 396 L66 396 Z" fill="#334155" stroke="#1E242B" stroke-width="3.5" stroke-linejoin="round" />
+
+  <!-- Barrier Machine Housing (tall side-view cabinet facing left/front) -->
+  <!-- Side panel (depth) -->
+  <path d="M168 186 L204 198 L204 380 L168 380 Z" fill="#1E242B" stroke="#1E242B" stroke-width="3.5" stroke-linejoin="round" />
+  <!-- Main front-side cabinet face -->
+  <rect x="86" y="182" width="84" height="198" rx="10" fill="#FAF50A" stroke="#1E242B" stroke-width="4" />
+  <!-- Top rounded cap & traffic light beacon -->
+  <path d="M84 192 C84 174 96 168 128 168 C160 168 172 174 172 192 Z" fill="#1E242B" stroke="#1E242B" stroke-width="3.5" />
+  <circle id="barrier-led" cx="128" cy="164" r="11" fill="#EF4444" stroke="#1E242B" stroke-width="3" />
+  <!-- Cabinet vent & PARIS accent plate -->
+  <rect x="102" y="294" width="52" height="58" rx="6" fill="#1E242B" />
+  <rect x="110" y="306" width="36" height="9" rx="3" fill="#FAF50A" />
+  <rect x="110" y="322" width="26" height="6" rx="2.5" fill="#64748B" />
+  <rect x="110" y="334" width="30" height="6" rx="2.5" fill="#64748B" />
+
+  <!-- True Side-View Pivoting Barrier Arm (pivots UP from housing at 112, 232) -->
+  <g id="barrier-arm" style="transform-origin: 112px 232px;">
+    <!-- Perspective tapered boom extending across the road toward viewer-left -->
+    <polygon points="114,220 114,244 10,278 10,248" fill="#FAF50A" stroke="#1E242B" stroke-width="3.5" stroke-linejoin="round" />
+    <!-- Diagonal hazard stripes along perspective boom -->
+    <polygon points="88,229 70,235 62,261 80,255" fill="#1E242B" />
+    <polygon points="54,240 36,246 28,272 46,266" fill="#1E242B" />
+    <!-- Reflective end tip -->
+    <polygon points="22,246 10,248 10,278 22,274" fill="#EF4444" stroke="#1E242B" stroke-width="2.5" stroke-linejoin="round" />
+    <!-- Mechanical pivot hub clamp -->
+    <circle cx="112" cy="232" r="22" fill="#334155" stroke="#1E242B" stroke-width="4" />
+    <circle cx="112" cy="232" r="9" fill="#FAF50A" stroke="#1E242B" stroke-width="2.5" />
+  </g>
+</svg>

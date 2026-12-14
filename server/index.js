@@ -3,7 +3,8 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
-import { ROLES } from '../shared/events.js';
+import { Engine } from './engine.js';
+import { createBroadcaster, registerSockets } from './sockets.js';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 
@@ -31,10 +32,8 @@ if (existsSync(DIST)) {
   });
 }
 
-io.on('connection', (socket) => {
-  const role = socket.handshake.auth?.role;
-  if (Object.values(ROLES).includes(role)) socket.join(role);
-});
+const engine = new Engine(createBroadcaster(io));
+registerSockets(io, engine);
 
 httpServer.on('error', (error) => {
   console.error(`Server gagal jalan di port ${PORT}: ${error.message}`);

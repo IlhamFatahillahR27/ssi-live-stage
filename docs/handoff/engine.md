@@ -45,6 +45,38 @@ Catatan pemakaian untuk Track B:
 - Pesan lama bisa terkirim dua kali saat baru tersambung. Server harus membuang `common.msgId` yang sudah pernah diproses.
 - `follow` dan `share` berasal dari `WebcastSocialMessage`, dibedakan lewat `common.displayText.key`.
 
+## Tahap 1 bagian A selesai: Core Engine
+
+Cara menguji:
+
+- `npm test --prefix server`: 68 test (antrean, VVIP, traktir, batch, duplikat, normalizer, filter username, state/effect lewat socket sungguhan).
+- `npm run dev`, buka `/control`, klik tombol simulasi. Server memancarkan `state:update` dan `stage:effect` sesuai kontrak. Refresh halaman: state langsung pulih dari server.
+- Untuk Track B: sambungkan `/stage` dengan `io({ auth: { role: 'stage' } })`. Server mengirim `state:update` saat tersambung dan setiap ada perubahan, `stage:effect` hanya ke stage.
+
+File Track A: `server/queueManager.js`, `eventNormalizer.js`, `usernameFilter.js`, `engine.js`, `simulation.js`, `sockets.js`, dan `client/src/components/control/`.
+
+Perilaku yang perlu diketahui Track B:
+
+- Urutan kirim: `state:update` dulu, baru `stage:effect`. Saat `join`/`spotlight`/`treat` tiba, kendaraannya sudah ada di state (kecuali sudah keluar).
+- Satu jalur melayani satu kendaraan: `queued` -> `at_gate` -> `paying` -> `exiting` -> hilang dari `visible`. `visible[0]` adalah kendaraan yang sedang dilayani. Lama tiap phase ada di `PARIS.rules.serviceMs` dan mengikuti `gateMode`.
+- Kendaraan `paid: true` (ditraktir) melewati phase `paying`: `at_gate` langsung `exiting`. Kendaraan yang sedang `paying` lalu ditraktir langsung pindah ke `exiting`.
+- Effect `treat`/`batch_treat` hanya memuat `entryIds` yang baru berubah menjadi lunas. Layar kosong atau semua sudah lunas: tidak ada effect traktir.
+- Gift 1-19: effect `join` (hanya jika belum antre, kendaraan dipilih acak) lalu `tip`. Tidak ada `join` untuk gift VVIP; pengirim baru langsung di jalur `vvip` dengan `vehicle: "vvip"`, `color: "gold"`.
+- Gift >=100: effect `spotlight` lalu `batch_treat` (menggantikan `treat`, bukan keduanya).
+- `avatarUrl` selalu `/api/avatar?u={userId}` atau kosong (penonton simulasi dan NPC). `/api/avatar` baru ada di Tahap 2, jadi sementara gagal dimuat dan stage harus memakai fallback inisial.
+- Username sudah bersih: tanpa emoji, maksimal 15 karakter, kata kasar diganti `Penonton`.
+- `fever`, `muted`, `npcEnabled` masih nilai tetap (`active: false`, `likes: 0`, `muted: false`, `npcEnabled: true`) sampai Tahap 3. `control:simulate` `like`, `control:connect`/`disconnect`, dan `control:override` belum diproses server.
+
+Asumsi aturan yang saya ambil (ROADMAP 2.2 kurang tegas, ubah jika tidak sesuai):
+
+- Gift 20+ dari user yang sudah antre di reguler: user pindah ke jalur VVIP dengan kendaraan pilihannya sendiri, dan semua kendaraan di depannya di jalur reguler ditraktir. Jika user sudah di gate (bukan `queued`), ia tidak dipindah dan hanya mendapat spotlight.
+- Gift 100+: batch = semua kendaraan yang tampil di layar (kedua jalur) ditambah semua yang di depan pengirim, tanpa pengirim. Yang masih "+N menunggu" tidak ikut ditraktir.
+- Event `follow` dan `share` sudah dikirim sebagai effect, tetapi "satu kali per user per sesi" baru di Tahap 3.
+
+Catatan pengujian panel: tombol `+20` dan `+100` di tiap kendaraan reguler yang masih antre mengirim gift atas nama pengirim itu, untuk menguji traktir lewat panel. Tombol komentar selalu memakai penonton tiruan baru, jadi anti-duplikat hanya teruji lewat unit test.
+
+Catatan git: file Track B (`client/public/assets/backgrounds|props|vehicles`, `client/src/mocks/`) muncul sebagai untracked di folder ini. Tidak saya ubah dan tidak saya commit.
+
 ## Butuh dari track lain
 
 - Tidak ada.

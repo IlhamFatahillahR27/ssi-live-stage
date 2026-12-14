@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 140" fill="none">
+  <!-- Ground shadow -->
+  <ellipse cx="112" cy="129" rx="86" ry="8" fill="#0F172A" opacity="0.38" />
+
+  <!-- Car body main silhouette -->
+  <path d="M24 106 L24 84 C24 76 32 70 46 68 L68 40 C76 32 90 28 114 28 L138 28 C154 28 164 38 174 62 L192 68 C201 71 206 78 206 88 L206 106 C206 112 201 115 194 115 L34 115 C28 115 24 112 24 106 Z" fill="#F8FAFC" stroke="#1E242B" stroke-width="3.2" stroke-linejoin="round" />
+
+  <!-- Lower body shading -->
+  <path d="M26 96 L204 96 L204 107 C204 111 200 114 194 114 L34 114 C29 114 26 111 26 106 Z" fill="#CBD5E1" opacity="0.48" />
+  <!-- Roof highlight -->
+  <path d="M84 35 L138 35" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" />
+
+  <!-- Cabin Windows -->
+  <!-- Rear passenger window -->
+  <path d="M56 66 L74 42 C78 38 84 36 92 36 L98 36 L98 66 Z" fill="#1E293B" stroke="#1E242B" stroke-width="2.6" stroke-linejoin="round" />
+  <path d="M68 62 L82 42" stroke="#64748B" stroke-width="3" stroke-linecap="round" opacity="0.55" />
+
+  <!-- Front driver window (open cabin area for avatar) -->
+  <path d="M105 36 L136 36 C148 36 155 43 163 66 L105 66 Z" fill="#0F172A" stroke="#1E242B" stroke-width="2.6" stroke-linejoin="round" />
+  <path d="M142 40 L153 62" stroke="#38BDF8" stroke-width="3" stroke-linecap="round" opacity="0.45" />
+
+  <!-- Door seam & handle -->
+  <path d="M102 68 L102 108" stroke="#1E242B" stroke-width="2.2" opacity="0.55" />
+  <rect x="110" y="76" width="13" height="4.5" rx="2.2" fill="#1E242B" />
+  <rect x="64" y="76" width="12" height="4.5" rx="2.2" fill="#1E242B" />
+
+  <!-- Side mirror -->
+  <path d="M158 63 L168 60 C172 60 173 67 168 69 L158 69 Z" fill="#CBD5E1" stroke="#1E242B" stroke-width="2.2" />
+
+  <!-- Bumpers -->
+  <rect x="194" y="96" width="15" height="12" rx="4" fill="#334155" stroke="#1E242B" stroke-width="2.4" />
+  <rect x="19" y="96" width="13" height="12" rx="4" fill="#334155" stroke="#1E242B" stroke-width="2.4" />
+
+  <!-- Headlight & Taillight -->
+  <path d="M192 75 L204 78 C206 81 206 86 204 89 L192 88 Z" fill="#FEF9C3" stroke="#1E242B" stroke-width="2.2" stroke-linejoin="round" />
+  <rect x="24" y="77" width="9" height="13" rx="3" fill="#EF4444" stroke="#1E242B" stroke-width="2.2" />
+
+  <!-- Wheel arches -->
+  <path d="M40 115 A22 22 0 0 1 84 115" fill="#1E242B" />
+  <path d="M140 115 A22 22 0 0 1 184 115" fill="#1E242B" />
+
+  <!-- Rear wheel -->
+  <g id="wheel-back">
+    <circle cx="62" cy="112" r="18" fill="#1E242B" />
+    <circle cx="62" cy="112" r="10.5" fill="#CBD5E1" stroke="#1E242B" stroke-width="2" />
+    <circle cx="62" cy="112" r="4" fill="#334155" />
+  </g>
+
+  <!-- Front wheel -->
+  <g id="wheel-front">
+    <circle cx="162" cy="112" r="18" fill="#1E242B" />
+    <circle cx="162" cy="112" r="10.5" fill="#CBD5E1" stroke="#1E242B" stroke-width="2" />
+    <circle cx="162" cy="112" r="4" fill="#334155" />
+  </g>
+
+  <!-- Avatar slot guide (cx=124, cy=52, r=24) -->
+  <g id="avatar-slot">
+    <circle cx="124" cy="52" r="24" fill="#1E242B" fill-opacity="0.16" stroke="#FAF50A" stroke-width="2" stroke-dasharray="5 4" opacity="0.7" />
+  </g>
+</svg>

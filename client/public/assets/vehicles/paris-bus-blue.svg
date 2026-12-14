@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 140" fill="none">
+  <!-- Ground shadow -->
+  <ellipse cx="110" cy="129" rx="96" ry="8" fill="#0F172A" opacity="0.4" />
+
+  <!-- Roof AC Unit -->
+  <rect x="64" y="12" width="68" height="12" rx="5" fill="#E2E8F0" stroke="#1E242B" stroke-width="2.6" />
+  <line x1="76" y1="18" x2="120" y2="18" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round" />
+
+  <!-- Bus Main Body -->
+  <path d="M16 32 C16 25 22 22 30 22 L176 22 C188 22 196 29 200 44 L205 72 L205 108 C205 113 201 116 195 116 L24 116 C19 116 16 112 16 107 Z" fill="#3B82F6" stroke="#1E242B" stroke-width="3.2" stroke-linejoin="round" />
+
+  <!-- Accent stripe -->
+  <rect x="18" y="84" width="185" height="10" fill="#FAF50A" opacity="0.92" />
+  <path d="M18 96 L203 96 L203 108 C203 112 200 114 195 114 L24 114 C20 114 18 111 18 107 Z" fill="#1D4ED8" opacity="0.52" />
+
+  <!-- Roof highlight -->
+  <line x1="30" y1="28" x2="168" y2="28" stroke="#93C5FD" stroke-width="3.5" stroke-linecap="round" />
+
+  <!-- Passenger Windows -->
+  <rect x="28" y="36" width="32" height="34" rx="5" fill="#1E293B" stroke="#1E242B" stroke-width="2.4" />
+  <rect x="68" y="36" width="32" height="34" rx="5" fill="#1E293B" stroke="#1E242B" stroke-width="2.4" />
+  <rect x="108" y="36" width="28" height="34" rx="5" fill="#1E293B" stroke="#1E242B" stroke-width="2.4" />
+  <!-- Subtle glass glare -->
+  <line x1="36" y1="64" x2="48" y2="42" stroke="#64748B" stroke-width="3" stroke-linecap="round" opacity="0.5" />
+  <line x1="76" y1="64" x2="88" y2="42" stroke="#64748B" stroke-width="3" stroke-linecap="round" opacity="0.5" />
+
+  <!-- Front Driver Cab Window (for avatar) -->
+  <path d="M144 36 L182 36 C189 36 193 41 196 54 L198 70 L144 70 Z" fill="#0F172A" stroke="#1E242B" stroke-width="2.6" stroke-linejoin="round" />
+  <line x1="184" y1="42" x2="191" y2="65" stroke="#38BDF8" stroke-width="3" stroke-linecap="round" opacity="0.45" />
+
+  <!-- Tall bus mirror -->
+  <path d="M198 54 L210 52 L210 68 L201 68" stroke="#1E242B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="206" y="54" width="6" height="14" rx="2.5" fill="#334155" stroke="#1E242B" stroke-width="2" />
+
+  <!-- Headlight, grille & taillight -->
+  <rect x="194" y="88" width="11" height="12" rx="3" fill="#FEF9C3" stroke="#1E242B" stroke-width="2.2" />
+  <rect x="16" y="88" width="8" height="14" rx="2.5" fill="#EF4444" stroke="#1E242B" stroke-width="2.2" />
+  <rect x="193" y="103" width="15" height="10" rx="3" fill="#334155" stroke="#1E242B" stroke-width="2.2" />
+
+  <!-- Wheel arches -->
+  <path d="M36 116 A22 22 0 0 1 80 116" fill="#1E242B" />
+  <path d="M142 116 A22 22 0 0 1 186 116" fill="#1E242B" />
+
+  <!-- Rear wheel -->
+  <g id="wheel-back">
+    <circle cx="58" cy="112" r="18" fill="#1E242B" />
+    <circle cx="58" cy="112" r="10.5" fill="#CBD5E1" stroke="#1E242B" stroke-width="2" />
+    <circle cx="58" cy="112" r="4.5" fill="#334155" />
+  </g>
+
+  <!-- Front wheel -->
+  <g id="wheel-front">
+    <circle cx="164" cy="112" r="18" fill="#1E242B" />
+    <circle cx="164" cy="112" r="10.5" fill="#CBD5E1" stroke="#1E242B" stroke-width="2" />
+    <circle cx="164" cy="112" r="4.5" fill="#334155" />
+  </g>
+
+  <!-- Avatar slot guide (cx=166, cy=54, r=24) -->
+  <g id="avatar-slot">
+    <circle cx="166" cy="54" r="24" fill="#1E242B" fill-opacity="0.16" stroke="#FAF50A" stroke-width="2" stroke-dasharray="5 4" opacity="0.7" />
+  </g>
+</svg>

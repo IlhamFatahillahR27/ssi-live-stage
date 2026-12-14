@@ -297,38 +297,38 @@ Setiap AI hanya mencentang checklist di bagiannya sendiri.
 
 #### A — Core Engine (Claude)
 
-- [ ] `queueManager.js`: antrean reguler (FIFO) dan jalur VVIP terpisah.
-- [ ] Sliding window: kendaraan depan keluar, antrean berikutnya masuk.
-- [ ] Siklus layanan lewat `phase`: antre → di gate → bayar → keluar.
-- [ ] Traktir dan traktir batch.
-- [ ] Anti-duplikat per user.
-- [ ] Unit test untuk VVIP, traktir, batch, dan duplikat.
-- [ ] `eventNormalizer.js`: format tunggal `{ type, userId, username, avatarUrl, value }` untuk event asli maupun simulasi.
-- [ ] Saring username: hapus emoji, potong nama panjang, blokir kata kasar. Dilakukan di server agar tampilan dan TTS sama-sama bersih.
-- [ ] Kirim `state:update` dan `stage:effect` sesuai kontrak.
-- [ ] Panel kontrol: form setup (username, tema, mode gate), tombol simulasi (Komentar 1/2/3, Gift Mawar, Gift ≥20, Big Spender, Follow, Share, Boom Like), daftar antrean, status koneksi.
+- [x] `queueManager.js`: antrean reguler (FIFO) dan jalur VVIP terpisah.
+- [x] Sliding window: kendaraan depan keluar, antrean berikutnya masuk.
+- [x] Siklus layanan lewat `phase`: antre → di gate → bayar → keluar.
+- [x] Traktir dan traktir batch.
+- [x] Anti-duplikat per user.
+- [x] Unit test untuk VVIP, traktir, batch, dan duplikat.
+- [x] `eventNormalizer.js`: format tunggal `{ type, userId, username, avatarUrl, value }` untuk event asli maupun simulasi.
+- [x] Saring username: hapus emoji, potong nama panjang, blokir kata kasar. Dilakukan di server agar tampilan dan TTS sama-sama bersih.
+- [x] Kirim `state:update` dan `stage:effect` sesuai kontrak.
+- [x] Panel kontrol: form setup (username, tema, mode gate), tombol simulasi (Komentar 1/2/3, Gift Mawar, Gift ≥20, Big Spender, Follow, Share, Boom Like), daftar antrean, status koneksi.
 
 #### B — Aset dan Layout (agy)
 
 Aset dibuat dengan skill `ssi-asset-generator` (palet PARIS: kuning `#FAF50A`, aspal `#1E242B`). Safe zone TikTok: 15% atas untuk logo dan progress bar, 25% bawah dan 15% kanan tidak diisi hal penting.
 
-- [ ] Background 1080×1920 tema Ruko.
-- [ ] Kendaraan: motor, mobil, bus/truk, SUV VVIP, dengan slot lingkaran untuk foto profil dan beberapa varian warna.
-- [ ] Palang parkir dengan `id="barrier-arm"`, gate reguler, gate VVIP.
-- [ ] Booth beserta karakter petugas (Operator) dan kiosk QRIS / E-Money (Manless).
-- [ ] Badge VVIP dan label "LUNAS / DITRAKTIR".
-- [ ] `mocks/`: server tiruan dari `shared/fixtures/`, aktif dengan `/stage?mock=1`.
-- [ ] Kanvas 1080×1920 yang menyesuaikan ukuran window.
-- [ ] Branding permanen: logo PARIS, link landing page SSI, daftar perintah komentar.
-- [ ] `CharacterAvatar`: foto profil bulat + label username, fallback inisial.
-- [ ] `VehicleSprite`: kendaraan + avatar di posisi pengendara.
-- [ ] Tampilkan antrean dari `state:update`, termasuk "+N menunggu".
+- [x] Background 1080×1920 tema Ruko.
+- [x] Kendaraan: motor, mobil, bus/truk, SUV VVIP, dengan slot lingkaran untuk foto profil dan beberapa varian warna.
+- [x] Palang parkir dengan `id="barrier-arm"`, gate reguler, gate VVIP.
+- [x] Booth beserta karakter petugas (Operator) dan kiosk QRIS / E-Money (Manless).
+- [x] Badge VVIP dan label "LUNAS / DITRAKTIR".
+- [x] `mocks/`: server tiruan dari `shared/fixtures/`, aktif dengan `/stage?mock=1`.
+- [x] Kanvas 1080×1920 yang menyesuaikan ukuran window.
+- [x] Branding permanen: logo PARIS, link landing page SSI, daftar perintah komentar.
+- [x] `CharacterAvatar`: foto profil bulat + label username, fallback inisial.
+- [x] `VehicleSprite`: kendaraan + avatar di posisi pengendara.
+- [x] Tampilkan antrean dari `state:update`, termasuk "+N menunggu".
 
 #### Titik Sinkron 1
 
-- [ ] Tombol simulasi di `/control` memunculkan kendaraan yang benar di `/stage`.
-- [ ] Aturan bagian 2 berlaku (VVIP, traktir, batch).
-- [ ] State pulih setelah halaman di-refresh.
+- [x] Tombol simulasi di `/control` memunculkan kendaraan yang benar di `/stage`.
+- [x] Aturan bagian 2 berlaku (VVIP, traktir, batch).
+- [x] State pulih setelah halaman di-refresh.
 
 ---
 
