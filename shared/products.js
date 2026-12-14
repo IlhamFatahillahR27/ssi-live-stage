@@ -82,6 +82,8 @@ export const PARIS = {
     fever: { durationMs: 20000, serviceMultiplier: 0.4 },
     idle: { afterMs: 30000, npcEveryMs: 12000, announcementEveryMs: 45000 },
     spotlightMs: 5000,
+    // Pejalan kaki dari komentar bebas saat jalur sepi. Teks dipotong ke maxLength karakter.
+    chatWalker: { maxLength: 45, cooldownMs: 8000, displayMs: 6000, maxBackgroundWalkers: 3 },
     // Alert operator jika total antrean melebihi angka ini.
     queueOverload: 50,
     usernameMaxLength: 15,
