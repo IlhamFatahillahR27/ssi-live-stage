@@ -400,8 +400,8 @@ Teks pengumuman (minimal 8 variasi per tema) dan config tema ada di `shared/prod
 
 #### Titik Sinkron 3
 
-- [ ] 3 tema × 2 mode (6 kombinasi) tampil benar.
-- [ ] Follow, share, fever, dan NPC berjalan dari tombol simulasi.
+- [x] 3 tema × 2 mode (6 kombinasi) tampil benar.
+- [x] Follow, share, fever, dan NPC berjalan dari tombol simulasi.
 - [ ] Setiap alert terdengar di panel kontrol tanpa masuk audio siaran (TikTok LIVE Studio tidak menangkap suara tab panel kontrol).
 
 ---
