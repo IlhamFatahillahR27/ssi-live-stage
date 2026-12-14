@@ -39,13 +39,15 @@ export function useStageDirector({ stageState, enabled = true }) {
   const spotlightGapTimerRef = useRef(null);
   const treatBannerTimerRef = useRef(null);
   const announcementTimerRef = useRef(null);
-  const tipTimersRef = useRef(new Map());
-  const followTimersRef = useRef(new Map());
-  const shareTimersRef = useRef(new Map());
+  const tipTimerRef = useRef(null);
+  const followTimerRef = useRef(null);
+  const shareTimerRef = useRef(null);
   const treatedTimersRef = useRef(new Map());
   const delayedTtsTimersRef = useRef(new Set());
   const idCounterRef = useRef(1);
   const lastGiftSfxAtRef = useRef(0);
+  const lastTipTtsAtRef = useRef(0);
+  const lastShareTtsAtRef = useRef(0);
 
   // Referensi snapshot sebelumnya untuk mendeteksi transisi phase & palang.
   const prevStateRef = useRef({
@@ -84,12 +86,9 @@ export function useStageDirector({ stageState, enabled = true }) {
       if (spotlightGapTimerRef.current) clearTimeout(spotlightGapTimerRef.current);
       if (treatBannerTimerRef.current) clearTimeout(treatBannerTimerRef.current);
       if (announcementTimerRef.current) clearTimeout(announcementTimerRef.current);
-      tipTimersRef.current.forEach((timer) => clearTimeout(timer));
-      tipTimersRef.current.clear();
-      followTimersRef.current.forEach((timer) => clearTimeout(timer));
-      followTimersRef.current.clear();
-      shareTimersRef.current.forEach((timer) => clearTimeout(timer));
-      shareTimersRef.current.clear();
+      if (tipTimerRef.current) clearTimeout(tipTimerRef.current);
+      if (followTimerRef.current) clearTimeout(followTimerRef.current);
+      if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
       treatedTimersRef.current.forEach((timer) => clearTimeout(timer));
       treatedTimersRef.current.clear();
       delayedTtsTimersRef.current.forEach((timer) => clearTimeout(timer));
@@ -267,21 +266,45 @@ export function useStageDirector({ stageState, enabled = true }) {
   );
 
   const triggerTipToast = useCallback((effect) => {
-    const id = `tip-${idCounterRef.current++}`;
-    const toast = {
-      id,
-      username: effect.user?.username || 'Penonton',
-      avatarUrl: effect.user?.avatarUrl || '',
-      coins: Number(effect.data?.coins) || 1,
-    };
+    const username = effect.user?.username || 'Penonton';
+    const avatarUrl = effect.user?.avatarUrl || '';
+    const coins = Number(effect.data?.coins) || 1;
+    const now = Date.now();
+    const pulseKey = idCounterRef.current++;
 
-    setTipToasts((prev) => [...prev.slice(-1), toast]);
+    if (tipTimerRef.current) clearTimeout(tipTimerRef.current);
 
-    const timer = setTimeout(() => {
-      setTipToasts((prev) => prev.filter((item) => item.id !== id));
-      tipTimersRef.current.delete(id);
+    setTipToasts((prev) => {
+      const current = prev[0];
+      if (current && current.username === username) {
+        return [
+          {
+            ...current,
+            avatarUrl: avatarUrl || current.avatarUrl,
+            coins: current.coins + coins,
+            count: (current.count || 1) + 1,
+            pulseKey,
+            updatedAt: now,
+          },
+        ];
+      }
+      return [
+        {
+          id: `tip-${pulseKey}`,
+          username,
+          avatarUrl,
+          coins,
+          count: 1,
+          pulseKey,
+          updatedAt: now,
+        },
+      ];
+    });
+
+    tipTimerRef.current = setTimeout(() => {
+      tipTimerRef.current = null;
+      setTipToasts([]);
     }, TIP_DURATION_MS);
-    tipTimersRef.current.set(id, timer);
   }, []);
 
   const triggerFollowToast = useCallback((effect) => {
@@ -290,32 +313,53 @@ export function useStageDirector({ stageState, enabled = true }) {
       id,
       username: effect.user?.username || 'Member Baru',
       avatarUrl: effect.user?.avatarUrl || '',
+      updatedAt: Date.now(),
     };
 
-    setFollowToasts((prev) => [...prev.slice(-1), toast]);
+    if (followTimerRef.current) clearTimeout(followTimerRef.current);
+    setFollowToasts([toast]);
 
-    const timer = setTimeout(() => {
-      setFollowToasts((prev) => prev.filter((item) => item.id !== id));
-      followTimersRef.current.delete(id);
+    followTimerRef.current = setTimeout(() => {
+      followTimerRef.current = null;
+      setFollowToasts([]);
     }, FOLLOW_DURATION_MS);
-    followTimersRef.current.set(id, timer);
   }, []);
 
   const triggerShareToast = useCallback((effect) => {
-    const id = `share-${idCounterRef.current++}`;
-    const toast = {
-      id,
-      username: effect.user?.username || 'Penonton',
-      avatarUrl: effect.user?.avatarUrl || '',
-    };
+    const username = effect.user?.username || 'Penonton';
+    const avatarUrl = effect.user?.avatarUrl || '';
+    const now = Date.now();
+    const seq = idCounterRef.current++;
 
-    setShareToasts((prev) => [...prev.slice(-1), toast]);
+    if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
 
-    const timer = setTimeout(() => {
-      setShareToasts((prev) => prev.filter((item) => item.id !== id));
-      shareTimersRef.current.delete(id);
+    setShareToasts((prev) => {
+      const current = prev[0];
+      if (current && current.username === username) {
+        return [
+          {
+            ...current,
+            avatarUrl: avatarUrl || current.avatarUrl,
+            count: (current.count || 1) + 1,
+            updatedAt: now,
+          },
+        ];
+      }
+      return [
+        {
+          id: `share-${seq}`,
+          username,
+          avatarUrl,
+          count: 1,
+          updatedAt: now,
+        },
+      ];
+    });
+
+    shareTimerRef.current = setTimeout(() => {
+      shareTimerRef.current = null;
+      setShareToasts([]);
     }, SHARE_DURATION_MS);
-    shareTimersRef.current.set(id, timer);
   }, []);
 
   const triggerAnnouncementBanner = useCallback((effect) => {
@@ -403,7 +447,11 @@ export function useStageDirector({ stageState, enabled = true }) {
 
         case EFFECTS.TIP: {
           audioManager.playSfx('giftSmall', { channel: 'gift' });
-          audioManager.speakEffect(effect);
+          const now = Date.now();
+          if (now - lastTipTtsAtRef.current >= 2200) {
+            audioManager.speakEffect(effect);
+            lastTipTtsAtRef.current = now;
+          }
           triggerTipToast(effect);
           break;
         }
@@ -459,7 +507,11 @@ export function useStageDirector({ stageState, enabled = true }) {
 
         case EFFECTS.SHARE: {
           audioManager.playSfx('share', { channel: 'social' });
-          audioManager.speakEffect(effect);
+          const now = Date.now();
+          if (now - lastShareTtsAtRef.current >= 2200) {
+            audioManager.speakEffect(effect);
+            lastShareTtsAtRef.current = now;
+          }
           triggerShareToast(effect);
           break;
         }
