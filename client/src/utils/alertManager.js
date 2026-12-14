@@ -11,6 +11,7 @@ const BEEPS = {
   [ALERT_CODES.DISCONNECT]: [[440, 0.3], [330, 0.3], [220, 0.5]],
   [ALERT_CODES.ERROR]: [[660, 0.15], [0, 0.08], [660, 0.15]],
   [ALERT_CODES.QUEUE_OVERLOAD]: [[880, 0.12], [0, 0.06], [880, 0.12], [0, 0.06], [880, 0.12]],
+  [ALERT_CODES.SUSPICIOUS_CHAT]: [[520, 0.1], [0, 0.05], [780, 0.1]],
 };
 const FALLBACK_BEEP = [[600, 0.3]];
 const BEEP_VOLUME = 0.25;

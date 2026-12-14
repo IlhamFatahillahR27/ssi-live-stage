@@ -5,6 +5,7 @@ const ALERTS = [
   [ALERT_CODES.DISCONNECT, 'Koneksi putus'],
   [ALERT_CODES.ERROR, 'Error'],
   [ALERT_CODES.QUEUE_OVERLOAD, 'Antrean menumpuk'],
+  [ALERT_CODES.SUSPICIOUS_CHAT, 'Komentar mencurigakan'],
 ];
 
 // Klik pertama di halaman juga membuka izin audio browser, jadi alert asli pasti terdengar.

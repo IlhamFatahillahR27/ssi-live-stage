@@ -100,6 +100,22 @@ export default function BroadcastControls({ state, onSend }) {
           onClick={() => override(OVERRIDE_ACTIONS.SET_MUTE, !state.muted)}
         />
       </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Toggle
+          label="TTS"
+          on={state.ttsEnabled}
+          onLabel="Hidup"
+          offLabel="Mati"
+          onClick={() => override(OVERRIDE_ACTIONS.SET_TTS, !state.ttsEnabled)}
+        />
+        <Toggle
+          label="TTS chat bebas"
+          on={state.chatTtsEnabled}
+          onLabel="Hidup"
+          offLabel="Mati"
+          onClick={() => override(OVERRIDE_ACTIONS.SET_CHAT_TTS, !state.chatTtsEnabled)}
+        />
+      </div>
       <ClearQueue key={total === 0 ? 'empty' : 'filled'} total={total} onConfirm={() => override(OVERRIDE_ACTIONS.CLEAR_QUEUE)} />
     </div>
   );

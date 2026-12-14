@@ -384,6 +384,8 @@ Aset dibuat dengan skill `ssi-asset-generator` (palet PARIS: kuning `#FAF50A`, a
 - [x] Ganti tema dan mode gate tanpa restart server.
 - [x] Panel kontrol: Clear Queue (dengan konfirmasi), toggle NPC, mute/unmute.
 - [x] `alertManager.js`: suara hanya di `/control` saat koneksi putus, error, atau antrean lebih dari 50.
+- [x] Komentar bebas saat jalur sepi menjadi `chat_walker`, disaring (judol, promosi, link, kontak, kata kasar). Yang tertahan dikirim ke `/control` sebagai `suspicious_chat`.
+- [x] Panel kontrol: toggle TTS dan TTS chat bebas, daftar komentar mencurigakan dengan Block di Stage dan Copy Username.
 
 #### B — Visual Event dan Tema Lain (agy)
 

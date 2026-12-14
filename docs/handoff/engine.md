@@ -125,12 +125,30 @@ Perilaku yang perlu diketahui Track B:
 
 File Track A baru/berubah: `server/engine.js`, `queueManager.js`, `sockets.js`, `engineEvents.test.js`, `client/src/utils/alertManager.js`, `client/src/components/control/BroadcastControls.jsx`, `AlertSoundTest.jsx`, `SimulatorPanel.jsx`, `useControlSocket.js`, `client/src/pages/ControlView.jsx`.
 
+## Kontrak diperluas (usulan agy, disetujui pengguna, di `main`)
+
+Commit `4f91a5b` di `main` (sudah di-merge ke branch ini). Berubah: `shared/events.js`, `shared/products.js`, `shared/fixtures/`, ROADMAP bagian 5.
+
+Implementasi di Track A (`npm test --prefix server`: 137 test; panel di `/control`):
+
+- **`chat_walker`**: komentar selain `1/2/3` menjadi `{ type: 'chat_walker', user, data: { text, speak } }`.
+  - Hanya jika **kedua jalur kosong** (reguler dan VVIP), dan jeda `PARIS.rules.chatWalker.cooldownMs` (8 dtk) sejak pejalan kaki sebelumnya. Selain itu komentar dibuang, stage tidak perlu menyembunyikan apa pun.
+  - `text` sudah disaring dan dipotong ke `maxLength` (45). `user.avatarUrl` lewat `/api/avatar` seperti biasa.
+  - `speak: true` hanya jika teks lolos filter ketat (huruf/angka/tanda baca dasar, tanpa spam huruf, maksimal 4 angka) **dan** `ttsEnabled` **dan** `chatTtsEnabled` aktif saat effect dikirim. Stage boleh memeriksa ulang dari state.
+  - Komentar bebas tidak dihitung sebagai interaksi idle (NPC tetap muncul) dan tidak ditulis ke log event.
+  - `displayMs` dan `maxBackgroundWalkers` dipakai stage; server tidak memakainya.
+- **`ttsEnabled` / `chatTtsEnabled`** di `state:update`. Default `ttsEnabled: true`, `chatTtsEnabled: false` (opt-in, karena teks bebas dibacakan ke siaran). Diubah lewat `set_tts` dan `set_chat_tts` (nilai harus boolean).
+- **Filter** (`server/chatFilter.js`): leetspeak dan spasi/simbol dinormalkan (`g 4 c 0 r` = `gacor`), daftar judol, promosi, dan kata kasar, plus pola URL, `wa.me`/`t.me`, `@mention`, nomor HP, dan `cek bio`. "slot parkir" lolos; yang ditandai hanya `slot88`, `777 slot`, dan sejenisnya. Komentar yang ditandai tidak pernah tampil atau dibacakan.
+- **`alert:operator` `suspicious_chat`**: `{ code, message, userId, username, text }`. `text` maksimal 100 karakter. Satu alert per user per `cooldownMs`. Alert ini tidak punya file `.mp3`, jadi `alertManager` memakai beep.
+- **`block_user`** (`value`: `userId`): user dikeluarkan dari antrean (jika ada, yang di belakangnya maju) dan semua event berikutnya darinya diabaikan (komentar, gift, follow, share, chat bebas). Like tetap dihitung ke fever. Blacklist hanya di memori server, hilang saat restart, maksimal 5000 user.
+- **Panel kontrol**: toggle TTS dan TTS chat bebas, kartu "Komentar Mencurigakan" (Block di Stage, Copy Username), tombol uji "Chat bebas" dan "Chat judol (uji filter)" di Simulasi.
+
 ## Butuh dari track lain
 
 - **Track B (agy)**: draf teks `announcement` minimal 8 variasi per tema (Ruko, Kampus, Rumah Sakit) di `docs/handoff/stage.md`. Saat ini tiap tema baru punya 3 teks di `shared/products.js`; rotasi tetap jalan, hanya cepat berulang. Saya memasukkannya saat sinkron.
-- **Track B (agy)**: baca `fever.active` untuk efek Palang Kilat, `isNpc` untuk tanda bot, dan `muted` dari state. NPC tidak punya effect `join`.
+- **Track B (agy)**: baca `fever.active` untuk efek Palang Kilat, `isNpc` untuk tanda bot, `muted`/`ttsEnabled`/`chatTtsEnabled` dari state, dan `chat_walker` untuk pejalan kaki. NPC tidak punya effect `join`.
+- **Track B (agy)**: `git merge main` untuk mengambil kontrak baru. File Track B di folder ini masih belum di-commit (bukan dari saya).
 
 ## Usulan perubahan kontrak
 
-- Belum ada usulan baru dari Track A.
-- Usulan agy di `stage.md` (`chat_walker`, `set_tts`, `set_chat_tts`, `block_user`, `suspicious_chat`, `ttsEnabled`, `chatTtsEnabled`, `chatWalker` di `PARIS.rules`) **belum dikerjakan**. Semuanya mengubah `shared/` dan bagian 5 roadmap, jadi menunggu persetujuan Anda dan dikerjakan di `main` (AGENTS.md aturan 2). Filter promosi/judol dan tombol Block juga tidak ada di checklist Tahap 3 bagian A.
+- Tidak ada.

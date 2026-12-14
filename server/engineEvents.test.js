@@ -36,7 +36,7 @@ class FakeClock {
   }
 }
 
-const { likeTarget, fever, idle, queueOverload } = PARIS.rules;
+const { likeTarget, fever, idle, queueOverload, chatWalker } = PARIS.rules;
 const types = (effects) => effects.map((effect) => effect.type);
 
 describe('Engine: event global, idle, dan alert', () => {
@@ -255,6 +255,161 @@ describe('Engine: event global, idle, dan alert', () => {
       assert.equal(engine.getState().lanes.regular.visible[0].phase, 'paying');
       clock.advance(1);
       assert.equal(engine.getState().lanes.regular.visible[0].phase, 'exiting');
+    });
+  });
+
+  describe('komentar bebas (chat_walker)', () => {
+    const chat = (n, text) => engine.handleEvent(viewer(n, 'comment', text));
+    const walkers = () => effects.filter((effect) => effect.type === 'chat_walker');
+
+    it('jalur kosong: komentar jadi pejalan kaki, speak mati selama TTS chat belum diizinkan', () => {
+      chat(1, 'Wah seru banget parkirannya!');
+      assert.equal(walkers().length, 1);
+      assert.deepEqual(walkers()[0], {
+        type: 'chat_walker',
+        user: { username: 'viewer1', avatarUrl: '' },
+        data: { text: 'Wah seru banget parkirannya!', speak: false },
+      });
+    });
+
+    it('speak menyala hanya jika TTS dan TTS chat sama-sama aktif dan teksnya bersih', () => {
+      engine.override({ action: 'set_chat_tts', value: true });
+      chat(1, 'Halo semuanya');
+      assert.equal(walkers().at(-1).data.speak, true);
+
+      clock.advance(chatWalker.cooldownMs);
+      chat(2, 'haaaaaaai'); // spam huruf: tampil, tapi tidak dibacakan
+      assert.equal(walkers().at(-1).data.speak, false);
+
+      clock.advance(chatWalker.cooldownMs);
+      engine.override({ action: 'set_tts', value: false });
+      chat(3, 'Halo lagi');
+      assert.equal(walkers().at(-1).data.speak, false);
+    });
+
+    it('teks dipotong ke batas dan dibatasi cooldown', () => {
+      chat(1, 'ini komentar panjang sekali sampai lewat batas karakter di stage');
+      assert.ok(Array.from(walkers()[0].data.text).length <= chatWalker.maxLength);
+      chat(2, 'komentar kedua terlalu cepat');
+      assert.equal(walkers().length, 1);
+      clock.advance(chatWalker.cooldownMs);
+      chat(2, 'komentar kedua sekarang boleh');
+      assert.equal(walkers().length, 2);
+    });
+
+    it('tidak ada pejalan kaki saat ada kendaraan di salah satu jalur', () => {
+      engine.handleEvent(viewer(9, 'comment', '1'));
+      chat(1, 'halo semua');
+      assert.equal(walkers().length, 0);
+      engine.handleEvent(viewer(8, 'gift', PARIS.rules.coins.vvipMin));
+      engine.override({ action: 'clear_queue' });
+      engine.handleEvent(viewer(7, 'gift', PARIS.rules.coins.vvipMin));
+      chat(2, 'halo juga');
+      assert.equal(walkers().length, 0);
+    });
+
+    it('komentar bebas tidak menunda idle dan tidak dicatat sebagai interaksi', () => {
+      clock.advance(idle.afterMs - 1000);
+      chat(1, 'halo');
+      clock.advance(1000);
+      assert.equal(engine.getState().lanes.regular.visible[0].isNpc, true);
+    });
+
+    it('judol/promosi tidak jadi pejalan kaki, operator menerima suspicious_chat', () => {
+      chat(1, 'g 4 c 0 r maxwin cek bio');
+      assert.equal(walkers().length, 0);
+      assert.equal(alerts.length, 1);
+      assert.equal(alerts[0].code, 'suspicious_chat');
+      assert.equal(alerts[0].userId, 'v1');
+      assert.equal(alerts[0].username, 'viewer1');
+      assert.equal(alerts[0].text, 'g 4 c 0 r maxwin cek bio');
+      assert.match(alerts[0].message, /judol/);
+    });
+
+    it('alert suspicious_chat dari user yang sama dibatasi cooldown', () => {
+      chat(1, 'slot gacor');
+      chat(1, 'slot gacor lagi');
+      chat(2, 'slot gacor');
+      assert.deepEqual(alerts.map((alert) => alert.userId), ['v1', 'v2']);
+      clock.advance(chatWalker.cooldownMs);
+      chat(1, 'slot gacor lagi');
+      assert.equal(alerts.length, 3);
+    });
+
+    it('komentar kosong atau hanya emoji diabaikan', () => {
+      chat(1, '🔥');
+      chat(2, '   ');
+      assert.equal(effects.length, 0);
+      assert.equal(alerts.length, 0);
+    });
+
+    it('lewat tombol simulasi dan event TikTok asli sama-sama disaring', () => {
+      engine.simulate({ kind: 'comment', value: 'halo dari simulasi' });
+      assert.equal(walkers().length, 1);
+      clock.advance(chatWalker.cooldownMs);
+      engine.handleTikTokEvent({ type: 'comment', userId: 't1', username: 'asli', avatarUrl: '', value: 'daftar slot88' });
+      assert.equal(alerts.length, 1);
+    });
+  });
+
+  describe('block_user', () => {
+    it('mengeluarkan kendaraan dari antrean dan menjalankan antrean berikutnya', () => {
+      engine.handleEvent(viewer(1, 'comment', '1'));
+      engine.handleEvent(viewer(2, 'comment', '1'));
+      engine.handleEvent(viewer(3, 'comment', '2'));
+      engine.override({ action: 'block_user', value: 'v1' });
+      const [front, second] = engine.getState().lanes.regular.visible;
+      assert.deepEqual([front.userId, front.phase, second.userId, second.phase], ['v2', 'at_gate', 'v3', 'queued']);
+    });
+
+    it('mengeluarkan kendaraan yang di tengah antrean tanpa mengganggu yang di gate', () => {
+      for (const n of [1, 2, 3]) engine.handleEvent(viewer(n, 'comment', '1'));
+      engine.override({ action: 'block_user', value: 'v2' });
+      const visible = engine.getState().lanes.regular.visible;
+      assert.deepEqual(visible.map((entry) => [entry.userId, entry.phase]), [['v1', 'at_gate'], ['v3', 'queued']]);
+    });
+
+    it('semua event user yang diblokir diabaikan: komentar, gift, follow, chat bebas', () => {
+      engine.override({ action: 'block_user', value: 'v1' });
+      engine.handleEvent(viewer(1, 'comment', '1'));
+      engine.handleEvent(viewer(1, 'gift', 50));
+      engine.handleEvent(viewer(1, 'follow'));
+      engine.handleEvent(viewer(1, 'comment', 'halo semua'));
+      assert.equal(engine.queue.size, 0);
+      assert.deepEqual(effects, []);
+      assert.deepEqual(alerts, []);
+    });
+
+    it('like dari user yang diblokir tetap dihitung, user lain tidak terpengaruh', () => {
+      engine.override({ action: 'block_user', value: 'v1' });
+      engine.handleEvent(viewer(1, 'like', 50));
+      engine.handleEvent(viewer(2, 'comment', '1'));
+      assert.equal(engine.getState().fever.likes, 50);
+      assert.equal(engine.queue.size, 1);
+    });
+
+    it('nilai tidak valid diabaikan', () => {
+      for (const value of [undefined, null, '', {}, true]) engine.override({ action: 'block_user', value });
+      assert.equal(engine.blocked.size, 0);
+    });
+  });
+
+  describe('toggle TTS', () => {
+    it('ttsEnabled default hidup, chatTtsEnabled default mati (opt-in)', () => {
+      const state = engine.getState();
+      assert.equal(state.ttsEnabled, true);
+      assert.equal(state.chatTtsEnabled, false);
+    });
+
+    it('set_tts dan set_chat_tts masuk ke state, nilai bukan boolean diabaikan', () => {
+      engine.override({ action: 'set_tts', value: false });
+      engine.override({ action: 'set_chat_tts', value: true });
+      assert.equal(states.at(-1).ttsEnabled, false);
+      assert.equal(states.at(-1).chatTtsEnabled, true);
+      const before = states.length;
+      engine.override({ action: 'set_tts', value: 'ya' });
+      engine.override({ action: 'set_chat_tts' });
+      assert.equal(states.length, before);
     });
   });
 

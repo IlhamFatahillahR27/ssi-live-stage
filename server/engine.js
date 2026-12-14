@@ -17,10 +17,13 @@ import { EventLog } from './eventLog.js';
 import { QueueManager } from './queueManager.js';
 import { SimulatedUsers } from './simulation.js';
 import { TikTokService } from './tiktokService.js';
+import { analyzeChat } from './chatFilter.js';
 import { sanitizeUsername } from './usernameFilter.js';
 
 const USERNAME_LIMIT = 50;
 const AVATAR_SOURCE_LIMIT = 5000;
+const BLOCKED_LIMIT = 5000;
+const FLAGGED_TRACK_LIMIT = 1000;
 
 export class Engine {
   /**
@@ -56,6 +59,14 @@ export class Engine {
     this.simulated = new SimulatedUsers(queueOptions.random);
     this.muted = false;
     this.npcEnabled = true;
+    this.ttsEnabled = true;
+    // Komentar bebas dibacakan hanya jika operator mengizinkan (opt-in).
+    this.chatTtsEnabled = false;
+    // Blacklist sesi (userId). Tidak tampil di stage, tidak dibacakan. Hilang saat server restart.
+    this.blocked = new Set();
+    this.lastWalkerAt = -Infinity;
+    // userId -> waktu alert suspicious_chat terakhir, supaya spam tidak membanjiri panel.
+    this.flaggedAt = new Map();
     // Fever Mode "Palang Kilat". `likes` penuh (= target) selama fever aktif.
     this.fever = { active: false, likes: 0, endsAt: null };
     // userId yang sudah disambut follow pada sesi ini (direset saat operator menyambung).
@@ -93,6 +104,8 @@ export class Engine {
       fever: { ...this.fever, target: this.product.rules.likeTarget },
       muted: this.muted,
       npcEnabled: this.npcEnabled,
+      ttsEnabled: this.ttsEnabled,
+      chatTtsEnabled: this.chatTtsEnabled,
     };
   }
 
@@ -115,16 +128,19 @@ export class Engine {
         this.queue.clear();
         break;
       case OVERRIDE_ACTIONS.SET_NPC:
-        if (typeof payload.value === 'boolean') {
-          this.npcEnabled = payload.value;
-          this.emitState(this.getState());
-        }
+        this._setFlag('npcEnabled', payload.value);
         break;
       case OVERRIDE_ACTIONS.SET_MUTE:
-        if (typeof payload.value === 'boolean') {
-          this.muted = payload.value;
-          this.emitState(this.getState());
-        }
+        this._setFlag('muted', payload.value);
+        break;
+      case OVERRIDE_ACTIONS.SET_TTS:
+        this._setFlag('ttsEnabled', payload.value);
+        break;
+      case OVERRIDE_ACTIONS.SET_CHAT_TTS:
+        this._setFlag('chatTtsEnabled', payload.value);
+        break;
+      case OVERRIDE_ACTIONS.BLOCK_USER:
+        this._blockUser(payload.value);
         break;
       default:
         break;
@@ -163,15 +179,25 @@ export class Engine {
     this.eventLog?.stop();
   }
 
-  /** Event asli dari TikTok. Komentar selain angka menu dibuang sebelum dicatat. */
+  /** Event asli dari TikTok. Komentar selain angka menu tidak dicatat ke log (hanya disaring). */
   handleTikTokEvent(event) {
-    if (event.type === SIMULATE_KINDS.COMMENT && !this._isMenuComment(event.value)) return;
+    if (event.type === SIMULATE_KINDS.COMMENT && !this._isMenuComment(event.value)) {
+      this.handleEvent(event);
+      return;
+    }
     this.eventLog?.write(event);
     this.handleEvent(event);
   }
 
   /** Proses satu event dalam format normalizer. */
   handleEvent(event) {
+    // Komentar bebas disaring dulu; foto profil hanya diambil jika benar-benar tampil.
+    if (event.type === SIMULATE_KINDS.COMMENT && !this._isMenuComment(event.value)) {
+      this._handleFreeChat(event);
+      return;
+    }
+    // User yang diblokir tidak bisa antre, tampil, atau mendapat sambutan. Like tetap dihitung.
+    if (event.type !== SIMULATE_KINDS.LIKE && this.blocked.has(String(event.userId))) return;
     const user = this._cleanUser(event);
 
     switch (event.type) {
@@ -211,6 +237,70 @@ export class Engine {
     this.tiktok.disconnect();
     this.eventLog?.stop();
     this.queue.dispose();
+  }
+
+  // ---- Komentar bebas dan moderasi ----
+
+  _setFlag(name, value) {
+    if (typeof value !== 'boolean') return;
+    this[name] = value;
+    this.emitState(this.getState());
+  }
+
+  /**
+   * Komentar non-menu: promosi/judol/kasar diteruskan ke operator, sisanya jadi pejalan kaki
+   * hanya saat kedua jalur kosong dan jeda `cooldownMs` terlewati.
+   */
+  _handleFreeChat(event) {
+    const userId = String(event.userId);
+    if (this.blocked.has(userId)) return;
+    const { maxLength, cooldownMs } = this.product.rules.chatWalker;
+    const result = analyzeChat(event.value, maxLength);
+    if (result.verdict === 'empty') return;
+
+    const username = sanitizeUsername(event.username, this.product.rules.usernameMaxLength);
+    const now = this.now();
+
+    if (result.verdict === 'flagged') {
+      this._reportFlagged(userId, username, result, now, cooldownMs);
+      return;
+    }
+
+    const idle = Object.values(this.queue.lanes).every((lane) => lane.entries.length === 0);
+    if (!idle || now - this.lastWalkerAt < cooldownMs) return;
+    this.lastWalkerAt = now;
+    this._send([
+      {
+        type: EFFECTS.CHAT_WALKER,
+        user: effectUser(this._cleanUser(event, { username })),
+        data: { text: result.text, speak: result.speak && this.ttsEnabled && this.chatTtsEnabled },
+      },
+    ]);
+  }
+
+  _reportFlagged(userId, username, result, now, cooldownMs) {
+    if (now - (this.flaggedAt.get(userId) ?? -Infinity) < cooldownMs) return;
+    this.flaggedAt.delete(userId);
+    this.flaggedAt.set(userId, now);
+    if (this.flaggedAt.size > FLAGGED_TRACK_LIMIT) this.flaggedAt.delete(this.flaggedAt.keys().next().value);
+    this.emitAlert({
+      code: ALERT_CODES.SUSPICIOUS_CHAT,
+      message: `Komentar mencurigakan dari ${username} (${result.reasons.join(', ')}).`,
+      userId,
+      username,
+      text: result.preview,
+    });
+  }
+
+  /** `block_user`: keluarkan dari antrean dan abaikan semua event berikutnya. */
+  _blockUser(value) {
+    if (typeof value !== 'string' && typeof value !== 'number') return;
+    const userId = String(value);
+    if (!userId) return;
+    this.blocked.delete(userId);
+    this.blocked.add(userId);
+    if (this.blocked.size > BLOCKED_LIMIT) this.blocked.delete(this.blocked.values().next().value);
+    this.queue.remove(userId);
   }
 
   // ---- Fever Mode ----
@@ -332,7 +422,7 @@ export class Engine {
   }
 
   /** Username disaring di sini supaya tampilan dan TTS sama-sama bersih. */
-  _cleanUser(event) {
+  _cleanUser(event, override = {}) {
     const userId = String(event.userId);
     // Foto profil lewat proxy supaya URL TikTok yang kedaluwarsa tidak sampai ke stage.
     const source = event.avatarUrl ?? '';
@@ -349,7 +439,7 @@ export class Engine {
     }
     return {
       userId,
-      username: sanitizeUsername(event.username, this.product.rules.usernameMaxLength),
+      username: override.username ?? sanitizeUsername(event.username, this.product.rules.usernameMaxLength),
       avatarUrl,
     };
   }

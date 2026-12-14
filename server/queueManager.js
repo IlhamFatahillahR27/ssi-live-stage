@@ -79,6 +79,20 @@ export class QueueManager {
     return coins < vvipMin ? this._tip(user, coins) : this._vvip(user, coins, coins >= batchMin);
   }
 
+  /** Keluarkan kendaraan user dari antrean tanpa animasi layanan (mis. user diblokir). */
+  remove(userId) {
+    const found = this.find(userId);
+    if (!found) return false;
+    const { lane, index } = found;
+    lane.entries.splice(index, 1);
+    if (index === 0) {
+      this._stopTimer(lane);
+      this._pump(lane);
+    }
+    this._changed();
+    return true;
+  }
+
   /** Kosongkan semua jalur. */
   clear() {
     for (const lane of Object.values(this.lanes)) {

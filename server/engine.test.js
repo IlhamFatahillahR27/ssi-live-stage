@@ -186,7 +186,7 @@ describe('Engine', () => {
     const engine = new Engine();
     const state = engine.getState();
     engine.dispose();
-    assert.deepEqual(Object.keys(state).sort(), ['connection', 'fever', 'lanes', 'muted', 'npcEnabled', 'setup']);
+    assert.deepEqual(Object.keys(state).sort(), ['chatTtsEnabled', 'connection', 'fever', 'lanes', 'muted', 'npcEnabled', 'setup', 'ttsEnabled']);
     assert.deepEqual(state.fever, { active: false, likes: 0, target: 500, endsAt: null });
     assert.equal(state.connection, 'disconnected');
   });
