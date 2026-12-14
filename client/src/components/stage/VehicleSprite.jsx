@@ -14,6 +14,7 @@ export default function VehicleSprite({
   entry,
   scale = 1,
   labelOffsetY = 0,
+  labelShiftX = 0,
 }) {
   const { username, avatarUrl, vehicle, color, phase, paid, isNpc } = entry;
   const isVvip = vehicle === VEHICLES.VVIP;
@@ -42,8 +43,11 @@ export default function VehicleSprite({
     >
       {/* Label username + badge di atas kendaraan */}
       <div
-        className="pointer-events-none absolute left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1.5"
-        style={{ bottom: renderHeight + 6 + labelOffsetY }}
+        className="pointer-events-none absolute left-1/2 z-30 flex flex-col items-center gap-1.5"
+        style={{
+          bottom: renderHeight + 6 + labelOffsetY,
+          transform: `translateX(calc(-50% + ${labelShiftX}px))`,
+        }}
       >
         {isVvip && (
           <img
