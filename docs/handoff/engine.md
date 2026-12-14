@@ -77,6 +77,31 @@ Catatan pengujian panel: tombol `+20` dan `+100` di tiap kendaraan reguler yang 
 
 Catatan git: file Track B (`client/public/assets/backgrounds|props|vehicles`, `client/src/mocks/`) muncul sebagai untracked di folder ini. Tidak saya ubah dan tidak saya commit.
 
+## Tahap 2 bagian A selesai: Koneksi TikTok
+
+Cara menguji:
+
+- `npm test --prefix server`: 92 test (service koneksi dengan koneksi palsu, proxy avatar, log event, integrasi engine dan socket).
+- `npm run dev`, buka `/control`, isi username di **Setup** lalu **Simpan setup**, tekan **Sambungkan** di kartu **Koneksi TikTok**. Akun harus sedang live. Komentar `1`/`2`/`3`, gift, follow, share, dan like dari live asli masuk ke engine yang sama dengan tombol simulasi, jadi `/stage` bereaksi sama.
+- Status koneksi (`state.connection`) berubah `connecting` -> `connected`. Putus jaringan: `reconnecting`, lalu pulih sendiri.
+- Alert tampil sebagai teks di `/control` (kartu merah/kuning di atas). Suaranya di Tahap 3 (`alertManager.js`).
+- Log event: `logs/events-{username}-{waktu}.log`, satu baris JSON per event (`{ t, type, userId, username, avatarUrl, value }`), hanya komentar angka menu dan event lain. Folder bisa diganti lewat `EVENT_LOG_DIR`. Putar ulang: `node scripts/replay.js logs/events-....log [--realtime]`.
+
+File baru Track A: `server/tiktokService.js`, `eventLog.js`, `avatarProxy.js`, `scripts/replay.js`, `client/src/components/control/TikTokConnect.jsx`, `AlertList.jsx`.
+
+Perilaku yang perlu diketahui:
+
+- Gift combo dihitung sekali saat `repeatEnd === 1`. Pesan dengan `common.msgId` yang sama dibuang.
+- Komentar selain angka menu (toleransi spasi di awal/akhir) dibuang di server dan tidak masuk log.
+- Reconnect otomatis dengan jeda 5, 10, 20, 40, 60 detik (lalu tetap 60). Jeda kembali ke 5 detik setelah berhasil tersambung.
+- Pesan error dibedakan: akun tidak sedang live, username/room tidak ditemukan, rate limit, lainnya. Akun tidak live atau username salah saat **pertama kali** menyambung tidak dicoba ulang (hasilnya sama sampai operator mengubah sesuatu). Rate limit dan galat jaringan dicoba ulang. Setelah pernah tersambung, semua penyebab dicoba ulang.
+- `alert:operator` hanya dikirim ke `/control`, tidak pernah ke stage. Pesan yang sama berturut-turut hanya dikirim sekali. `queue_overload` baru di Tahap 3.
+- `GET /api/avatar?u={userId}` sudah ada. Foto diambil dari URL TikTok, di-cache 1 jam (maksimal 500 foto, foto lama tetap dipakai jika pengambilan ulang gagal). Gagal = 404, jadi fallback inisial tetap berlaku. `avatarUrl` di `state:update` tidak berubah (tetap `/api/avatar?u=...`).
+- Hasil uji manual: akun yang tidak live memberi pesan "tidak sedang live" tanpa retry; username fiktif memberi pesan "Room ... tidak ditemukan". **Belum diuji dengan akun yang sedang live** pada sesi ini, jadi Titik Sinkron 2 (live 30 menit, putus internet) perlu dijalankan Anda.
+- `/api/tts` tidak dibuat (jalur A).
+
+Catatan git: file Track B (`client/src/components/stage/`, `client/src/utils/`, `client/src/index.css`) muncul sebagai perubahan/untracked di folder ini. Tidak saya ubah dan tidak saya commit.
+
 ## Butuh dari track lain
 
 - Tidak ada.

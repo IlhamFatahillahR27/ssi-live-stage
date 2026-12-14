@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 
-export const STAGE_WIDTH = 1920;
-export const STAGE_HEIGHT = 1080;
+// Ukuran kanvas Panel Game = 2/3 tinggi layar TikTok 9:16 (1080 × 1920 -> 1080 × 1280).
+export const STAGE_WIDTH = 1080;
+export const STAGE_HEIGHT = 1280;
 
 function computeScale(width, height) {
   if (typeof window === 'undefined') return 1;
@@ -9,8 +10,8 @@ function computeScale(width, height) {
 }
 
 /**
- * Kanvas logis 1920×1080 (16:9 landscape) untuk Panel Game.
- * Otomatis memenuhi layar browser secara proporsional agar tajam 1:1 saat di-capture TikTok LIVE Studio.
+ * Kanvas logis 1080×1280 (2/3 tinggi konten TikTok 1080×1920) untuk Panel Game.
+ * Otomatis menyesuaikan ukuran jendela browser secara proporsional.
  */
 export default function StageCanvas({
   width = STAGE_WIDTH,

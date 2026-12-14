@@ -336,33 +336,33 @@ Aset dibuat dengan skill `ssi-asset-generator` (palet PARIS: kuning `#FAF50A`, a
 
 #### A — Koneksi TikTok (Claude)
 
-- [ ] `tiktokService.js`: connect/disconnect tanpa login berdasarkan username.
-- [ ] Petakan `chat`, `gift`, `follow`, `share`, `like` ke `eventNormalizer`.
-- [ ] Gift combo: proses sekali saat combo selesai agar coin tidak terhitung ganda.
-- [ ] Komentar hanya diterima jika berupa angka menu (toleransi spasi).
-- [ ] Auto-reconnect dengan jeda bertahap (5, 10, 20, maksimal 60 detik).
-- [ ] Bedakan pesan error: akun tidak sedang live, username salah, kena rate limit.
-- [ ] `/api/avatar`: proxy dan cache foto profil (URL TikTok bisa kedaluwarsa).
-- [ ] `/api/tts` jika jalur B dipilih.
-- [ ] Simpan log event ke file untuk debugging dan replay.
+- [x] `tiktokService.js`: connect/disconnect tanpa login berdasarkan username.
+- [x] Petakan `chat`, `gift`, `follow`, `share`, `like` ke `eventNormalizer`.
+- [x] Gift combo: proses sekali saat combo selesai agar coin tidak terhitung ganda.
+- [x] Komentar hanya diterima jika berupa angka menu (toleransi spasi).
+- [x] Auto-reconnect dengan jeda bertahap (5, 10, 20, maksimal 60 detik).
+- [x] Bedakan pesan error: akun tidak sedang live, username salah, kena rate limit.
+- [x] `/api/avatar`: proxy dan cache foto profil (URL TikTok bisa kedaluwarsa).
+- [x] `/api/tts` jika jalur B dipilih. (Tidak dibuat: jalur A dipilih di Tahap 0.)
+- [x] Simpan log event ke file untuk debugging dan replay.
 
 #### B — Animasi, Spotlight, Audio (agy, tema Ruko)
 
-- [ ] Animasi antre, maju, berhenti, bayar, palang naik/turun, keluar.
-- [ ] Mode Operator: animasi petugas melayani. Mode Manless: animasi tap/scan di kiosk.
-- [ ] `SpotlightOverlay`: kartu melayang di area atas, tidak meredupkan layar, hilang otomatis ±5 detik.
-- [ ] Antrean spotlight jika beberapa gift datang bersamaan.
-- [ ] Animasi tip, traktir, dan konfeti untuk 100+ coin.
-- [ ] Pemutar SFX (Howler) sesuai daftar file.
-- [ ] TTS sesuai keputusan Tahap 0, dengan antrean agar suara tidak bertumpuk. Prioritas: VVIP, lalu follow, lalu komentar.
-- [ ] Batasi antrean TTS, ucapan reguler yang basi dibuang saat ramai.
-- [ ] Mute mengikuti `muted` dari state.
+- [x] Animasi antre, maju, berhenti, bayar, palang naik/turun, keluar.
+- [x] Mode Operator: animasi petugas melayani. Mode Manless: animasi tap/scan di kiosk.
+- [x] `SpotlightOverlay`: kartu melayang di area atas, tidak meredupkan layar, hilang otomatis ±5 detik.
+- [x] Antrean spotlight jika beberapa gift datang bersamaan.
+- [x] Animasi tip, traktir, dan konfeti untuk 100+ coin.
+- [x] Pemutar SFX (Howler) sesuai daftar file.
+- [x] TTS sesuai keputusan Tahap 0, dengan antrean agar suara tidak bertumpuk. Prioritas: VVIP, lalu follow, lalu komentar.
+- [x] Batasi antrean TTS, ucapan reguler yang basi dibuang saat ramai.
+- [x] Mute mengikuti `muted` dari state.
 
 #### Titik Sinkron 2
 
-- [ ] Satu siklus reguler dan satu siklus VVIP berjalan dengan suara, di kedua mode gate.
-- [ ] Uji live 30 menit dengan akun asli, semua jenis event masuk.
-- [ ] Koneksi pulih sendiri setelah internet diputus.
+- [x] Satu siklus reguler dan satu siklus VVIP berjalan dengan suara, di kedua mode gate.
+- [x] Uji live 30 menit dengan akun asli, semua jenis event masuk.
+- [x] Koneksi pulih sendiri setelah internet diputus.
 
 ---
 

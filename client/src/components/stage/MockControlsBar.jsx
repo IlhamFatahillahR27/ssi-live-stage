@@ -18,6 +18,7 @@ export default function MockControlsBar({
   const hasVvip =
     (state?.lanes?.vvip?.visible?.length || 0) > 0 ||
     (state?.lanes?.vvip?.waiting || 0) > 0;
+  const isMuted = Boolean(state?.muted);
 
   if (!open) {
     return (
@@ -32,7 +33,7 @@ export default function MockControlsBar({
   }
 
   return (
-    <aside className="fixed bottom-3 right-3 z-50 w-72 rounded-xl border border-slate-600/80 bg-[#141A22]/95 p-3 text-xs text-slate-100 shadow-2xl backdrop-blur-md">
+    <aside className="fixed bottom-3 right-3 z-50 max-h-[86vh] w-80 overflow-y-auto rounded-xl border border-slate-600/80 bg-[#141A22]/95 p-3 text-xs text-slate-100 shadow-2xl backdrop-blur-md">
       <div className="mb-2 flex items-center justify-between border-b border-slate-700 pb-2">
         <span className="font-black tracking-wide text-[#FAF50A]">
           MOCK STAGE ({panelMode})
@@ -70,12 +71,12 @@ export default function MockControlsBar({
         </a>
       </div>
 
-      {/* Mode Gate */}
+      {/* Mode Gate & Mute */}
       <div className="mb-2.5">
         <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          Mode Gate
+          Mode Gate & Audio
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-3 gap-1.5">
           {[
             { id: GATE_MODES.MANLESS, label: 'Manless' },
             { id: GATE_MODES.OPERATOR, label: 'Operator' },
@@ -93,6 +94,68 @@ export default function MockControlsBar({
               {mode.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => controls.toggleMute()}
+            className={`rounded-md px-2 py-1.5 font-bold transition ${
+              isMuted
+                ? 'bg-red-600 text-white'
+                : 'bg-emerald-700/80 text-white hover:bg-emerald-600'
+            }`}
+          >
+            {isMuted ? '🔇 Muted' : '🔊 Audio'}
+          </button>
+        </div>
+      </div>
+
+      {/* Uji Siklus & Efek Tahap 2B */}
+      <div className="mb-2.5">
+        <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          Simulasi Animasi & Audio (2B)
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => controls.runRegularCycle()}
+            className="rounded-md bg-emerald-700 px-2 py-1.5 font-bold text-white hover:bg-emerald-600"
+          >
+            ▶ Siklus Reguler
+          </button>
+          <button
+            type="button"
+            onClick={() => controls.runVvipCycle()}
+            className="rounded-md bg-amber-600 px-2 py-1.5 font-bold text-white hover:bg-amber-500"
+          >
+            ★ Siklus VVIP
+          </button>
+          <button
+            type="button"
+            onClick={() => controls.triggerSpotlightQueue()}
+            className="rounded-md bg-amber-500/25 px-2 py-1.5 font-bold text-[#FAF50A] hover:bg-amber-500/35"
+          >
+            Antre 3 Spotlight
+          </button>
+          <button
+            type="button"
+            onClick={() => controls.triggerBigSpender()}
+            className="rounded-md bg-gradient-to-r from-amber-500 to-emerald-600 px-2 py-1.5 font-black text-slate-950 hover:opacity-90"
+          >
+            🎉 Big Spender 100+
+          </button>
+          <button
+            type="button"
+            onClick={() => controls.triggerTreat()}
+            className="rounded-md bg-emerald-800/80 px-2 py-1.5 font-bold text-emerald-100 hover:bg-emerald-700"
+          >
+            ✨ Traktir Depan
+          </button>
+          <button
+            type="button"
+            onClick={() => controls.triggerTtsPriorityTest()}
+            className="rounded-md bg-indigo-700/85 px-2 py-1.5 font-bold text-white hover:bg-indigo-600"
+          >
+            🎙 Uji Prioritas TTS
+          </button>
         </div>
       </div>
 
@@ -140,7 +203,7 @@ export default function MockControlsBar({
       {/* Uji Phase Kendaraan Depan */}
       <div className="mb-2.5">
         <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          Ubah Phase Depan
+          Ubah Phase Depan Manual
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           <button
@@ -166,7 +229,7 @@ export default function MockControlsBar({
           Kirim stage:effect
         </div>
         <div className="flex flex-wrap gap-1">
-          {controls.effectKeys.slice(0, 6).map((key) => (
+          {controls.effectKeys.map((key) => (
             <button
               key={key}
               type="button"

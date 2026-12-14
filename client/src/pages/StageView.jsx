@@ -1,16 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { io } from 'socket.io-client';
 import { CONNECTION, EVENTS, PHASES, ROLES } from '@shared/events.js';
 import { DEFAULT_SETUP, PARIS } from '@shared/products.js';
+import EffectOverlay from '../components/stage/EffectOverlay.jsx';
 import GateStation from '../components/stage/GateStation.jsx';
 import MockControlsBar from '../components/stage/MockControlsBar.jsx';
 import RegularQueueLane from '../components/stage/RegularQueueLane.jsx';
 import SideBarrierGate from '../components/stage/SideBarrierGate.jsx';
-import StageCanvas from '../components/stage/StageCanvas.jsx';
+import SpotlightOverlay from '../components/stage/SpotlightOverlay.jsx';
+import StageCanvas, {
+  STAGE_HEIGHT,
+  STAGE_WIDTH,
+} from '../components/stage/StageCanvas.jsx';
 import StageHeaderPanel from '../components/stage/StageHeaderPanel.jsx';
+import { useStageDirector } from '../components/stage/useStageDirector.js';
 import VvipOverlay from '../components/stage/VvipOverlay.jsx';
 import { createMockStageSocket } from '../mocks/mockStageServer.js';
+import { audioManager } from '../utils/audioManager.js';
 
 const EMPTY_STAGE_STATE = {
   setup: { ...DEFAULT_SETUP },
@@ -33,8 +40,25 @@ export default function StageView() {
   const [stageState, setStageState] = useState(EMPTY_STAGE_STATE);
   const [lastEffect, setLastEffect] = useState(null);
   const [bgError, setBgError] = useState(false);
-  const [audioUnlocked, setAudioUnlocked] = useState(false);
+  const [audioUnlocked, setAudioUnlocked] = useState(() => audioManager.isUnlocked());
   const [mockControls, setMockControls] = useState(null);
+
+  const {
+    activeSpotlight,
+    spotlightPendingCount,
+    tipToasts,
+    treatBanner,
+    treatedEntryIds,
+    confettiSignal,
+    handleStageEffect,
+  } = useStageDirector({
+    stageState,
+    enabled: panelMode === 'game',
+  });
+
+  // Simpan referensi callback terbaru agar koneksi socket tidak di-reset saat render.
+  const handleStageEffectRef = useRef(handleStageEffect);
+  handleStageEffectRef.current = handleStageEffect;
 
   useEffect(() => {
     const socket = isMockMode
@@ -49,18 +73,19 @@ export default function StageView() {
       }
     };
 
-    const handleStageEffect = (effect) => {
+    const onStageEffect = (effect) => {
       if (effect) {
         setLastEffect(effect);
+        handleStageEffectRef.current(effect);
       }
     };
 
     socket.on(EVENTS.STATE_UPDATE, handleStateUpdate);
-    socket.on(EVENTS.STAGE_EFFECT, handleStageEffect);
+    socket.on(EVENTS.STAGE_EFFECT, onStageEffect);
 
     return () => {
       socket.off(EVENTS.STATE_UPDATE, handleStateUpdate);
-      socket.off(EVENTS.STAGE_EFFECT, handleStageEffect);
+      socket.off(EVENTS.STAGE_EFFECT, onStageEffect);
       socket.disconnect();
       setMockControls(null);
     };
@@ -75,17 +100,7 @@ export default function StageView() {
   }, [backgroundUrl]);
 
   function handleUnlockAudio() {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = new AudioCtx();
-        if (ctx.state === 'suspended') {
-          ctx.resume();
-        }
-      }
-    } catch {
-      // Abaikan jika browser tidak mendukung AudioContext.
-    }
+    audioManager.unlock();
     setAudioUnlocked(true);
   }
 
@@ -106,66 +121,187 @@ export default function StageView() {
     );
   }
 
-  // ==================== PANEL GAME LANDSCAPE 16:9 (/stage atau /stage?panel=game) ====================
+  // ==================== PANEL GAME 2/3 TINGGI TIKTOK (1080×1280) ====================
   const regularLane = stageState.lanes?.regular || { visible: [], waiting: 0 };
   const vvipLane = stageState.lanes?.vvip || { visible: [], waiting: 0 };
   const frontRegular = regularLane.visible?.[0] || null;
   const isRegularBarrierOpen = frontRegular?.phase === PHASES.EXITING;
+  const hasActiveSpotlight = Boolean(activeSpotlight);
+  const isMuted = Boolean(stageState.muted);
 
   return (
     <>
-      <StageCanvas width={1920} height={1080}>
-        {/* Background Tema Ruko Landscape 16:9 (digeser sedikit naik agar aspal jalan terasa lebih maju & lebar) */}
-        <div className="absolute inset-0 bg-[#1B2128]">
-          {!bgError && (
-            <img
-              src={backgroundUrl}
-              alt={`Latar PARIS ${themeConfig.label}`}
-              className="h-[104%] w-full object-cover object-top"
-              style={{ transform: 'translateY(-44px)' }}
-              draggable={false}
-              onError={() => setBgError(true)}
-            />
-          )}
-          {/* Lanjutan tepi aspal & trotoar depan agar jalan terasa maju dan menyatu ke bawah layar */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[112px] bg-gradient-to-b from-[#1E242B] via-[#1B2128] to-[#14191F]">
-            <div className="mt-[66px] h-[5px] w-full bg-white/75" />
-            <div className="h-[41px] w-full border-t-2 border-[#0F141A] bg-[#161C23]" />
+      <StageCanvas width={STAGE_WIDTH} height={STAGE_HEIGHT}>
+        {/* Latar Opsi A: Deretan Ruko di bagian atas + jalan aspal perspektif turun dari atas ke loket bawah */}
+        <div className="absolute inset-0 bg-[#181E25]">
+          {/* Area Ruko Atas */}
+          <div className="absolute inset-x-0 top-0 h-[560px] overflow-hidden bg-[#1B2128]">
+            {!bgError && (
+              <img
+                src={backgroundUrl}
+                alt={`Latar PARIS ${themeConfig.label}`}
+                className="h-full w-full object-cover object-top"
+                draggable={false}
+                onError={() => setBgError(true)}
+              />
+            )}
+            {/* Gradasi halus tepi bawah ruko menyatu ke area parkiran */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent via-[#1B2128]/75 to-[#1E242B]" />
           </div>
+
+          {/* Lapisan Jalan Aspal Perspektif: Turun dari Atas-Kiri -> Belok ke Loket & Keluar Kanan */}
+          <svg
+            viewBox="0 0 1080 1280"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="pointer-events-none absolute inset-0 h-full w-full"
+          >
+            {/* Lahan pelataran parkiran gelap */}
+            <rect x="0" y="458" width="1080" height="822" fill="#181E25" />
+
+            {/* Trotoar batas ruko + kanstin kuning-hitam halus */}
+            <rect x="0" y="446" width="1080" height="22" fill="#334155" />
+            <rect x="0" y="466" width="1080" height="6" fill="#0F141A" />
+
+            {/* Badan Jalan Aspal Perspektif (jalur antre dari atas-kiri turun lalu melebar ke kanan) */}
+            <path
+              d="M72 468 L352 468 L540 940 L1080 940 L1080 1228 L0 1228 L0 940 Z"
+              fill="#222932"
+            />
+
+            {/* Kedalaman bayangan sisi kiri & kanan jalur turun */}
+            <path
+              d="M72 468 L0 940 L0 1228 L24 1228 L24 940 L94 468 Z"
+              fill="#14191F"
+              opacity="0.55"
+            />
+
+            {/* Garis tepi jalur antrean turun (sisi kiri & sisi kanan pulau pos) */}
+            <path
+              d="M84 472 L16 942"
+              stroke="#FAF50A"
+              strokeWidth="4"
+              strokeOpacity="0.6"
+              strokeDasharray="18 14"
+            />
+            <path
+              d="M342 472 L528 946 L1080 946"
+              stroke="#FAF50A"
+              strokeWidth="5"
+              strokeOpacity="0.72"
+            />
+
+            {/* Marka garis tengah putus-putus mengarah turun dari atas ke bawah lalu belok kanan */}
+            <path
+              d="M214 484 C232 640, 272 820, 326 980 C362 1080, 445 1110, 560 1110 L1045 1110"
+              stroke="#FFFFFF"
+              strokeWidth="5"
+              strokeOpacity="0.28"
+              strokeDasharray="24 22"
+              strokeLinecap="round"
+            />
+
+            {/* Panah arah antre halus di aspal */}
+            <path
+              d="M206 540 L226 572 L242 536"
+              stroke="#FAF50A"
+              strokeWidth="5"
+              strokeOpacity="0.35"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M250 740 L272 778 L292 736"
+              stroke="#FAF50A"
+              strokeWidth="5"
+              strokeOpacity="0.38"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M735 1094 L775 1110 L735 1126"
+              stroke="#FFFFFF"
+              strokeWidth="5"
+              strokeOpacity="0.32"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+
+            {/* Pulau beton di belakang Pos Parkir (sisi kanan tengah) */}
+            <path
+              d="M520 946 L1080 946 L1080 468 L352 468 Z"
+              fill="#1E2631"
+              opacity="0.72"
+            />
+
+            {/* Garis tepi putih & trotoar paling depan */}
+            <rect x="0" y="1224" width="1080" height="6" fill="#FFFFFF" fillOpacity="0.82" />
+            <rect x="0" y="1230" width="1080" height="50" fill="#13181F" />
+          </svg>
         </div>
 
-        {/* Overlay PiP Jalur VVIP di Kiri Atas (rasio & tata letak 16:9 identik jalur reguler) */}
+        {/* Overlay PiP Jalur VVIP di Kiri Atas (otomatis turun saat Spotlight aktif agar tidak bertabrakan) */}
         <VvipOverlay
           vvipLane={vvipLane}
           gateMode={stageState.setup?.gateMode}
           backgroundUrl={backgroundUrl}
+          treatedEntryIds={treatedEntryIds}
+          hasActiveSpotlight={hasActiveSpotlight}
         />
 
-        {/* Antrean Kendaraan Reguler Ukuran Besar (Area Kiri ~63%) */}
-        <RegularQueueLane regularLane={regularLane} />
+        {/* Antrean Kendaraan Reguler: Paling Depan Solid + Antrean Belakang Turun dari Atas & Transparan */}
+        <RegularQueueLane
+          regularLane={regularLane}
+          treatedEntryIds={treatedEntryIds}
+        />
 
-        {/* Pos Parkir Close-Up (Operator / Manless QRIS-EMoney di Area Tengah-Kanan ~25%) */}
+        {/* Pos Parkir Besar & Jelas (Operator / Manless QRIS-EMoney di Kanan-Bawah) */}
         <GateStation
           gateMode={stageState.setup?.gateMode}
           frontEntry={frontRegular}
         />
 
-        {/* Barrier Gate Tampak Samping Asli (berdiri di tepi depan-kanan jalan, di depan alas pos) */}
+        {/* Barrier Gate Tampak Samping Asli (GSAP mekanis naik/turun) */}
         <SideBarrierGate
           variant="regular"
           isOpen={isRegularBarrierOpen}
           className="absolute z-[45]"
-          style={{ left: 1516, top: 280, width: 410, height: 795 }}
+          style={{ left: 792, top: 616, width: 288, height: 590 }}
         />
+
+        {/* Kartu Spotlight VVIP Melayang di Area Atas */}
+        <SpotlightOverlay
+          spotlight={activeSpotlight}
+          pendingCount={spotlightPendingCount}
+        />
+
+        {/* Efek Tip, Banner Traktir/Batch, & Konfeti 100+ Coin */}
+        <EffectOverlay
+          tipToasts={tipToasts}
+          treatBanner={treatBanner}
+          confettiSignal={confettiSignal}
+          hasActiveSpotlight={hasActiveSpotlight}
+        />
+
+        {/* Indikator halus saat audio siaran di-mute dari panel kontrol */}
+        {isMuted && (
+          <div
+            className="pointer-events-none absolute bottom-4 left-5 z-[60] flex items-center gap-2 rounded-full border-2 border-red-400/80 bg-[#141A22]/92 px-4 py-1.5 text-[14px] font-black text-red-300 shadow-lg"
+            data-audio-muted="true"
+          >
+            <span>🔇</span>
+            <span>SUARA SIARAN MUTE</span>
+          </div>
+        )}
 
         {/* Tombol sekali klik untuk membuka izin audio Chrome (window capture TikTok LIVE Studio) */}
         {!audioUnlocked && (
           <button
             type="button"
             onClick={handleUnlockAudio}
-            className="absolute bottom-5 right-6 z-50 flex items-center gap-2 rounded-full border-2 border-[#FAF50A]/80 bg-[#141A22]/92 px-5 py-2 text-[16px] font-extrabold text-[#FAF50A] shadow-xl backdrop-blur-sm transition hover:bg-[#232D3A]"
+            className="absolute bottom-4 right-5 z-[65] flex items-center gap-2 rounded-full border-2 border-[#FAF50A]/85 bg-[#141A22]/95 px-5 py-2 text-[15px] font-extrabold text-[#FAF50A] shadow-xl backdrop-blur-sm transition hover:bg-[#232D3A]"
           >
-            <span>Klik sekali untuk aktifkan suara siaran</span>
+            <span>🔊 Klik sekali untuk aktifkan suara siaran</span>
           </button>
         )}
       </StageCanvas>

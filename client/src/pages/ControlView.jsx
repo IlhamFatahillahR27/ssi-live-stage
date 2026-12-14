@@ -1,6 +1,8 @@
+import AlertList from '../components/control/AlertList.jsx';
 import ConnectionStatus from '../components/control/ConnectionStatus.jsx';
 import QueueList from '../components/control/QueueList.jsx';
 import SetupForm from '../components/control/SetupForm.jsx';
+import TikTokConnect from '../components/control/TikTokConnect.jsx';
 import StageShortcuts from '../components/control/StageShortcuts.jsx';
 import SimulatorPanel from '../components/control/SimulatorPanel.jsx';
 import { useControlSocket } from '../components/control/useControlSocket.js';
@@ -15,7 +17,7 @@ function Card({ title, children }) {
 }
 
 export default function ControlView() {
-  const { state, linked, send } = useControlSocket();
+  const { state, linked, alerts, dismissAlert, send } = useControlSocket();
 
   return (
     <main className="min-h-screen bg-slate-950 p-4 text-slate-100">
@@ -24,6 +26,8 @@ export default function ControlView() {
         <ConnectionStatus linked={linked} connection={state?.connection} />
       </header>
 
+      <AlertList alerts={alerts} onDismiss={dismissAlert} />
+
       {state ? (
         <div className="grid gap-4 md:grid-cols-3">
           <Card title="Buka Stage (tab baru)">
@@ -31,6 +35,9 @@ export default function ControlView() {
           </Card>
           <Card title="Setup">
             <SetupForm key={JSON.stringify(state.setup)} setup={state.setup} onSend={send} />
+          </Card>
+          <Card title="Koneksi TikTok">
+            <TikTokConnect setup={state.setup} connection={state.connection} onSend={send} />
           </Card>
           <Card title="Simulasi">
             <SimulatorPanel onSend={send} />

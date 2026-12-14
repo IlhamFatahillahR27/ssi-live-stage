@@ -3,7 +3,9 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
+import { AvatarProxy } from './avatarProxy.js';
 import { Engine } from './engine.js';
+import { EventLog } from './eventLog.js';
 import { createBroadcaster, registerSockets } from './sockets.js';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
@@ -15,6 +17,7 @@ const PORT = Number(process.env.SERVER_PORT) || 3001;
 // Panel kontrol tidak memakai login, jadi default hanya bisa diakses dari komputer ini.
 const HOST = process.env.SERVER_HOST || '127.0.0.1';
 const DIST = path('../client/dist');
+const LOG_DIR = process.env.EVENT_LOG_DIR || path('../logs');
 
 const app = express();
 const httpServer = createServer(app);
@@ -24,6 +27,10 @@ app.get('/api/health', (req, res) => {
   res.json({ ok: true });
 });
 
+const engine = new Engine({ ...createBroadcaster(io), eventLog: new EventLog(LOG_DIR) });
+const avatars = new AvatarProxy({ getSource: (userId) => engine.avatarSources.get(userId) });
+app.get('/api/avatar', avatars.handler);
+
 // Hasil build React (npm start). Saat development, halaman disajikan Vite.
 if (existsSync(DIST)) {
   app.use(express.static(DIST));
@@ -32,7 +39,6 @@ if (existsSync(DIST)) {
   });
 }
 
-const engine = new Engine(createBroadcaster(io));
 registerSockets(io, engine);
 
 httpServer.on('error', (error) => {
