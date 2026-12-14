@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 140" fill="none">
+  <defs>
+    <linearGradient id="vvipGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="50%" stop-color="#FAF50A" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+    <linearGradient id="vvipBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#27272A" />
+      <stop offset="55%" stop-color="#18181B" />
+      <stop offset="100%" stop-color="#09090B" />
+    </linearGradient>
+  </defs>
+
+  <!-- Golden glow ground shadow -->
+  <ellipse cx="112" cy="129" rx="92" ry="9" fill="#F59E0B" opacity="0.28" />
+  <ellipse cx="112" cy="129" rx="84" ry="7" fill="#09090B" opacity="0.55" />
+
+  <!-- Roof rack rails (Gold) -->
+  <path d="M52 25 L146 25" stroke="url(#vvipGold)" stroke-width="4" stroke-linecap="round" />
+  <line x1="64" y1="25" x2="64" y2="30" stroke="#F59E0B" stroke-width="3" />
+  <line x1="136" y1="25" x2="136" y2="30" stroke="#F59E0B" stroke-width="3" />
+
+  <!-- Luxury SUV Body -->
+  <path d="M20 105 L20 68 C20 58 26 50 38 42 L48 31 C54 27 64 26 76 26 L142 26 C154 26 164 34 174 56 L196 62 C205 65 209 73 209 84 L209 105 C209 111 204 115 196 115 L30 115 C24 115 20 111 20 105 Z" fill="url(#vvipBody)" stroke="url(#vvipGold)" stroke-width="3" stroke-linejoin="round" />
+
+  <!-- Metallic gold waist trim -->
+  <path d="M22 76 L207 76" stroke="url(#vvipGold)" stroke-width="3.5" />
+  <path d="M22 104 L207 104" stroke="#F59E0B" stroke-width="2" opacity="0.7" />
+
+  <!-- Tinted rear windows -->
+  <path d="M36 64 L48 36 L100 36 L100 64 Z" fill="#09090B" stroke="#F59E0B" stroke-width="2" stroke-linejoin="round" />
+  <line x1="48" y1="60" x2="62" y2="40" stroke="#FAF50A" stroke-width="2.5" stroke-linecap="round" opacity="0.35" />
+
+  <!-- Driver window (open slot for VVIP avatar) -->
+  <path d="M107 36 L142 36 C152 36 159 42 167 64 L107 64 Z" fill="#18181B" stroke="#FAF50A" stroke-width="2.4" stroke-linejoin="round" />
+
+  <!-- Gold crown emblem on rear door -->
+  <path d="M62 84 L66 92 L71 86 L76 92 L80 84 L79 96 L63 96 Z" fill="url(#vvipGold)" />
+
+  <!-- Gold door handles & side mirror -->
+  <rect x="112" y="82" width="14" height="4.5" rx="2" fill="url(#vvipGold)" />
+  <rect x="65" y="82" width="14" height="4.5" rx="2" fill="url(#vvipGold)" />
+  <path d="M162 60 L174 58 C178 58 178 66 173 68 L162 68 Z" fill="#18181B" stroke="#FAF50A" stroke-width="2" />
+
+  <!-- LED Headlight & Gold Grille -->
+  <path d="M194 70 L207 73 L207 84 L194 84 Z" fill="#FAF50A" stroke="#1E242B" stroke-width="2" />
+  <rect x="196" y="88" width="13" height="14" rx="3" fill="url(#vvipGold)" stroke="#18181B" stroke-width="2" />
+  <rect x="20" y="72" width="8" height="16" rx="3" fill="#EF4444" stroke="#F59E0B" stroke-width="1.8" />
+
+  <!-- Wheel arches -->
+  <path d="M36 115 A23 23 0 0 1 82 115" fill="#09090B" />
+  <path d="M140 115 A23 23 0 0 1 186 115" fill="#09090B" />
+
+  <!-- Rear luxury gold-rim wheel -->
+  <g id="wheel-back">
+    <circle cx="59" cy="112" r="19" fill="#09090B" stroke="#27272A" stroke-width="2" />
+    <circle cx="59" cy="112" r="11" fill="url(#vvipGold)" stroke="#18181B" stroke-width="2" />
+    <circle cx="59" cy="112" r="4.5" fill="#18181B" />
+  </g>
+
+  <!-- Front luxury gold-rim wheel -->
+  <g id="wheel-front">
+    <circle cx="163" cy="112" r="19" fill="#09090B" stroke="#27272A" stroke-width="2" />
+    <circle cx="163" cy="112" r="11" fill="url(#vvipGold)" stroke="#18181B" stroke-width="2" />
+    <circle cx="163" cy="112" r="4.5" fill="#18181B" />
+  </g>
+
+  <!-- Sparkle stars -->
+  <path d="M196 34 L198 40 L204 42 L198 44 L196 50 L194 44 L188 42 L194 40 Z" fill="#FAF50A" />
+  <path d="M32 22 L33.5 26 L37.5 27.5 L33.5 29 L32 33 L30.5 29 L26.5 27.5 L30.5 26 Z" fill="#FDE047" />
+
+  <!-- Avatar slot guide (cx=128, cy=50, r=24) -->
+  <g id="avatar-slot">
+    <circle cx="128" cy="50" r="24" fill="#FAF50A" fill-opacity="0.12" stroke="#FAF50A" stroke-width="2.5" stroke-dasharray="5 4" />
+  </g>
+</svg>

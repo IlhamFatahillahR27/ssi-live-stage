@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 88" fill="none">
+  <defs>
+    <linearGradient id="vvipSignGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="50%" stop-color="#FAF50A" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+  <!-- Support poles -->
+  <rect x="26" y="64" width="10" height="24" fill="#18181B" stroke="#F59E0B" stroke-width="2" />
+  <rect x="224" y="64" width="10" height="24" fill="#18181B" stroke="#F59E0B" stroke-width="2" />
+  <!-- Signboard -->
+  <rect x="6" y="8" width="248" height="60" rx="12" fill="#111827" stroke="url(#vvipSignGold)" stroke-width="4" />
+  <!-- Gold Crown Badge -->
+  <rect x="18" y="19" width="38" height="38" rx="8" fill="url(#vvipSignGold)" />
+  <path d="M26 44 L29 31 L34 38 L37 29 L40 38 L45 31 L48 44 Z" fill="#18181B" />
+  <!-- Text -->
+  <text x="66" y="37" fill="#FAF50A" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="900" letter-spacing="1.2">VVIP FAST LANE</text>
+  <text x="66" y="54" fill="#FDE68A" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.4">BEBAS ANTRE • GIFT 20+ COIN</text>
+</svg>
