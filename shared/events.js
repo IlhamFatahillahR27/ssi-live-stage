@@ -30,6 +30,7 @@ export const EVENTS = {
   //   set_npc, set_mute: value = true | false
   //   set_tts: value = true | false. Matikan/nyalakan seluruh TTS, SFX tetap jalan.
   //   set_chat_tts: value = true | false. TTS khusus komentar bebas (chat_walker).
+  //   set_chat_cooldown: value = detik (bilangan bulat 0-600). Jeda per user antar chat_walker, 0 = tanpa batas.
   //   block_user: value = userId. Blacklist sesi: user tidak tampil di stage dan tidak dibacakan.
   CONTROL_OVERRIDE: 'control:override',
   // server -> control. Payload: { code, message }
@@ -103,6 +104,7 @@ export const OVERRIDE_ACTIONS = {
   SET_MUTE: 'set_mute',
   SET_TTS: 'set_tts',
   SET_CHAT_TTS: 'set_chat_tts',
+  SET_CHAT_COOLDOWN: 'set_chat_cooldown',
   BLOCK_USER: 'block_user',
 };
 

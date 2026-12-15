@@ -24,5 +24,6 @@
   "muted": false,
   "npcEnabled": true,
   "ttsEnabled": true,
-  "chatTtsEnabled": false
+  "chatTtsEnabled": false,
+  "chatCooldownSec": 60
 }

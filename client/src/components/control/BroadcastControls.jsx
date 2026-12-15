@@ -17,6 +17,30 @@ function Toggle({ label, on, onLabel, offLabel, onClick }) {
   );
 }
 
+const COOLDOWN_PRESETS = [0, 15, 30, 60, 120, 300];
+const cooldownLabel = (seconds) => (seconds === 0 ? 'Tanpa batas' : seconds < 60 ? `${seconds} dtk` : `${seconds / 60} menit`);
+
+/** Jeda per user antar komentar bebas yang tampil sebagai pejalan kaki. */
+function ChatCooldown({ seconds, onChange }) {
+  const options = COOLDOWN_PRESETS.includes(seconds) ? COOLDOWN_PRESETS : [...COOLDOWN_PRESETS, seconds].sort((a, b) => a - b);
+  return (
+    <label className="flex items-center justify-between gap-2 rounded-md bg-slate-800 px-3 py-2 text-sm">
+      <span className="font-semibold">Jeda chat bebas per user</span>
+      <select
+        value={seconds}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="rounded bg-slate-700 px-2 py-1 text-xs text-slate-100"
+      >
+        {options.map((value) => (
+          <option key={value} value={value}>
+            {cooldownLabel(value)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /** Sisa detik Fever Mode, dihitung dari `endsAt` server. */
 function useFeverSeconds(fever) {
   const [now, setNow] = useState(() => Date.now());
@@ -116,6 +140,10 @@ export default function BroadcastControls({ state, onSend }) {
           onClick={() => override(OVERRIDE_ACTIONS.SET_CHAT_TTS, !state.chatTtsEnabled)}
         />
       </div>
+      <ChatCooldown
+        seconds={state.chatCooldownSec ?? 60}
+        onChange={(value) => override(OVERRIDE_ACTIONS.SET_CHAT_COOLDOWN, value)}
+      />
       <ClearQueue key={total === 0 ? 'empty' : 'filled'} total={total} onConfirm={() => override(OVERRIDE_ACTIONS.CLEAR_QUEUE)} />
     </div>
   );

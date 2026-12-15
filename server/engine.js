@@ -24,6 +24,7 @@ const USERNAME_LIMIT = 50;
 const AVATAR_SOURCE_LIMIT = 5000;
 const BLOCKED_LIMIT = 5000;
 const FLAGGED_TRACK_LIMIT = 1000;
+const CHAT_COOLDOWN_MAX_SEC = 600;
 
 export class Engine {
   /**
@@ -62,6 +63,8 @@ export class Engine {
     this.ttsEnabled = true;
     // Komentar bebas dibacakan hanya jika operator mengizinkan (opt-in).
     this.chatTtsEnabled = false;
+    // Jeda per user antar chat_walker (detik). Operator bisa mengubahnya dari panel kontrol.
+    this.chatCooldownSec = Math.round(this.product.rules.chatWalker.perUserCooldownMs / 1000);
     // Blacklist sesi (userId). Tidak tampil di stage, tidak dibacakan. Hilang saat server restart.
     this.blocked = new Set();
     this.walkerAt = new Map();
@@ -106,6 +109,7 @@ export class Engine {
       npcEnabled: this.npcEnabled,
       ttsEnabled: this.ttsEnabled,
       chatTtsEnabled: this.chatTtsEnabled,
+      chatCooldownSec: this.chatCooldownSec,
     };
   }
 
@@ -138,6 +142,9 @@ export class Engine {
         break;
       case OVERRIDE_ACTIONS.SET_CHAT_TTS:
         this._setFlag('chatTtsEnabled', payload.value);
+        break;
+      case OVERRIDE_ACTIONS.SET_CHAT_COOLDOWN:
+        this._setChatCooldown(payload.value);
         break;
       case OVERRIDE_ACTIONS.BLOCK_USER:
         this._blockUser(payload.value);
@@ -250,6 +257,13 @@ export class Engine {
     this.emitState(this.getState());
   }
 
+  /** Detik bulat 0-600. Selain itu diabaikan. */
+  _setChatCooldown(value) {
+    if (!Number.isInteger(value) || value < 0 || value > CHAT_COOLDOWN_MAX_SEC) return;
+    this.chatCooldownSec = value;
+    this.emitState(this.getState());
+  }
+
   /**
    * Komentar non-menu: promosi/judol/kasar diteruskan ke operator, sisanya jadi pejalan kaki
    * (juga saat ada kendaraan, tanpa TTS), maksimal satu per user per `perUserCooldownMs`.
@@ -257,7 +271,8 @@ export class Engine {
   _handleFreeChat(event) {
     const userId = String(event.userId);
     if (this.blocked.has(userId)) return;
-    const { maxLength, cooldownMs, perUserCooldownMs } = this.product.rules.chatWalker;
+    const { maxLength, cooldownMs } = this.product.rules.chatWalker;
+    const perUserCooldownMs = this.chatCooldownSec * 1000;
     const result = analyzeChat(event.value, maxLength);
     if (result.verdict === 'empty') return;
 

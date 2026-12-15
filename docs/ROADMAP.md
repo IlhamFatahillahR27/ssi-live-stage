@@ -223,7 +223,8 @@ Saat tersambung, client menyebutkan perannya: `io({ auth: { role } })` dengan `r
   "muted": false,
   "npcEnabled": true,
   "ttsEnabled": true,
-  "chatTtsEnabled": false
+  "chatTtsEnabled": false,
+  "chatCooldownSec": 60
 }
 ```
 
@@ -236,6 +237,7 @@ Saat tersambung, client menyebutkan perannya: `io({ auth: { role } })` dengan `r
 | `phase` | `queued`, `at_gate`, `paying`, `exiting` |
 | `ttsEnabled` | `true` = TTS menyala. `false` = semua TTS mati, SFX tetap jalan. |
 | `chatTtsEnabled` | `true` = teks `chat_walker` dengan `speak: true` boleh dibacakan. Default `false` (opt-in operator). |
+| `chatCooldownSec` | Jeda per user antar `chat_walker`, dalam detik (0–600). `0` = tanpa batas. Default dari `rules.chatWalker.perUserCooldownMs` (60). Diubah operator lewat `set_chat_cooldown`. |
 
 `visible` diurutkan dari yang paling dekat gate. Pergantian `phase` dan lamanya diatur server.
 

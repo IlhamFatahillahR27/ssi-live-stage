@@ -328,6 +328,32 @@ describe('Engine: event global, idle, dan alert', () => {
       assert.equal(walkers().length, 4);
     });
 
+    it('cooldown bisa diatur operator: state ikut berubah dan nilai tidak valid diabaikan', () => {
+      assert.equal(engine.getState().chatCooldownSec, walkerCooldown / 1000);
+      for (const value of [-1, 601, 1.5, '30', null, NaN]) {
+        engine.override({ action: 'set_chat_cooldown', value });
+        assert.equal(engine.getState().chatCooldownSec, walkerCooldown / 1000);
+      }
+      engine.override({ action: 'set_chat_cooldown', value: 15 });
+      assert.equal(engine.getState().chatCooldownSec, 15);
+      assert.equal(states.at(-1).chatCooldownSec, 15);
+      chat(1, 'pertama');
+      clock.advance(14999);
+      chat(1, 'terlalu cepat');
+      assert.equal(walkers().length, 1);
+      clock.advance(1);
+      chat(1, 'boleh lagi');
+      assert.equal(walkers().length, 2);
+    });
+
+    it('cooldown 0 = tanpa batas per user', () => {
+      engine.override({ action: 'set_chat_cooldown', value: 0 });
+      chat(1, 'satu');
+      chat(1, 'dua');
+      chat(1, 'tiga');
+      assert.equal(walkers().length, 3);
+    });
+
     it('tetap dikirim saat ada kendaraan di jalur, tanpa TTS', () => {
       engine.override({ action: 'set_chat_tts', value: true });
       engine.handleEvent(viewer(9, 'comment', '1'));

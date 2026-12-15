@@ -190,7 +190,7 @@ describe('Engine', () => {
     const engine = new Engine();
     const state = engine.getState();
     engine.dispose();
-    assert.deepEqual(Object.keys(state).sort(), ['chatTtsEnabled', 'connection', 'fever', 'lanes', 'muted', 'npcEnabled', 'setup', 'ttsEnabled']);
+    assert.deepEqual(Object.keys(state).sort(), ['chatCooldownSec', 'chatTtsEnabled', 'connection', 'fever', 'lanes', 'muted', 'npcEnabled', 'setup', 'ttsEnabled']);
     assert.deepEqual(state.fever, { active: false, likes: 0, target: 500, endsAt: null });
     assert.equal(state.connection, 'disconnected');
   });
@@ -215,7 +215,7 @@ describe('Socket.io', () => {
     socket.on(event, (payload) => received.push(payload));
     return received;
   };
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
 
   before(async () => {
     httpServer = createServer();

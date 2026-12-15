@@ -147,6 +147,7 @@ Implementasi di Track A (`npm test --prefix server`: 137 test; panel di `/contro
   - **Pengumuman:** 8 teks per tema dari `docs/handoff/stage.md` sudah masuk ke `PARIS.themes.*.announcements` (`shared/products.js`).
   - **Akumulasi gift per user (Opsi 1)**, di `QueueManager.gift`: coin diakumulasi per `userId` selama satu sesi (reset saat `connectTikTok` memulai sesi baru, maksimal 5000 user). Akumulasi 1–19 tetap `tip`. Begitu mencapai `vvipMin` (20) sekali per siklus: VVIP + `spotlight` (+ traktir kendaraan di depannya). Satu gift ≥20 selalu `spotlight`. Mencapai `batchMin` (100): Big Spender (`spotlight` + `batch_treat`), akumulasi jadi `total % 100`, status VVIP siklus direset. `spotlight.data.coins` berisi total akumulasi yang tercapai (bukan coin gift terakhir). `tip.data.coins` tetap coin gift itu saja.
   - **`chat_walker`**: dikirim juga saat ada kendaraan (`speak: false`), dibatasi per user `chatWalker.perUserCooldownMs` (60 dtk). User lain tidak ditahan.
+  - **Jeda chat bebas bisa diatur di `/control`** (dropdown "Jeda chat bebas per user": tanpa batas, 15/30 dtk, 1/2/5 menit). Kontrak baru: state `chatCooldownSec` (0–600, default 60 dari `perUserCooldownMs`) dan override `set_chat_cooldown` (`value` = detik bulat). Nilai di luar rentang diabaikan. Komentar menu `1`–`3` tidak terkena jeda ini. Stage tidak perlu berubah.
   - Uji: `node --test server/*.test.js` (tes baru di `queueManager.test.js` dan `engineEvents.test.js`).
 
 ## Butuh dari track lain
