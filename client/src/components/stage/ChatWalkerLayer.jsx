@@ -15,9 +15,8 @@ const CHIBI_VARIANTS = [
 // - Mode kepala animasi (warga depan gedung / NPC): kepala SVG 78×78 di (21, 6) sehingga dagu y=73 menumpu kerah.
 const CHIBI_VIEWBOX = { width: 120, height: 140, headCx: 60, headCy: 42, headR: 30 };
 
-// Warga ambient yang berjalan santai bolak-balik di halaman depan Ruko / Kampus / Rumah Sakit
-// saat jalur parkir kosong — memakai kepala animasi (bukan avatar bulat).
-const AMBIENT_PEDESTRIANS = [
+// Warga ambient saat mode Depan Gedung (tidak ada kendaraan).
+const STOREFRONT_AMBIENT_PEDESTRIANS = [
   {
     id: 'ambient-1',
     headVariant: 'bob_cokelat',
@@ -56,6 +55,36 @@ const AMBIENT_PEDESTRIANS = [
     duration: 18,
     delay: 5.2,
     opacity: 0.92,
+  },
+];
+
+// Warga ambient kecil yang berjalan santai di trotoar depan bangunan (y=446..468) saat mode Parkiran aktif.
+const PARKING_AMBIENT_PEDESTRIANS = [
+  {
+    id: 'park-ambient-1',
+    headVariant: 'hijab_pink',
+    bodyIndex: 2,
+    width: 66,
+    top: 382,
+    fromX: -70,
+    toX: 1120,
+    facing: 'right',
+    duration: 17,
+    delay: 0,
+    opacity: 0.8,
+  },
+  {
+    id: 'park-ambient-2',
+    headVariant: 'bapak',
+    bodyIndex: 1,
+    width: 64,
+    top: 384,
+    fromX: 1110,
+    toX: -70,
+    facing: 'left',
+    duration: 20,
+    delay: 4,
+    opacity: 0.76,
   },
 ];
 
@@ -104,7 +133,7 @@ function ChibiFigure({
       <img
         src={bodySrc}
         alt={username ? `Pejalan kaki ${username}` : 'Pejalan kaki'}
-        className="block h-full w-full drop-shadow-[0_12px_16px_rgba(0,0,0,0.48)]"
+        className="block h-full w-full drop-shadow-[0_10px_14px_rgba(0,0,0,0.45)]"
         style={{
           transform: facing === 'left' ? 'scaleX(-1)' : undefined,
         }}
@@ -112,7 +141,6 @@ function ChibiFigure({
       />
 
       {headMode === 'cartoon' ? (
-        /* Kepala karakter animasi 2D (ikut menghadap kiri/kanan sesuai arah jalan) */
         <div
           className="pointer-events-none absolute z-10"
           style={{
@@ -131,7 +159,6 @@ function ChibiFigure({
           />
         </div>
       ) : (
-        /* Foto profil bulat TikTok khusus untuk penonton yang berkomentar (`chat_walker`) */
         <div
           className="pointer-events-none absolute z-10"
           style={{
@@ -154,27 +181,120 @@ function ChibiFigure({
 }
 
 /**
- * Lapisan pejalan kaki di halaman depan Ruko / Kampus / Rumah Sakit saat jalur parkir kosong:
- * - Warga ambient selalu berjalan santai di trotoar depan gedung dengan kepala animasi (bukan avatar).
- * - Komentar non-`1–3` (`chat_walker` / simulasi komentar) menampilkan pejalan kaki utama
- *   memakai avatar bulat TikTok + bubble chat di foreground.
+ * Lapisan pejalan kaki untuk dua mode tampilan:
+ * - `sceneMode === 'storefront'` (tidak ada kendaraan): kamera fokus depan Ruko/Kampus/RS;
+ *   warga ambient berkepala animasi berjalan di trotoar, dan komentar `chat_walker`
+ *   tampil **HIGHLIGHT** besar di foreground dengan avatar bulat + bubble chat.
+ * - `sceneMode === 'parking'` (ada kendaraan): warga ambient & komentar `chat_walker`
+ *   tetap berjalan santai di **trotoar depan bangunan** (belakang pos & kendaraan, tanpa highlight).
  */
 export default function ChatWalkerLayer({
   primaryWalker = null,
   backgroundWalkers = [],
-  isIdle = false,
+  sidewalkWalkers = [],
+  sceneMode = 'storefront',
 }) {
+  const isStorefront = sceneMode === 'storefront';
   const displaySec = Math.max(3, (PARIS.rules.chatWalker?.displayMs || 6000) / 1000);
 
   return (
     <div
-      className="pointer-events-none absolute inset-0 z-[36] overflow-hidden select-none"
-      data-chat-walker-layer={isIdle ? (primaryWalker ? 'active' : 'ambient') : 'hidden'}
+      className={`pointer-events-none absolute inset-0 overflow-hidden select-none ${
+        isStorefront ? 'z-[36]' : 'z-[24]'
+      }`}
+      data-chat-walker-layer={isStorefront ? (primaryWalker ? 'highlight' : 'storefront') : 'sidewalk'}
     >
-      {/* Warga ambient berkepala animasi yang selalu meramaikan depan Ruko / Kampus / RS saat sepi */}
+      {/* ==================== MODE PARKIRAN: TROTOAR DEPAN GEDUNG (TANPA HIGHLIGHT) ==================== */}
       <AnimatePresence>
-        {isIdle &&
-          AMBIENT_PEDESTRIANS.map((ped) => (
+        {!isStorefront &&
+          PARKING_AMBIENT_PEDESTRIANS.map((ped) => (
+            <motion.div
+              key={ped.id}
+              initial={{ left: ped.fromX, opacity: 0 }}
+              animate={{
+                left: [ped.fromX, ped.toX],
+                opacity: ped.opacity,
+              }}
+              exit={{ opacity: 0, transition: { duration: 0.25 } }}
+              transition={{
+                left: {
+                  duration: ped.duration,
+                  repeat: Infinity,
+                  repeatType: 'loop',
+                  ease: 'linear',
+                  delay: ped.delay,
+                },
+                opacity: { duration: 0.4 },
+              }}
+              className="absolute"
+              style={{ top: ped.top }}
+              data-parking-ambient-pedestrian={ped.id}
+            >
+              <div className="animate-walker-bob">
+                <ChibiFigure
+                  width={ped.width}
+                  facing={ped.facing}
+                  bodyIndex={ped.bodyIndex}
+                  headMode="cartoon"
+                  headVariant={ped.headVariant}
+                />
+              </div>
+            </motion.div>
+          ))}
+      </AnimatePresence>
+
+      {/* Pejalan kaki komentar non-1..3 saat ADA kendaraan: berjalan santai di trotoar depan gedung (tanpa highlight) */}
+      <AnimatePresence>
+        {!isStorefront &&
+          sidewalkWalkers.map((walker, idx) => {
+            const goingRight = walker.direction !== 'left';
+            return (
+              <motion.div
+                key={walker.id}
+                initial={{
+                  left: goingRight ? -90 : 1120,
+                  opacity: 0,
+                }}
+                animate={{
+                  left: goingRight ? 1120 : -90,
+                  opacity: 0.9,
+                }}
+                exit={{ opacity: 0, transition: { duration: 0.25 } }}
+                transition={{
+                  left: { duration: 11 + (idx % 2) * 1.5, ease: 'linear' },
+                  opacity: { duration: 0.4 },
+                }}
+                className="absolute"
+                style={{ top: 326 + (idx % 2) * 8 }}
+                data-sidewalk-chat-walker="true"
+              >
+                <div className="flex flex-col items-center">
+                  {/* Bubble teks mungil & kalem di trotoar (tidak mencolok / bukan highlight) */}
+                  {walker.text && (
+                    <div className="mb-1 max-w-[190px] truncate rounded-full border border-white/30 bg-[#121923]/85 px-2.5 py-0.5 text-[11px] font-bold text-slate-100 shadow">
+                      {walker.text}
+                    </div>
+                  )}
+                  <div className="animate-walker-bob">
+                    <ChibiFigure
+                      username={walker.username}
+                      avatarUrl={walker.avatarUrl}
+                      width={74}
+                      facing={goingRight ? 'right' : 'left'}
+                      bodySeed={walker.username}
+                      headMode="avatar"
+                    />
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+      </AnimatePresence>
+
+      {/* ==================== MODE DEPAN GEDUNG (KOSONG): WARGA AMBIENT + HIGHLIGHT ==================== */}
+      <AnimatePresence>
+        {isStorefront &&
+          STOREFRONT_AMBIENT_PEDESTRIANS.map((ped) => (
             <motion.div
               key={ped.id}
               initial={{ left: ped.fromX, opacity: 0 }}
@@ -212,7 +332,7 @@ export default function ChatWalkerLayer({
 
       {/* Pejalan kaki latar dari komentar sebelumnya (transparan + blur ringan di trotoar) */}
       <AnimatePresence>
-        {isIdle &&
+        {isStorefront &&
           backgroundWalkers.map((walker, idx) => {
             const goingRight = walker.direction !== 'left';
             return (
@@ -250,9 +370,9 @@ export default function ChatWalkerLayer({
           })}
       </AnimatePresence>
 
-      {/* Pejalan kaki utama dari komentar penonton (`chat_walker`) — TETAP pakai avatar bulat + bubble chat */}
+      {/* Pejalan kaki utama (HIGHLIGHT) — hanya saat tidak ada kendaraan sama sekali */}
       <AnimatePresence mode="wait">
-        {isIdle && primaryWalker && (
+        {isStorefront && primaryWalker && (
           <motion.div
             key={primaryWalker.id}
             initial={{ left: -140, opacity: 0 }}
@@ -295,11 +415,9 @@ export default function ChatWalkerLayer({
                 <p className="text-[18px] font-extrabold leading-snug text-white break-words">
                   “{primaryWalker.text}”
                 </p>
-                {/* Ekor bubble mengarah ke kepala pejalan kaki */}
                 <div className="absolute -bottom-2.5 left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 border-b-[3px] border-r-[3px] border-[#FAF50A] bg-[#121923]" />
               </motion.div>
 
-              {/* Karakter Chibi berjalan sambil melihat HP dengan foto profil penonton */}
               <div className="animate-walker-bob">
                 <ChibiFigure
                   username={primaryWalker.username}
@@ -311,7 +429,6 @@ export default function ChatWalkerLayer({
                 />
               </div>
 
-              {/* Label nama di bawah kaki */}
               <div className="mt-1 rounded-full border border-white/30 bg-[#141A22]/92 px-3.5 py-0.5 text-[15px] font-extrabold text-white shadow-md">
                 {primaryWalker.username}
               </div>

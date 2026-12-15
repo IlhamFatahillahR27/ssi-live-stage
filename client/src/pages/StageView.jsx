@@ -60,6 +60,7 @@ export default function StageView() {
     confettiSignal,
     primaryWalker,
     backgroundWalkers,
+    sidewalkWalkers,
     handleStageEffect,
   } = useStageDirector({
     stageState,
@@ -343,11 +344,12 @@ export default function StageView() {
           </motion.div>
         </div>
 
-        {/* Pejalan Kaki dari Komentar Bebas (`chat_walker`) di halaman depan Ruko/Kampus/RS saat sepi */}
+        {/* Pejalan Kaki: mode Depan Gedung (highlight komentar + warga ambient) vs mode Parkiran (trotoar depan gedung tanpa highlight) */}
         <ChatWalkerLayer
           primaryWalker={primaryWalker}
           backgroundWalkers={backgroundWalkers}
-          isIdle={showStorefrontScene}
+          sidewalkWalkers={sidewalkWalkers}
+          sceneMode={showStorefrontScene ? 'storefront' : 'parking'}
         />
 
         {/* Overlay PiP Jalur VVIP di Kiri Atas (otomatis turun saat Spotlight aktif agar tidak bertabrakan) */}

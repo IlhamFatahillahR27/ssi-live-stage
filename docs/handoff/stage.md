@@ -25,10 +25,11 @@ Selesai dan berhenti di **Titik Sinkron 3**.
   - **Profil Tenang Tema Rumah Sakit:** saat `setup.theme === 'rumah-sakit'`, `audioManager.setTheme('rumah-sakit')` otomatis meredam kerasnya suara kendaraan (`motor`/`mobil`/`bus` ke ~25–28% volume) & SFX heboh (`feverStart`/`inFeverMode`/`bigSpender` ke ~48–55%), menurunkan tempo TTS ke `0.96` (`0.92` untuk VVIP), melembutkan efek visual Fever Mode ke palet teal-sejuk, dan menyesuaikan sapaan petugas di `GateStation.jsx`.
   - **Kejelasan Pelafalan TTS VVIP (`audioManager.js`, `useStageDirector.js`):** normalisasi fonetik otomatis tanpa jeda patah (`VVIP` → `fi fi aypi`, `VIP` → `fi aypi`, `PARIS` → `Paris`, `QRIS` → `kris`, `E-Money` → `i mani`), tempo natural (`rate: 1.0` untuk VVIP, `0.96` di Rumah Sakit), jeda `380ms` setelah intro fanfare `giftVip`/`bigSpender`, serta *audio ducking* sementara pada channel `gift` & `fever-loop` selama TTS VVIP/Follow berbicara.
   - `VvipOverlay.jsx` kini mereset `bgError` saat `backgroundUrl` berganti tema agar latar PiP selalu ikut berubah.
-- **Pejalan Kaki Komentar Bebas (`chat_walker`) & Kontrol TTS (`ChatWalkerLayer.jsx`, `client/public/assets/chibi/body-01..04-walk.svg`, `useStageDirector.js`, `audioManager.js`):**
-  - 4 aset SVG chibi tanpa kepala (`viewBox="0 0 120 140"`, pose jalan memegang HP) dibuat sesuai spesifikasi `ssi-asset-generator`.
-  - Saat jalur parkir kosong dan server mengirim `stage:effect` `chat_walker`, karakter chibi utama berjalan melintasi sisi kiri-depan sambil menampilkan *bubble chat* (maks 45 karakter, dengan badge `🔊 TTS` bila dibacakan), sementara pejalan kaki sebelumnya bergulir ke trotoar belakang secara transparan & sedikit blur (maks `maxBackgroundWalkers = 3`). Seluruh pejalan kaki langsung menghilang halus ketika kendaraan masuk jalur.
-  - Menyinkronkan `state.ttsEnabled` (mematikan/menyalakan seluruh TTS tanpa mematikan SFX + indikator `TTS NONAKTIF (SFX ON)`) dan `state.chatTtsEnabled` (hanya membacakan TTS `chat_walker` bila `data.speak === true && ttsEnabled && chatTtsEnabled`).
+- **Pejalan Kaki Komentar Bebas (`chat_walker`) & Mode Depan Gedung (`ChatWalkerLayer.jsx`, `CartoonHead.jsx`, `client/public/assets/chibi/body-01..04-walk.svg`, `useStageDirector.js`, `audioManager.js`):**
+  - 4 aset SVG chibi (`viewBox="0 0 120 140"`, pose jalan memegang HP) + 6 kepala animasi 2D (`CartoonHead.jsx`) untuk warga ambient & pengendara NPC/bot (`isNpc: true`).
+  - **Saat jalur parkir kosong (mode Depan Gedung):** kamera fokus penuh ke depan Ruko/Kampus/Rumah Sakit (jalur kendaraan & pos disembunyikan halus), 3 warga ambient berkepala animasi berjalan di trotoar, dan `chat_walker` tampil **HIGHLIGHT** besar di foreground dengan avatar bulat + *bubble chat* (maks 45 huruf, TTS opsional).
+  - **Saat jalur parkir terisi (mode Parkiran):** warga ambient & pejalan kaki `chat_walker` tetap berjalan santai di **trotoar depan bangunan** (`z-[24]`, di belakang Pos Parkir & kendaraan) dengan bubble kecil tanpa highlight dan tanpa mengganggu TTS antrean.
+  - Menyinkronkan `state.ttsEnabled` (mematikan/menyalakan seluruh TTS tanpa mematikan SFX + indikator `TTS NONAKTIF (SFX ON)`) dan `state.chatTtsEnabled`.
 - **Mock Server & Panel Uji Tahap 3B (`client/src/mocks/mockStageServer.js`, `MockControlsBar.jsx`):**
   - Menambahkan pemilih 3 tema (`Ruko`, `Kampus`, `RS (Tenang)`) untuk menguji seluruh **6 kombinasi (3 tema × 2 mode gate)**, toggle **TTS: ON/OFF** & **TTS Chat: ON/OFF**, serta tombol uji **★ Follow Baru**, **↗ Share Live**, **❤ +120 Like**, **⚡ Palang Kilat**, **🤖 NPC Depan**, **📢 Pengumuman**, dan **🚶 Chat Bebas (Pejalan Kaki)**.
 
@@ -54,7 +55,11 @@ Selesai dan berhenti di **Titik Sinkron 3**.
      - Begitu akumulasi mencapai **`batchMin` (100 coin)**: langsung memicu **Big Spender** (VVIP + **Spotlight** + **Traktir 1 Batch** + konfeti), lalu counter akumulasi user tersebut dikurangi 100 (`total = total % 100`, status VVIP siklus direset) sehingga sisa berlebih tetap dihitung untuk siklus berikutnya.
      - Jika sekali kirim langsung `≥ 100` coin: langsung Big Spender dan sisa berlebih tetap dihitung (`(prev + coins) % 100`).
      - Untuk Stage (Track B), `stage:effect` `spotlight` / `tip` tidak wajib mengubah skema kontrak (`data.coins` cukup mengirim nilai yang relevan — mis. total akumulasi yang tercapai saat memicu VVIP/Big Spender agar kartu Spotlight menampilkan angka ≥20 / ≥100 dengan benar!).
-3. *(Lanjutan diskusi fitur opsional setelah sinkron, jika disetujui)*:
+3. **Kirim `chat_walker` juga saat ada kendaraan (Disetujui Pengguna):**
+   - Di `server/engine.js` (`_handleFreeChat`), saat ini komentar bebas dibuang jika `!idle` (ada kendaraan di jalur reguler/VVIP).
+   - Pengguna meminta agar **ketika ada kendaraan pun**, komentar non-`1–3` yang lolos `chatFilter.js` & `cooldownMs` tetap dikirim sebagai `stage:effect` `chat_walker` (Stage sudah menampilkannya sebagai pejalan kaki kecil di trotoar depan bangunan tanpa highlight & tanpa TTS; lalu baru di-highlight besar di foreground ketika tidak ada kendaraan sama sekali).
+   - Untuk keamanan audio, `data.speak` boleh dikirim `false` ketika `!idle` (Stage juga sudah menahan TTS `chat_walker` saat jalur terisi).
+4. *(Lanjutan diskusi fitur opsional setelah sinkron, jika disetujui)*:
    - Fitur pejalan kaki dari komentar non-`1–3` saat sepi (`chat_walker`), filter judol/promosi di `/control`, dan tombol toggle TTS di panel kontrol (detail di bagian Usulan perubahan kontrak).
 
 ## Usulan perubahan kontrak

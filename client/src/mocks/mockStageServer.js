@@ -356,35 +356,25 @@ export function createMockStageSocket(initialPreset = 'default') {
         }));
       },
       /**
-       * Uji pejalan kaki komentar bebas (`chat_walker`).
-       * Otomatis mengosongkan jalur parkir terlebih dahulu sesuai aturan server (hanya saat sepi).
+       * Uji pejalan kaki komentar bebas (`chat_walker`):
+       * - Jika jalur parkir sedang terisi -> muncul berjalan santai di trotoar depan gedung (tanpa highlight).
+       * - Jika jalur parkir kosong -> tampil HIGHLIGHT di foreground depan gedung.
        */
       triggerChatWalker() {
-        const needsClear =
-          (state.lanes?.regular?.visible?.length || 0) > 0 ||
-          (state.lanes?.vvip?.visible?.length || 0) > 0;
-        if (needsClear) {
-          updateState((prev) => ({
-            ...prev,
-            lanes: {
-              regular: { visible: [], waiting: 0 },
-              vvip: { visible: [], waiting: 0 },
-            },
-          }));
-        }
         const idx = mockSocialSeq++;
         const username = MOCK_SOCIAL_NAMES[idx % MOCK_SOCIAL_NAMES.length];
         const text = MOCK_CHAT_WALKER_MESSAGES[idx % MOCK_CHAT_WALKER_MESSAGES.length];
-        schedule(() => {
-          emit(EVENTS.STAGE_EFFECT, {
-            type: EFFECTS.CHAT_WALKER,
-            user: { username, avatarUrl: '' },
-            data: {
-              text,
-              speak: state.ttsEnabled !== false && Boolean(state.chatTtsEnabled),
-            },
-          });
-        }, needsClear ? 80 : 0);
+        const isIdle =
+          (state.lanes?.regular?.visible?.length || 0) === 0 &&
+          (state.lanes?.vvip?.visible?.length || 0) === 0;
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.CHAT_WALKER,
+          user: { username, avatarUrl: '' },
+          data: {
+            text,
+            speak: isIdle && state.ttsEnabled !== false && Boolean(state.chatTtsEnabled),
+          },
+        });
       },
       triggerEffect(effectKey) {
         const effect = stageEffectsFixture[effectKey];

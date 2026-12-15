@@ -46,6 +46,7 @@ export function useStageDirector({ stageState, enabled = true }) {
   const [confettiSignal, setConfettiSignal] = useState(0);
   const [primaryWalker, setPrimaryWalker] = useState(null);
   const [backgroundWalkers, setBackgroundWalkers] = useState([]);
+  const [sidewalkWalkers, setSidewalkWalkers] = useState([]);
 
   const stageStateRef = useRef(stageState);
   stageStateRef.current = stageState;
@@ -58,6 +59,7 @@ export function useStageDirector({ stageState, enabled = true }) {
   const announcementTimerRef = useRef(null);
   const primaryWalkerTimerRef = useRef(null);
   const bgWalkerTimersRef = useRef(new Map());
+  const sidewalkWalkerTimersRef = useRef(new Map());
   const visibleToastsRef = useRef([]);
   const pendingToastsRef = useRef([]);
   const toastTimersRef = useRef(new Map());
@@ -103,7 +105,8 @@ export function useStageDirector({ stageState, enabled = true }) {
     audioManager.setFeverActive(Boolean(stageState?.fever?.active));
   }, [enabled, stageState?.fever?.active]);
 
-  // Sembunyikan pejalan kaki seketika ketika ada kendaraan masuk jalur reguler atau VVIP.
+  // Saat ada kendaraan masuk jalur: turunkan pejalan kaki highlight (`primaryWalker`) agar tidak
+  // menutupi kendaraan, sementara pejalan kaki trotoar (`sidewalkWalkers`) tetap boleh berjalan.
   const hasVehicles =
     (stageState?.lanes?.regular?.visible?.length || 0) > 0 ||
     (stageState?.lanes?.vvip?.visible?.length || 0) > 0;
@@ -131,6 +134,8 @@ export function useStageDirector({ stageState, enabled = true }) {
       if (primaryWalkerTimerRef.current) clearTimeout(primaryWalkerTimerRef.current);
       bgWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
       bgWalkerTimersRef.current.clear();
+      sidewalkWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
+      sidewalkWalkerTimersRef.current.clear();
       toastTimersRef.current.forEach((entry) => clearTimeout(entry.timer));
       toastTimersRef.current.clear();
       visibleToastsRef.current = [];
@@ -571,13 +576,32 @@ export function useStageDirector({ stageState, enabled = true }) {
     bgWalkerTimersRef.current.set(bgId, timer);
   }, []);
 
+  const addSidewalkWalker = useCallback((walkerInfo) => {
+    const maxBg = PARIS.rules.chatWalker?.maxBackgroundWalkers || 3;
+    const swId = `swalk-${idCounterRef.current++}`;
+    const item = {
+      id: swId,
+      username: walkerInfo.username || 'Penonton',
+      avatarUrl: walkerInfo.avatarUrl || '',
+      text: walkerInfo.text || '',
+      direction: idCounterRef.current % 2 === 0 ? 'right' : 'left',
+    };
+
+    setSidewalkWalkers((prev) => [...prev.slice(-(maxBg - 1)), item]);
+
+    const timer = setTimeout(() => {
+      sidewalkWalkerTimersRef.current.delete(swId);
+      setSidewalkWalkers((prev) => prev.filter((w) => w.id !== swId));
+    }, 11500);
+    sidewalkWalkerTimersRef.current.set(swId, timer);
+  }, []);
+
   const triggerChatWalker = useCallback(
     (effect) => {
       const currentState = stageStateRef.current;
       const busy =
         (currentState?.lanes?.regular?.visible?.length || 0) > 0 ||
         (currentState?.lanes?.vvip?.visible?.length || 0) > 0;
-      if (busy) return;
 
       const maxLen = PARIS.rules.chatWalker?.maxLength || 45;
       const displayMs = PARIS.rules.chatWalker?.displayMs || 6000;
@@ -585,6 +609,18 @@ export function useStageDirector({ stageState, enabled = true }) {
       if (!rawText) return;
       const text = rawText.length > maxLen ? `${rawText.slice(0, maxLen - 1)}…` : rawText;
 
+      // Saat ADA kendaraan di jalur: tetap muncul berjalan santai di trotoar depan bangunan,
+      // tanpa highlight besar & tanpa mengganggu TTS antrean kendaraan.
+      if (busy) {
+        addSidewalkWalker({
+          username: effect.user?.username || 'Penonton',
+          avatarUrl: effect.user?.avatarUrl || '',
+          text,
+        });
+        return;
+      }
+
+      // Saat TIDAK ADA kendaraan sama sekali: tampil HIGHLIGHT di foreground depan gedung.
       const canSpeak =
         Boolean(effect.data?.speak) &&
         currentState?.ttsEnabled !== false &&
@@ -619,7 +655,7 @@ export function useStageDirector({ stageState, enabled = true }) {
         });
       }, displayMs);
     },
-    [addBackgroundWalker],
+    [addBackgroundWalker, addSidewalkWalker],
   );
 
   /**
@@ -759,6 +795,7 @@ export function useStageDirector({ stageState, enabled = true }) {
     confettiSignal,
     primaryWalker,
     backgroundWalkers,
+    sidewalkWalkers,
     handleStageEffect,
   };
 }
