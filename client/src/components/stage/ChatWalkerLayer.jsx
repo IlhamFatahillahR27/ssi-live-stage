@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { PARIS } from '@shared/products.js';
+import CartoonHead from './CartoonHead.jsx';
 import CharacterAvatar from './CharacterAvatar.jsx';
 
 const CHIBI_VARIANTS = [
@@ -10,10 +11,58 @@ const CHIBI_VARIANTS = [
 ];
 
 // Koordinat viewBox 120×140: bahu chibi berada di y=68, pusat leher di x=60.
-// Kepala bulat diameter 60 (r=30) berpusat di (60, 42) sehingga dagu (y=72) menumpu pas di kerah.
+// - Mode avatar (komentar penonton): lingkaran diameter 60 (r=30) di (60, 42).
+// - Mode kepala animasi (warga depan gedung / NPC): kepala SVG 78×78 di (21, 6) sehingga dagu y=73 menumpu kerah.
 const CHIBI_VIEWBOX = { width: 120, height: 140, headCx: 60, headCy: 42, headR: 30 };
 
-function pickChibiBody(seed) {
+// Warga ambient yang berjalan santai bolak-balik di halaman depan Ruko / Kampus / Rumah Sakit
+// saat jalur parkir kosong — memakai kepala animasi (bukan avatar bulat).
+const AMBIENT_PEDESTRIANS = [
+  {
+    id: 'ambient-1',
+    headVariant: 'bob_cokelat',
+    bodyIndex: 0,
+    width: 112,
+    top: 668,
+    fromX: -80,
+    toX: 1120,
+    facing: 'right',
+    duration: 14,
+    delay: 0,
+    opacity: 0.94,
+  },
+  {
+    id: 'ambient-2',
+    headVariant: 'topi_biru',
+    bodyIndex: 1,
+    width: 104,
+    top: 682,
+    fromX: 1100,
+    toX: -90,
+    facing: 'left',
+    duration: 16,
+    delay: 0.4,
+    opacity: 0.9,
+  },
+  {
+    id: 'ambient-3',
+    headVariant: 'hijab_teal',
+    bodyIndex: 3,
+    width: 118,
+    top: 706,
+    fromX: -90,
+    toX: 1130,
+    facing: 'right',
+    duration: 18,
+    delay: 5.2,
+    opacity: 0.92,
+  },
+];
+
+function pickChibiBody(seed, explicitIndex) {
+  if (typeof explicitIndex === 'number') {
+    return CHIBI_VARIANTS[explicitIndex % CHIBI_VARIANTS.length];
+  }
   const str = String(seed || 'walker');
   let hash = 0;
   for (let i = 0; i < str.length; i += 1) {
@@ -23,22 +72,29 @@ function pickChibiBody(seed) {
 }
 
 function ChibiFigure({
-  username,
-  avatarUrl,
+  username = '',
+  avatarUrl = '',
   width,
   facing = 'right',
   bodySeed,
+  bodyIndex,
+  headMode = 'avatar',
+  headVariant,
 }) {
   const height = Math.round((CHIBI_VIEWBOX.height / CHIBI_VIEWBOX.width) * width);
+  const bodySrc = pickChibiBody(bodySeed || username, bodyIndex);
+
   const avatarSize = Math.round(((CHIBI_VIEWBOX.headR * 2) / CHIBI_VIEWBOX.width) * width);
-  // Gunakan posisi pixel eksak (tanpa double translate Tailwind + inline transform) agar kepala 100% sinkron.
   const avatarLeft = Math.round(
     ((CHIBI_VIEWBOX.headCx - CHIBI_VIEWBOX.headR) / CHIBI_VIEWBOX.width) * width,
   );
   const avatarTop = Math.round(
     ((CHIBI_VIEWBOX.headCy - CHIBI_VIEWBOX.headR) / CHIBI_VIEWBOX.height) * height,
   );
-  const bodySrc = pickChibiBody(bodySeed || username);
+
+  const cartoonHeadSize = Math.round((78 / CHIBI_VIEWBOX.width) * width);
+  const cartoonHeadLeft = Math.round((width - cartoonHeadSize) / 2);
+  const cartoonHeadTop = Math.round((6 / CHIBI_VIEWBOX.height) * height);
 
   return (
     <div
@@ -47,7 +103,7 @@ function ChibiFigure({
     >
       <img
         src={bodySrc}
-        alt={`Pejalan kaki ${username}`}
+        alt={username ? `Pejalan kaki ${username}` : 'Pejalan kaki'}
         className="block h-full w-full drop-shadow-[0_12px_16px_rgba(0,0,0,0.48)]"
         style={{
           transform: facing === 'left' ? 'scaleX(-1)' : undefined,
@@ -55,32 +111,53 @@ function ChibiFigure({
         draggable={false}
       />
 
-      {/* Foto profil bulat tepat menumpu di leher chibi (cx=60 simetris untuk kiri maupun kanan) */}
-      <div
-        className="pointer-events-none absolute z-10"
-        style={{
-          left: avatarLeft,
-          top: avatarTop,
-          width: avatarSize,
-          height: avatarSize,
-        }}
-      >
-        <CharacterAvatar
-          username={username}
-          avatarUrl={avatarUrl}
-          size={avatarSize}
-          showLabel={false}
-        />
-      </div>
+      {headMode === 'cartoon' ? (
+        /* Kepala karakter animasi 2D (ikut menghadap kiri/kanan sesuai arah jalan) */
+        <div
+          className="pointer-events-none absolute z-10"
+          style={{
+            left: cartoonHeadLeft,
+            top: cartoonHeadTop,
+            width: cartoonHeadSize,
+            height: cartoonHeadSize,
+          }}
+        >
+          <CartoonHead
+            seed={bodySeed || username}
+            variant={headVariant}
+            size={cartoonHeadSize}
+            facing={facing}
+            className="drop-shadow-[0_4px_8px_rgba(0,0,0,0.35)]"
+          />
+        </div>
+      ) : (
+        /* Foto profil bulat TikTok khusus untuk penonton yang berkomentar (`chat_walker`) */
+        <div
+          className="pointer-events-none absolute z-10"
+          style={{
+            left: avatarLeft,
+            top: avatarTop,
+            width: avatarSize,
+            height: avatarSize,
+          }}
+        >
+          <CharacterAvatar
+            username={username}
+            avatarUrl={avatarUrl}
+            size={avatarSize}
+            showLabel={false}
+          />
+        </div>
+      )}
     </div>
   );
 }
 
 /**
- * Lapisan pejalan kaki dari komentar non-`1–3` (`chat_walker`) saat mode Fokus Depan Gedung
- * (ketika jalur parkir kosong, kamera menampilkan fasad penuh Ruko / Kampus / Rumah Sakit).
- * - Pejalan kaki utama berjalan di trotoar/halaman depan sambil melihat HP dengan bubble chat.
- * - Pejalan kaki latar berjalan transparan + blur ringan di trotoar dekat pintu gedung.
+ * Lapisan pejalan kaki di halaman depan Ruko / Kampus / Rumah Sakit saat jalur parkir kosong:
+ * - Warga ambient selalu berjalan santai di trotoar depan gedung dengan kepala animasi (bukan avatar).
+ * - Komentar non-`1–3` (`chat_walker` / simulasi komentar) menampilkan pejalan kaki utama
+ *   memakai avatar bulat TikTok + bubble chat di foreground.
  */
 export default function ChatWalkerLayer({
   primaryWalker = null,
@@ -92,9 +169,48 @@ export default function ChatWalkerLayer({
   return (
     <div
       className="pointer-events-none absolute inset-0 z-[36] overflow-hidden select-none"
-      data-chat-walker-layer={isIdle && primaryWalker ? 'active' : 'idle'}
+      data-chat-walker-layer={isIdle ? (primaryWalker ? 'active' : 'ambient') : 'hidden'}
     >
-      {/* Pejalan kaki latar di trotoar depan bangunan (y trotoar ~770px pada latar penuh 1080×1280) */}
+      {/* Warga ambient berkepala animasi yang selalu meramaikan depan Ruko / Kampus / RS saat sepi */}
+      <AnimatePresence>
+        {isIdle &&
+          AMBIENT_PEDESTRIANS.map((ped) => (
+            <motion.div
+              key={ped.id}
+              initial={{ left: ped.fromX, opacity: 0 }}
+              animate={{
+                left: [ped.fromX, ped.toX],
+                opacity: ped.opacity,
+              }}
+              exit={{ opacity: 0, transition: { duration: 0.25 } }}
+              transition={{
+                left: {
+                  duration: ped.duration,
+                  repeat: Infinity,
+                  repeatType: 'loop',
+                  ease: 'linear',
+                  delay: ped.delay,
+                },
+                opacity: { duration: 0.45 },
+              }}
+              className="absolute z-[35]"
+              style={{ top: ped.top }}
+              data-ambient-pedestrian={ped.id}
+            >
+              <div className="animate-walker-bob">
+                <ChibiFigure
+                  width={ped.width}
+                  facing={ped.facing}
+                  bodyIndex={ped.bodyIndex}
+                  headMode="cartoon"
+                  headVariant={ped.headVariant}
+                />
+              </div>
+            </motion.div>
+          ))}
+      </AnimatePresence>
+
+      {/* Pejalan kaki latar dari komentar sebelumnya (transparan + blur ringan di trotoar) */}
       <AnimatePresence>
         {isIdle &&
           backgroundWalkers.map((walker, idx) => {
@@ -108,14 +224,14 @@ export default function ChatWalkerLayer({
                 }}
                 animate={{
                   left: goingRight ? 1140 : -110,
-                  opacity: 0.5,
+                  opacity: 0.48,
                 }}
                 exit={{ opacity: 0, transition: { duration: 0.25 } }}
                 transition={{
                   left: { duration: 10 + (idx % 3) * 1.4, ease: 'linear' },
                   opacity: { duration: 0.5 },
                 }}
-                className="absolute blur-[0.8px]"
+                className="absolute z-[36] blur-[0.8px]"
                 style={{ top: 676 + (idx % 2) * 10 }}
                 data-bg-walker="true"
               >
@@ -126,6 +242,7 @@ export default function ChatWalkerLayer({
                     width={96}
                     facing={goingRight ? 'right' : 'left'}
                     bodySeed={walker.id}
+                    headMode="cartoon"
                   />
                 </div>
               </motion.div>
@@ -133,7 +250,7 @@ export default function ChatWalkerLayer({
           })}
       </AnimatePresence>
 
-      {/* Pejalan kaki utama berjalan melintasi depan Ruko / Kampus / Rumah Sakit */}
+      {/* Pejalan kaki utama dari komentar penonton (`chat_walker`) — TETAP pakai avatar bulat + bubble chat */}
       <AnimatePresence mode="wait">
         {isIdle && primaryWalker && (
           <motion.div
@@ -182,7 +299,7 @@ export default function ChatWalkerLayer({
                 <div className="absolute -bottom-2.5 left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 border-b-[3px] border-r-[3px] border-[#FAF50A] bg-[#121923]" />
               </motion.div>
 
-              {/* Karakter Chibi berjalan sambil melihat HP */}
+              {/* Karakter Chibi berjalan sambil melihat HP dengan foto profil penonton */}
               <div className="animate-walker-bob">
                 <ChibiFigure
                   username={primaryWalker.username}
@@ -190,6 +307,7 @@ export default function ChatWalkerLayer({
                   width={192}
                   facing="right"
                   bodySeed={primaryWalker.username}
+                  headMode="avatar"
                 />
               </div>
 

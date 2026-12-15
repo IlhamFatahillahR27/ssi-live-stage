@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import CartoonHead from './CartoonHead.jsx';
 import { getAvatarColor, getInitials } from './vehicleConfig.js';
 
 /**
@@ -22,6 +23,7 @@ export default function CharacterAvatar({
   }, [avatarUrl]);
 
   const showImage = Boolean(avatarUrl) && !imgFailed;
+  const useCartoonNpcHead = isNpc && !showImage;
   const initials = getInitials(username);
   const bgColor = getAvatarColor(username);
   const fontSize = Math.max(12, Math.round(size * 0.4));
@@ -59,31 +61,47 @@ export default function CharacterAvatar({
       {labelPosition === 'top' && labelEl && <div className="mb-1">{labelEl}</div>}
 
       <div className="relative inline-flex shrink-0">
-        <div
-          className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full ${ringClass}`}
-          style={{
-            width: size,
-            height: size,
-            backgroundColor: showImage ? '#1E242B' : bgColor,
-          }}
-        >
-          {showImage ? (
-            <img
-              src={avatarUrl}
-              alt={username}
-              className="h-full w-full object-cover"
-              draggable={false}
-              onError={() => setImgFailed(true)}
+        {useCartoonNpcHead ? (
+          /* NPC / BOT memakai ilustrasi kepala animasi 2D (bukan lingkaran avatar inisial) */
+          <div
+            className="relative flex shrink-0 items-center justify-center"
+            style={{ width: size, height: size }}
+            data-npc-cartoon-head="true"
+          >
+            <CartoonHead
+              seed={username}
+              size={Math.round(size * 1.18)}
+              facing="right"
+              className="drop-shadow-[0_3px_6px_rgba(0,0,0,0.45)]"
             />
-          ) : (
-            <span
-              className="font-black tracking-tight text-[#1E242B] drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]"
-              style={{ fontSize, lineHeight: 1 }}
-            >
-              {initials}
-            </span>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div
+            className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full ${ringClass}`}
+            style={{
+              width: size,
+              height: size,
+              backgroundColor: showImage ? '#1E242B' : bgColor,
+            }}
+          >
+            {showImage ? (
+              <img
+                src={avatarUrl}
+                alt={username}
+                className="h-full w-full object-cover"
+                draggable={false}
+                onError={() => setImgFailed(true)}
+              />
+            ) : (
+              <span
+                className="font-black tracking-tight text-[#1E242B] drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]"
+                style={{ fontSize, lineHeight: 1 }}
+              >
+                {initials}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Lencana ikon bot pada sudut kanan-bawah avatar NPC */}
         {isNpc && size >= 28 && (
