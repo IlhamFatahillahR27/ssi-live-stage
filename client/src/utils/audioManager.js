@@ -1,5 +1,5 @@
 import { Howl, Howler } from 'howler';
-import { EFFECTS, GATE_MODES, VEHICLES } from '@shared/events.js';
+import { EFFECTS, GATE_MODES, THEMES, VEHICLES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
 
 export const TTS_PRIORITY = {
@@ -55,6 +55,24 @@ const SFX_MAX_DURATION_MS = {
 };
 
 const DEFAULT_FADE_OUT_MS = 180;
+const FEVER_LOOP_CHANNEL = 'fever-loop';
+
+// Profil audio tenang untuk tema Rumah Sakit (tanpa suara kendaraan keras / klakson berlebihan).
+const HOSPITAL_VOLUME_MULTIPLIER = {
+  motor: 0.25,
+  mobil: 0.28,
+  bus: 0.25,
+  feverStart: 0.52,
+  inFeverMode: 0.48,
+  bigSpender: 0.55,
+  giftVip: 0.58,
+  default: 0.74,
+};
+
+function getThemeVolumeMultiplier(theme, sfxKey) {
+  if (theme !== THEMES.RUMAH_SAKIT) return 1;
+  return HOSPITAL_VOLUME_MULTIPLIER[sfxKey] ?? HOSPITAL_VOLUME_MULTIPLIER.default;
+}
 
 /**
  * Memilih metode bayar Manless ('qris' | 'emoney') secara deterministik berdasarkan entry.id
@@ -70,12 +88,35 @@ export function getManlessPaymentMethod(entryId) {
 }
 
 /**
+ * Menormalkan singkatan/istilah agar pelafalan Web Speech API (`id-ID`) terdengar natural,
+ * lancar (tanpa jeda koma patah-patah), dan tidak tertelan.
+ */
+export function normalizeTextForTts(text) {
+  return String(text || '')
+    // Pakai 'fi' (bukan 'vi' yang dibaca angka Romawi VI = 6 oleh Google TTS id-ID).
+    .replace(/\bVVIP\b/gi, 'fi fi aypi')
+    .replace(/\bVIP\b/gi, 'fi aypi')
+    .replace(/\bQRIS\b/gi, 'kris')
+    .replace(/\bE-?Money\b/gi, 'i mani')
+    .replace(/\bPARIS\b/g, 'Paris')
+    .replace(/\bSSI\b/g, 'es es ii')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Merangkai teks TTS dari template PARIS.tts sesuai jenis stage:effect.
  */
 export function formatEffectTtsText(effect) {
   if (!effect?.type) return '';
   if (effect.type === EFFECTS.ANNOUNCEMENT) {
     return String(effect.data?.text || '').trim();
+  }
+  if (effect.type === EFFECTS.CHAT_WALKER) {
+    const body = String(effect.data?.text || '').trim();
+    if (!body) return '';
+    const username = effect.user?.username || 'Penonton';
+    return `${username} bilang, ${body}`;
   }
 
   const template = PARIS.tts[effect.type];
@@ -122,6 +163,9 @@ export function createAudioManager() {
 
   let unlocked = false;
   let muted = false;
+  let ttsEnabled = true;
+  let currentTheme = THEMES.RUKO;
+  let feverLoopDesired = false;
   let ttsQueue = [];
   let isSpeaking = false;
   let activeWatchdog = null;
@@ -250,25 +294,51 @@ export function createAudioManager() {
     });
   }
 
+  function applyTtsDucking(ducked) {
+    const duckFactor = ducked ? 0.38 : 1;
+    activePlaybackEntries.forEach((entry) => {
+      if (entry.stopped || !entry.howl.playing(entry.id)) return;
+      if (entry.channel !== 'gift' && entry.channel !== FEVER_LOOP_CHANNEL) return;
+      const baseTarget = Math.max(
+        0,
+        Math.min(1, entry.baseVolume * getThemeVolumeMultiplier(currentTheme, entry.key)),
+      );
+      const nextVol = baseTarget * duckFactor;
+      const curVol =
+        typeof entry.howl.volume(entry.id) === 'number'
+          ? entry.howl.volume(entry.id)
+          : entry.volume;
+      entry.volume = nextVol;
+      entry.howl.fade(curVol, nextVol, ducked ? 140 : 280, entry.id);
+    });
+  }
+
   function pumpTts() {
-    if (muted || !unlocked || isSpeaking) return;
+    if (muted || !ttsEnabled || !unlocked || isSpeaking) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
     pruneStaleQueue();
     if (ttsQueue.length === 0) return;
 
     const next = ttsQueue.shift();
-    if (!next?.text) {
+    const spokenText = normalizeTextForTts(next?.text);
+    if (!spokenText) {
       pumpTts();
       return;
     }
 
     try {
-      const utterance = new SpeechSynthesisUtterance(next.text);
+      const utterance = new SpeechSynthesisUtterance(spokenText);
       utterance.lang = PARIS.tts.lang;
-      utterance.rate = next.priority === TTS_PRIORITY.VVIP ? 1.04 : 1.08;
-      utterance.pitch = 1.0;
-      utterance.volume = 1.0;
+      if (currentTheme === THEMES.RUMAH_SAKIT) {
+        utterance.rate = next.priority === TTS_PRIORITY.VVIP ? 0.96 : 0.98;
+        utterance.pitch = 0.99;
+        utterance.volume = 0.92;
+      } else {
+        utterance.rate = next.priority === TTS_PRIORITY.VVIP ? 1.0 : 1.05;
+        utterance.pitch = 1.0;
+        utterance.volume = 1.0;
+      }
 
       const voice = resolveIndonesianVoice();
       if (voice) {
@@ -276,14 +346,24 @@ export function createAudioManager() {
       }
 
       isSpeaking = true;
+      const shouldDuck = next.priority <= TTS_PRIORITY.FOLLOW;
+      if (shouldDuck) {
+        applyTtsDucking(true);
+      }
 
       const finish = () => {
         if (!isSpeaking) return;
         clearWatchdog();
         isSpeaking = false;
+        if (shouldDuck && ttsQueue.length === 0) {
+          applyTtsDucking(false);
+        }
         // Jeda singkat 120ms agar kalimat terdengar alami dan tidak saling menabrak.
         setTimeout(() => {
           pumpTts();
+          if (!isSpeaking) {
+            applyTtsDucking(false);
+          }
         }, 120);
       };
 
@@ -291,7 +371,7 @@ export function createAudioManager() {
       utterance.onerror = finish;
 
       // Safety watchdog: Chrome Web Speech kadang tidak menembakkan onend.
-      const maxDurationMs = Math.min(14000, Math.max(5500, next.text.length * 145));
+      const maxDurationMs = Math.min(14000, Math.max(5500, spokenText.length * 155));
       clearWatchdog();
       activeWatchdog = setTimeout(() => {
         try {
@@ -306,12 +386,13 @@ export function createAudioManager() {
     } catch {
       clearWatchdog();
       isSpeaking = false;
+      applyTtsDucking(false);
     }
   }
 
   function enqueueTts(text, priority = TTS_PRIORITY.COMMENT) {
     const clean = String(text || '').trim();
-    if (!clean || muted) return false;
+    if (!clean || muted || !ttsEnabled) return false;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
 
     const now = Date.now();
@@ -358,6 +439,111 @@ export function createAudioManager() {
     return true;
   }
 
+  function playSfxInternal(key, options = {}) {
+    if (muted || !unlocked) return null;
+    const howl = getOrCreateSound(key);
+    if (!howl) return null;
+
+    const channel = options.channel || null;
+    if (channel) {
+      stopChannel(channel, options.replaceFadeMs ?? 90);
+    }
+
+    try {
+      const baseVol =
+        typeof options.volume === 'number'
+          ? options.volume
+          : (SFX_VOLUMES[key] ?? 0.5);
+      const targetVol = Math.max(
+        0,
+        Math.min(1, baseVol * getThemeVolumeMultiplier(currentTheme, key)),
+      );
+      const isLoop = Boolean(options.loop);
+      const id = howl.play();
+      howl.loop(isLoop, id);
+
+      if (typeof options.fadeInMs === 'number' && options.fadeInMs > 0) {
+        howl.volume(0, id);
+        howl.fade(0, targetVol, options.fadeInMs, id);
+      } else {
+        howl.volume(targetVol, id);
+      }
+
+      if (typeof options.rate === 'number') {
+        howl.rate(options.rate, id);
+      }
+
+      const entry = {
+        key,
+        howl,
+        id,
+        channel,
+        baseVolume: baseVol,
+        volume: targetVol,
+        loop: isLoop,
+        durationTimer: null,
+        fadeTimer: null,
+        stopped: false,
+      };
+
+      activePlaybackEntries.add(entry);
+      if (channel) {
+        activeChannelEntries.set(channel, entry);
+      }
+
+      if (!isLoop) {
+        howl.once(
+          'end',
+          () => {
+            cleanupPlaybackEntry(entry);
+          },
+          id,
+        );
+      }
+
+      const maxDurationMs =
+        options.maxDurationMs !== undefined
+          ? options.maxDurationMs
+          : isLoop
+            ? null
+            : SFX_MAX_DURATION_MS[key];
+
+      if (typeof maxDurationMs === 'number' && maxDurationMs > 0) {
+        const fadeOutMs = Math.min(
+          options.fadeOutMs ?? DEFAULT_FADE_OUT_MS,
+          Math.max(60, Math.floor(maxDurationMs * 0.45)),
+        );
+        const fadeStartDelay = Math.max(40, maxDurationMs - fadeOutMs);
+
+        entry.durationTimer = setTimeout(() => {
+          fadeOutAndStopEntry(entry, fadeOutMs);
+        }, fadeStartDelay);
+      }
+
+      return id;
+    } catch {
+      return null;
+    }
+  }
+
+  function syncFeverLoopPlayback() {
+    const existing = activeChannelEntries.get(FEVER_LOOP_CHANNEL);
+    if (!feverLoopDesired || muted || !unlocked) {
+      if (existing) {
+        stopChannel(FEVER_LOOP_CHANNEL, 380);
+      }
+      return;
+    }
+    if (existing && !existing.stopped && existing.howl.playing(existing.id)) {
+      return;
+    }
+    playSfxInternal('inFeverMode', {
+      channel: FEVER_LOOP_CHANNEL,
+      loop: true,
+      fadeInMs: 360,
+    });
+  }
+
   return {
     /**
      * Membuka izin audio browser (Chrome window capture) setelah satu klik user.
@@ -378,6 +564,7 @@ export function createAudioManager() {
       preloadAllSfx();
 
       if (!muted) {
+        syncFeverLoopPlayback();
         pumpTts();
       }
     },
@@ -388,6 +575,72 @@ export function createAudioManager() {
 
     isMuted() {
       return muted;
+    },
+
+    isTtsEnabled() {
+      return ttsEnabled;
+    },
+
+    /**
+     * Sinkronisasi toggle TTS global dari panel kontrol (`state.ttsEnabled`).
+     * Saat `false`, hanya TTS yang berhenti; seluruh SFX tetap berjalan normal.
+     */
+    setTtsEnabled(nextEnabled) {
+      const normalized = nextEnabled !== false;
+      if (ttsEnabled === normalized) return;
+      ttsEnabled = normalized;
+
+      if (!ttsEnabled) {
+        ttsQueue = [];
+        clearWatchdog();
+        isSpeaking = false;
+        applyTtsDucking(false);
+        try {
+          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        } catch {
+          // Abaikan
+        }
+      } else if (unlocked && !muted) {
+        pumpTts();
+      }
+    },
+
+    getTheme() {
+      return currentTheme;
+    },
+
+    /**
+     * Sinkronisasi tema aktif agar tema Rumah Sakit menerapkan profil audio tenang.
+     */
+    setTheme(nextTheme) {
+      const normalized = nextTheme || THEMES.RUKO;
+      if (currentTheme === normalized) return;
+      currentTheme = normalized;
+
+      // Sesuaikan volume suara aktif (terutama loop Fever Mode) secara halus saat ganti tema.
+      activePlaybackEntries.forEach((entry) => {
+        if (entry.stopped || !entry.howl.playing(entry.id)) return;
+        const nextVol = Math.max(
+          0,
+          Math.min(1, entry.baseVolume * getThemeVolumeMultiplier(currentTheme, entry.key)),
+        );
+        const curVol =
+          typeof entry.howl.volume(entry.id) === 'number'
+            ? entry.howl.volume(entry.id)
+            : entry.volume;
+        entry.volume = nextVol;
+        entry.howl.fade(curVol, nextVol, 280, entry.id);
+      });
+    },
+
+    /**
+     * Sinkronisasi status loop audio Fever Mode (`inFeverMode`).
+     */
+    setFeverActive(active) {
+      feverLoopDesired = Boolean(active);
+      syncFeverLoopPlayback();
     },
 
     /**
@@ -416,6 +669,7 @@ export function createAudioManager() {
           // Abaikan
         }
       } else if (unlocked) {
+        syncFeverLoopPlayback();
         pumpTts();
       }
     },
@@ -423,75 +677,11 @@ export function createAudioManager() {
     /**
      * Memutar SFX berdasarkan kunci pada PARIS.sfx dengan dukungan:
      * - `channel`: suara baru di channel yang sama menggantikan suara lama secara halus (anti tumpang tindih).
+     * - `loop`: memutar berulang (mis. `inFeverMode`) hingga dihentikan lewat `stopChannel`.
      * - `maxDurationMs` + `fadeOutMs`: memotong & memudarkan SFX panjang tepat saat event selesai.
      */
     playSfx(key, options = {}) {
-      if (muted || !unlocked) return null;
-      const howl = getOrCreateSound(key);
-      if (!howl) return null;
-
-      const channel = options.channel || null;
-      if (channel) {
-        stopChannel(channel, options.replaceFadeMs ?? 90);
-      }
-
-      try {
-        const targetVol =
-          typeof options.volume === 'number'
-            ? options.volume
-            : (SFX_VOLUMES[key] ?? 0.5);
-        const id = howl.play();
-        howl.volume(targetVol, id);
-
-        if (typeof options.rate === 'number') {
-          howl.rate(options.rate, id);
-        }
-
-        const entry = {
-          key,
-          howl,
-          id,
-          channel,
-          volume: targetVol,
-          durationTimer: null,
-          fadeTimer: null,
-          stopped: false,
-        };
-
-        activePlaybackEntries.add(entry);
-        if (channel) {
-          activeChannelEntries.set(channel, entry);
-        }
-
-        howl.once(
-          'end',
-          () => {
-            cleanupPlaybackEntry(entry);
-          },
-          id,
-        );
-
-        const maxDurationMs =
-          options.maxDurationMs !== undefined
-            ? options.maxDurationMs
-            : SFX_MAX_DURATION_MS[key];
-
-        if (typeof maxDurationMs === 'number' && maxDurationMs > 0) {
-          const fadeOutMs = Math.min(
-            options.fadeOutMs ?? DEFAULT_FADE_OUT_MS,
-            Math.max(60, Math.floor(maxDurationMs * 0.45)),
-          );
-          const fadeStartDelay = Math.max(40, maxDurationMs - fadeOutMs);
-
-          entry.durationTimer = setTimeout(() => {
-            fadeOutAndStopEntry(entry, fadeOutMs);
-          }, fadeStartDelay);
-        }
-
-        return id;
-      } catch {
-        return null;
-      }
+      return playSfxInternal(key, options);
     },
 
     /**
@@ -552,6 +742,7 @@ export function createAudioManager() {
      * Menghentikan semua audio & mengosongkan antrean TTS (saat unmount).
      */
     stopAll() {
+      feverLoopDesired = false;
       ttsQueue = [];
       clearWatchdog();
       isSpeaking = false;

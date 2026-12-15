@@ -9,6 +9,56 @@ function clone(obj) {
 
 const PHASE_CYCLE = [PHASES.QUEUED, PHASES.AT_GATE, PHASES.PAYING, PHASES.EXITING];
 
+const MOCK_ANNOUNCEMENTS_BY_THEME = {
+  [THEMES.RUKO]: [
+    'Mampir parkir di ruko kami, yuk! Ketik satu untuk motor, dua untuk mobil, tiga untuk bus.',
+    'Gerbang keluar lagi lengang. Siapa mau lewat duluan?',
+    'Habis belanja di ruko? Ketik angka kendaraanmu, langsung kami antar ke gerbang.',
+    'Sistem parkir PARIS siap melayani 24 jam! Ketik 1, 2, atau 3 di komentar sekarang.',
+    'Tap-tap layar untuk isi Palang Kilat! Penuh 500 like, semua palang melaju super cepat.',
+    'Mau bebas antre lewat Jalur VVIP? Kirim gift minimal 20 koin dan langsung jadi prioritas!',
+    'Bayar parkir makin praktis dengan QRIS dan E-Money di gerbang otomatis PARIS.',
+    'Ruko ramai, parkir tetap rapi dan tertib bersama PARIS dari Solusi Sistem Informasi.',
+  ],
+  [THEMES.KAMPUS]: [
+    'Kuliah sudah selesai! Ketik satu untuk motor, dua untuk mobil, tiga untuk bus.',
+    'Parkiran kampus siap melayani. Siapa yang mau pulang duluan?',
+    'Jangan lupa pulang, ya. Ketik angka kendaraanmu sekarang.',
+    'Habis nongkrong di kantin atau perpustakaan? Yuk keluar bareng, ketik 1, 2, atau 3!',
+    'Ayo teman-teman mahasiswa, tap like bareng supaya Palang Kilat kampus aktif!',
+    'Lagi buru-buru kejar jadwal berikutnya? Pakai Jalur VVIP dengan gift 20 koin biar bebas antre!',
+    'Keluar parkiran kampus makin cepat tanpa antre panjang, cukup scan QRIS atau tap E-Money.',
+    'Parkiran kampus modern, rapi, dan anti macet dengan sistem parkir PARIS.',
+  ],
+  [THEMES.RUMAH_SAKIT]: [
+    'Selamat datang. Ketik satu untuk motor, dua untuk mobil, tiga untuk bus.',
+    'Semoga lekas sembuh. Gerbang keluar siap melayani dengan tenang.',
+    'Silakan ketik angka kendaraan Anda untuk keluar parkir.',
+    'Mohon menjaga ketenangan area rumah sakit dan tidak membunyikan klakson.',
+    'Terima kasih telah berkunjung. Ketik angka kendaraan Anda, palang siap dibuka dengan nyaman.',
+    'Pembayaran non-tunai QRIS dan E-Money tersedia untuk mempercepat akses keluar rumah sakit.',
+    'Bantu aktifkan Palang Kilat dengan tap like agar arus keluar parkir semakin lancar.',
+    'Semoga Anda dan keluarga selalu diberi kesehatan. Hati-hati di perjalanan pulang.',
+  ],
+};
+
+const MOCK_SOCIAL_NAMES = [
+  'rina_cantik',
+  'dimas_kuy',
+  'putri_azzahra',
+  'fajar_pratama',
+  'nabila_id',
+  'reza_gaming',
+];
+
+const MOCK_CHAT_WALKER_MESSAGES = [
+  'Wah seru banget parkirannya!',
+  'Halo admin, parkirannya keren nih!',
+  'Cara ikut antre ketik angka ya kak?',
+  'Coba mode operator dong bang!',
+  'Keren banget sistem PARIS ini!',
+];
+
 const DEFAULT_VVIP_ENTRY = {
   id: 'e7',
   userId: 'u7',
@@ -86,6 +136,8 @@ export const MOCK_PRESETS = {
     fever: { active: false, likes: 0, target: 500, endsAt: null },
     muted: false,
     npcEnabled: true,
+    ttsEnabled: true,
+    chatTtsEnabled: false,
   }),
 };
 
@@ -100,6 +152,9 @@ export function createMockStageSocket(initialPreset = 'default') {
   let state = builder();
   let closed = false;
   let mockEntrySeq = 100;
+  let mockSocialSeq = 0;
+  let mockAnnounceSeq = 0;
+  let feverTimerId = null;
 
   function schedule(fn, ms) {
     const id = setTimeout(() => {
@@ -113,6 +168,83 @@ export function createMockStageSocket(initialPreset = 'default') {
   function clearAllTimers() {
     timers.forEach((id) => clearTimeout(id));
     timers.clear();
+    feverTimerId = null;
+  }
+
+  function getServiceTiming() {
+    const mode = state.setup?.gateMode || GATE_MODES.MANLESS;
+    const base = PARIS.rules.serviceMs[mode] || PARIS.rules.serviceMs.manless;
+    const mult = state.fever?.active ? PARIS.rules.fever.serviceMultiplier || 0.4 : 1;
+    return {
+      at_gate: Math.max(250, Math.round(base.at_gate * mult)),
+      paying: Math.max(300, Math.round(base.paying * mult)),
+      exiting: Math.max(300, Math.round(base.exiting * mult)),
+    };
+  }
+
+  function startFeverNow() {
+    if (feverTimerId) {
+      clearTimeout(feverTimerId);
+      timers.delete(feverTimerId);
+      feverTimerId = null;
+    }
+    const durationMs = PARIS.rules.fever.durationMs || 20000;
+    const endsAt = Date.now() + durationMs;
+    const target = state.fever?.target || PARIS.rules.likeTarget;
+
+    updateState((prev) => ({
+      ...prev,
+      fever: {
+        active: true,
+        likes: target,
+        target,
+        endsAt,
+      },
+    }));
+
+    emit(EVENTS.STAGE_EFFECT, {
+      type: EFFECTS.FEVER_START,
+      data: { endsAt },
+    });
+
+    feverTimerId = schedule(() => {
+      feverTimerId = null;
+      updateState((prev) => ({
+        ...prev,
+        fever: {
+          active: false,
+          likes: 0,
+          target,
+          endsAt: null,
+        },
+      }));
+      emit(EVENTS.STAGE_EFFECT, {
+        type: EFFECTS.FEVER_END,
+        data: {},
+      });
+    }, durationMs);
+  }
+
+  function stopFeverNow() {
+    if (feverTimerId) {
+      clearTimeout(feverTimerId);
+      timers.delete(feverTimerId);
+      feverTimerId = null;
+    }
+    const target = state.fever?.target || PARIS.rules.likeTarget;
+    updateState((prev) => ({
+      ...prev,
+      fever: {
+        active: false,
+        likes: 0,
+        target,
+        endsAt: null,
+      },
+    }));
+    emit(EVENTS.STAGE_EFFECT, {
+      type: EFFECTS.FEVER_END,
+      data: {},
+    });
   }
 
   function emit(event, payload) {
@@ -211,6 +343,39 @@ export function createMockStageSocket(initialPreset = 'default') {
       toggleMute() {
         updateState((prev) => ({ ...prev, muted: !prev.muted }));
       },
+      toggleTts() {
+        updateState((prev) => ({
+          ...prev,
+          ttsEnabled: prev.ttsEnabled === false ? true : false,
+        }));
+      },
+      toggleChatTts() {
+        updateState((prev) => ({
+          ...prev,
+          chatTtsEnabled: !prev.chatTtsEnabled,
+        }));
+      },
+      /**
+       * Uji pejalan kaki komentar bebas (`chat_walker`):
+       * - Jika jalur parkir sedang terisi -> muncul berjalan santai di trotoar depan gedung (tanpa highlight).
+       * - Jika jalur parkir kosong -> tampil HIGHLIGHT di foreground depan gedung.
+       */
+      triggerChatWalker() {
+        const idx = mockSocialSeq++;
+        const username = MOCK_SOCIAL_NAMES[idx % MOCK_SOCIAL_NAMES.length];
+        const text = MOCK_CHAT_WALKER_MESSAGES[idx % MOCK_CHAT_WALKER_MESSAGES.length];
+        const isIdle =
+          (state.lanes?.regular?.visible?.length || 0) === 0 &&
+          (state.lanes?.vvip?.visible?.length || 0) === 0;
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.CHAT_WALKER,
+          user: { username, avatarUrl: '' },
+          data: {
+            text,
+            speak: isIdle && state.ttsEnabled !== false && Boolean(state.chatTtsEnabled),
+          },
+        });
+      },
       triggerEffect(effectKey) {
         const effect = stageEffectsFixture[effectKey];
         if (!effect) return;
@@ -221,8 +386,7 @@ export function createMockStageSocket(initialPreset = 'default') {
        * Jalankan 1 siklus penuh kendaraan reguler: at_gate -> paying -> exiting -> keluar.
        */
       runRegularCycle() {
-        const mode = state.setup?.gateMode || GATE_MODES.MANLESS;
-        const timing = PARIS.rules.serviceMs[mode] || PARIS.rules.serviceMs.manless;
+        const timing = getServiceTiming();
 
         if (state.lanes.regular.visible.length === 0) {
           const id = `m${mockEntrySeq++}`;
@@ -294,8 +458,7 @@ export function createMockStageSocket(initialPreset = 'default') {
        * Jalankan 1 siklus penuh jalur VVIP: spotlight -> at_gate -> exiting -> keluar.
        */
       runVvipCycle() {
-        const mode = state.setup?.gateMode || GATE_MODES.MANLESS;
-        const timing = PARIS.rules.serviceMs[mode] || PARIS.rules.serviceMs.manless;
+        const timing = getServiceTiming();
         const id = `vv${mockEntrySeq++}`;
         const username = `sultan_${mockEntrySeq - 100}`;
 
@@ -426,6 +589,109 @@ export function createMockStageSocket(initialPreset = 'default') {
           type: EFFECTS.SPOTLIGHT,
           user: { username: 'sultan_vip', avatarUrl: '' },
           data: { coins: 88 },
+        });
+      },
+
+      /**
+       * Uji sambutan Follow (member baru PARIS).
+       */
+      triggerFollow() {
+        const username = MOCK_SOCIAL_NAMES[mockSocialSeq++ % MOCK_SOCIAL_NAMES.length];
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.FOLLOW,
+          user: { username, avatarUrl: '' },
+          data: {},
+        });
+      },
+
+      /**
+       * Uji notifikasi Share singkat.
+       */
+      triggerShare() {
+        const username = MOCK_SOCIAL_NAMES[mockSocialSeq++ % MOCK_SOCIAL_NAMES.length];
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.SHARE,
+          user: { username, avatarUrl: '' },
+          data: {},
+        });
+      },
+
+      /**
+       * Tambahkan like ke progress bar; otomatis memicu Fever Mode (Palang Kilat) saat penuh.
+       */
+      addLikes(amount = 100) {
+        if (state.fever?.active) return;
+        const target = state.fever?.target || PARIS.rules.likeTarget;
+        const nextLikes = Math.min(target, (state.fever?.likes || 0) + amount);
+        if (nextLikes >= target) {
+          startFeverNow();
+        } else {
+          updateState((prev) => ({
+            ...prev,
+            fever: { ...prev.fever, likes: nextLikes, target },
+          }));
+        }
+      },
+
+      /**
+       * Toggle Fever Mode (Palang Kilat) secara langsung untuk pengujian.
+       */
+      toggleFever() {
+        if (state.fever?.active) {
+          stopFeverNow();
+        } else {
+          startFeverNow();
+        }
+      },
+
+      /**
+       * Memunculkan kendaraan NPC (`isNpc: true`) langsung di antrean terdepan untuk verifikasi tanda BOT.
+       */
+      spawnNpcFront() {
+        const idx = mockEntrySeq++;
+        const npcName = PARIS.npcNames[idx % PARIS.npcNames.length];
+        const vehicleTypes = [VEHICLES.MOTOR, VEHICLES.MOBIL, VEHICLES.BUS];
+        const vehicle = vehicleTypes[idx % vehicleTypes.length];
+        const colors = PARIS.vehicles[vehicle]?.colors || ['white'];
+        const color = colors[idx % colors.length];
+        const npcEntry = {
+          id: `npc-${idx}`,
+          userId: `npc-${idx}`,
+          username: npcName,
+          avatarUrl: '',
+          vehicle,
+          color,
+          phase: PHASES.AT_GATE,
+          paid: false,
+          isNpc: true,
+        };
+
+        updateState((prev) => {
+          const rest = prev.lanes.regular.visible.map((item) => ({
+            ...item,
+            phase: PHASES.QUEUED,
+          }));
+          prev.lanes.regular.visible = [npcEntry, ...rest].slice(
+            0,
+            PARIS.rules.maxVisible.regular,
+          );
+          return prev;
+        });
+      },
+
+      /**
+       * Memutar pengumuman PA bergilir sesuai tema aktif (ruko / kampus / rumah-sakit) lewat TTS + banner.
+       */
+      triggerAnnouncement() {
+        const theme = state.setup?.theme || THEMES.RUKO;
+        const list =
+          MOCK_ANNOUNCEMENTS_BY_THEME[theme] ||
+          PARIS.themes[theme]?.announcements ||
+          MOCK_ANNOUNCEMENTS_BY_THEME[THEMES.RUKO];
+        const text = list[mockAnnounceSeq++ % list.length];
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.ANNOUNCEMENT,
+          data: { text },
         });
       },
 

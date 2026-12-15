@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { GATE_MODES, PHASES } from '@shared/events.js';
+import { GATE_MODES, PHASES, THEMES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
 import { getManlessPaymentMethod } from '../../utils/audioManager.js';
 import CloudSpeechBubble from './CloudSpeechBubble.jsx';
@@ -29,8 +29,20 @@ function getOperatorMotionClass(phase) {
   }
 }
 
-function getOperatorDialog(frontEntry) {
+function getOperatorDialog(frontEntry, theme) {
   if (!frontEntry) {
+    if (theme === THEMES.RUMAH_SAKIT) {
+      return {
+        tone: 'neutral',
+        text: 'Selamat datang. Silakan maju perlahan ke loket ya.',
+      };
+    }
+    if (theme === THEMES.KAMPUS) {
+      return {
+        tone: 'neutral',
+        text: 'Halo mahasiswa! Silakan maju ke loket ya~',
+      };
+    }
     return {
       tone: 'neutral',
       text: 'Halo! Silakan maju ke loket ya~',
@@ -38,6 +50,12 @@ function getOperatorDialog(frontEntry) {
   }
   const name = frontEntry.username || 'Kak';
   if (frontEntry.phase === PHASES.AT_GATE) {
+    if (theme === THEMES.RUMAH_SAKIT) {
+      return {
+        tone: 'yellow',
+        text: `Selamat datang ${name}, silakan karcis parkirnya ya.`,
+      };
+    }
     return {
       tone: 'yellow',
       text: `Halo ${name}! Boleh karcis parkirnya ya 👋`,
@@ -56,6 +74,12 @@ function getOperatorDialog(frontEntry) {
     };
   }
   if (frontEntry.phase === PHASES.EXITING) {
+    if (theme === THEMES.RUMAH_SAKIT) {
+      return {
+        tone: 'green',
+        text: `Sudah lunas ${name}. Semoga sehat selalu & hati-hati.`,
+      };
+    }
     return {
       tone: 'green',
       text: `Sudah lunas ${name}! Hati-hati di jalan 👍`,
@@ -111,7 +135,11 @@ function getManlessDialog(frontEntry, payMethod) {
  * Pos Parkir Close-Up (Operator & Manless) pada kanvas 1080×1280 (2/3 layar TikTok).
  * Ditempatkan besar & jelas di kanan-bawah, sejajar dengan kendaraan paling depan & palang parkir.
  */
-export default function GateStation({ gateMode, frontEntry }) {
+export default function GateStation({
+  gateMode,
+  frontEntry,
+  theme = THEMES.RUKO,
+}) {
   const [parisLogoError, setParisLogoError] = useState(false);
 
   const isOperator = gateMode === GATE_MODES.OPERATOR;
@@ -128,7 +156,7 @@ export default function GateStation({ gateMode, frontEntry }) {
   if (isOperator) {
     const spriteSrc = getOperatorSprite(phase);
     const motionClass = getOperatorMotionClass(phase);
-    const dialog = getOperatorDialog(frontEntry);
+    const dialog = getOperatorDialog(frontEntry, theme);
 
     return (
       <div

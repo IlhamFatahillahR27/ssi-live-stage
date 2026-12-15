@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { EFFECTS, GATE_MODES, PHASES } from '@shared/events.js';
+import { EFFECTS, GATE_MODES, PHASES, THEMES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
 import {
   audioManager,
@@ -7,9 +7,26 @@ import {
 } from '../../utils/audioManager.js';
 
 const SPOTLIGHT_GAP_MS = 240;
-const TIP_DURATION_MS = 3400;
+const TIP_DURATION_MS = 3200;
 const TREAT_BANNER_MS = 4200;
 const TREATED_HIGHLIGHT_MS = 3600;
+const FOLLOW_DURATION_MS = 3800;
+const SHARE_DURATION_MS = 2600;
+const ANNOUNCEMENT_BANNER_MS = 6200;
+const VVIP_TTS_DELAY_MS = 380;
+
+const MAX_VISIBLE_TOASTS = 3;
+const MAX_PENDING_TOASTS = 12;
+const BUSY_TOAST_DURATION_MS = {
+  tip: 1250,
+  follow: 1450,
+  share: 1050,
+};
+const NORMAL_TOAST_DURATION_MS = {
+  tip: TIP_DURATION_MS,
+  follow: FOLLOW_DURATION_MS,
+  share: SHARE_DURATION_MS,
+};
 
 /**
  * Mengorkestrasi efek audio (Howler SFX + TTS Queue), antrean Spotlight,
@@ -21,20 +38,39 @@ const TREATED_HIGHLIGHT_MS = 3600;
 export function useStageDirector({ stageState, enabled = true }) {
   const [activeSpotlight, setActiveSpotlight] = useState(null);
   const [spotlightPendingCount, setSpotlightPendingCount] = useState(0);
-  const [tipToasts, setTipToasts] = useState([]);
+  const [rightToasts, setRightToasts] = useState([]);
+  const [pendingToastCount, setPendingToastCount] = useState(0);
+  const [announcementBanner, setAnnouncementBanner] = useState(null);
   const [treatBanner, setTreatBanner] = useState(null);
   const [treatedEntryIds, setTreatedEntryIds] = useState(() => new Set());
   const [confettiSignal, setConfettiSignal] = useState(0);
+  const [primaryWalker, setPrimaryWalker] = useState(null);
+  const [backgroundWalkers, setBackgroundWalkers] = useState([]);
+  const [sidewalkWalkers, setSidewalkWalkers] = useState([]);
+
+  const stageStateRef = useRef(stageState);
+  stageStateRef.current = stageState;
 
   const spotlightQueueRef = useRef([]);
   const activeSpotlightRef = useRef(null);
   const spotlightTimerRef = useRef(null);
   const spotlightGapTimerRef = useRef(null);
   const treatBannerTimerRef = useRef(null);
-  const tipTimersRef = useRef(new Map());
+  const announcementTimerRef = useRef(null);
+  const primaryWalkerRef = useRef(null);
+  const highlightQueueRef = useRef([]);
+  const primaryWalkerTimerRef = useRef(null);
+  const bgWalkerTimersRef = useRef(new Map());
+  const sidewalkWalkerTimersRef = useRef(new Map());
+  const visibleToastsRef = useRef([]);
+  const pendingToastsRef = useRef([]);
+  const toastTimersRef = useRef(new Map());
   const treatedTimersRef = useRef(new Map());
+  const delayedTtsTimersRef = useRef(new Set());
   const idCounterRef = useRef(1);
   const lastGiftSfxAtRef = useRef(0);
+  const lastTipTtsAtRef = useRef(0);
+  const lastShareTtsAtRef = useRef(0);
 
   // Referensi snapshot sebelumnya untuk mendeteksi transisi phase & palang.
   const prevStateRef = useRef({
@@ -53,6 +89,44 @@ export function useStageDirector({ stageState, enabled = true }) {
     audioManager.setMuted(Boolean(stageState?.muted));
   }, [enabled, stageState?.muted]);
 
+  // Sinkronisasi toggle TTS global (`state.ttsEnabled`) dari panel kontrol.
+  useEffect(() => {
+    if (!enabled) return;
+    audioManager.setTtsEnabled(stageState?.ttsEnabled !== false);
+  }, [enabled, stageState?.ttsEnabled]);
+
+  // Sinkronisasi tema aktif (profil audio tenang untuk tema Rumah Sakit).
+  useEffect(() => {
+    if (!enabled) return;
+    audioManager.setTheme(stageState?.setup?.theme || THEMES.RUKO);
+  }, [enabled, stageState?.setup?.theme]);
+
+  // Sinkronisasi loop audio Fever Mode (`inFeverMode`) dengan state.fever.active.
+  useEffect(() => {
+    if (!enabled) return;
+    audioManager.setFeverActive(Boolean(stageState?.fever?.active));
+  }, [enabled, stageState?.fever?.active]);
+
+  // Saat ada kendaraan masuk jalur: turunkan pejalan kaki highlight (`primaryWalker`) agar tidak
+  // menutupi kendaraan, sementara pejalan kaki trotoar (`sidewalkWalkers`) tetap boleh berjalan.
+  const hasVehicles =
+    (stageState?.lanes?.regular?.visible?.length || 0) > 0 ||
+    (stageState?.lanes?.vvip?.visible?.length || 0) > 0;
+
+  useEffect(() => {
+    if (!enabled || !hasVehicles) return;
+    if (primaryWalkerTimerRef.current) {
+      clearTimeout(primaryWalkerTimerRef.current);
+      primaryWalkerTimerRef.current = null;
+    }
+    primaryWalkerRef.current = null;
+    highlightQueueRef.current = [];
+    bgWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
+    bgWalkerTimersRef.current.clear();
+    setPrimaryWalker(null);
+    setBackgroundWalkers([]);
+  }, [enabled, hasVehicles]);
+
   // Bersihkan seluruh timer dan audio saat unmount / panel berubah.
   useEffect(() => {
     if (!enabled) return undefined;
@@ -60,10 +134,21 @@ export function useStageDirector({ stageState, enabled = true }) {
       if (spotlightTimerRef.current) clearTimeout(spotlightTimerRef.current);
       if (spotlightGapTimerRef.current) clearTimeout(spotlightGapTimerRef.current);
       if (treatBannerTimerRef.current) clearTimeout(treatBannerTimerRef.current);
-      tipTimersRef.current.forEach((timer) => clearTimeout(timer));
-      tipTimersRef.current.clear();
+      if (announcementTimerRef.current) clearTimeout(announcementTimerRef.current);
+      if (primaryWalkerTimerRef.current) clearTimeout(primaryWalkerTimerRef.current);
+      highlightQueueRef.current = [];
+      bgWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
+      bgWalkerTimersRef.current.clear();
+      sidewalkWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
+      sidewalkWalkerTimersRef.current.clear();
+      toastTimersRef.current.forEach((entry) => clearTimeout(entry.timer));
+      toastTimersRef.current.clear();
+      visibleToastsRef.current = [];
+      pendingToastsRef.current = [];
       treatedTimersRef.current.forEach((timer) => clearTimeout(timer));
       treatedTimersRef.current.clear();
+      delayedTtsTimersRef.current.forEach((timer) => clearTimeout(timer));
+      delayedTtsTimersRef.current.clear();
       audioManager.stopAll();
     };
   }, [enabled]);
@@ -78,7 +163,15 @@ export function useStageDirector({ stageState, enabled = true }) {
     const regularBarrierOpen = regularFront?.phase === PHASES.EXITING;
     const vvipBarrierOpen = vvipFront?.phase === PHASES.EXITING;
     const gateMode = stageState.setup?.gateMode || GATE_MODES.MANLESS;
-    const serviceTiming = PARIS.rules.serviceMs[gateMode] || PARIS.rules.serviceMs.manless;
+    const baseTiming = PARIS.rules.serviceMs[gateMode] || PARIS.rules.serviceMs.manless;
+    const feverMult = stageState.fever?.active
+      ? PARIS.rules.fever.serviceMultiplier || 0.4
+      : 1;
+    const serviceTiming = {
+      at_gate: Math.round(baseTiming.at_gate * feverMult),
+      paying: Math.round(baseTiming.paying * feverMult),
+      exiting: Math.round(baseTiming.exiting * feverMult),
+    };
 
     const prev = prevStateRef.current;
 
@@ -107,7 +200,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       const method = getManlessPaymentMethod(regularFront.id);
       audioManager.playPaySfx(gateMode, method, {
         channel: 'pay-regular',
-        maxDurationMs: Math.min(serviceTiming.paying - 100, 1400),
+        maxDurationMs: Math.max(320, Math.min(serviceTiming.paying - 80, 1400)),
       });
     } else if (regularWasPaying && !regularIsPaying) {
       // Hentikan suara bayar tepat saat fase paying selesai (atau ditraktir).
@@ -121,7 +214,7 @@ export function useStageDirector({ stageState, enabled = true }) {
 
     if (regularEnteredExiting) {
       // Hanya bunyi saat palang baru terbuka & kendaraan mulai melaju; dibatasi pas durasi exiting.
-      const exitWindow = Math.max(550, serviceTiming.exiting - 80);
+      const exitWindow = Math.max(360, serviceTiming.exiting - 60);
       if (!prev.regularBarrierOpen) {
         audioManager.playSfx('gateOpen', {
           channel: 'gate-regular',
@@ -137,7 +230,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       audioManager.stopChannel('vehicle-regular', 130);
       audioManager.playSfx('gateClose', {
         channel: 'gate-regular',
-        maxDurationMs: 680,
+        maxDurationMs: Math.min(680, Math.max(340, serviceTiming.exiting)),
       });
     }
 
@@ -148,7 +241,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       (prev.vvipFrontId !== vvipFront.id || prev.vvipFrontPhase !== PHASES.EXITING);
 
     if (vvipEnteredExiting) {
-      const exitWindow = Math.max(550, serviceTiming.exiting - 80);
+      const exitWindow = Math.max(360, serviceTiming.exiting - 60);
       if (!prev.vvipBarrierOpen) {
         audioManager.playSfx('gateOpen', {
           channel: 'gate-vvip',
@@ -163,7 +256,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       audioManager.stopChannel('vehicle-vvip', 130);
       audioManager.playSfx('gateClose', {
         channel: 'gate-vvip',
-        maxDurationMs: 680,
+        maxDurationMs: Math.min(680, Math.max(340, serviceTiming.exiting)),
       });
     }
 
@@ -228,22 +321,192 @@ export function useStageDirector({ stageState, enabled = true }) {
     [showNextSpotlight],
   );
 
-  const triggerTipToast = useCallback((effect) => {
-    const id = `tip-${idCounterRef.current++}`;
-    const toast = {
-      id,
-      username: effect.user?.username || 'Penonton',
-      avatarUrl: effect.user?.avatarUrl || '',
-      coins: Number(effect.data?.coins) || 1,
+  const syncRightToastsState = useCallback(() => {
+    setRightToasts([...visibleToastsRef.current]);
+    setPendingToastCount(pendingToastsRef.current.length);
+  }, []);
+
+  const dismissRightToastRef = useRef(null);
+
+  const scheduleToastDismiss = useCallback((id, durationMs) => {
+    const existing = toastTimersRef.current.get(id);
+    if (existing) clearTimeout(existing.timer);
+
+    const expiresAt = Date.now() + durationMs;
+    const timer = setTimeout(() => {
+      toastTimersRef.current.delete(id);
+      dismissRightToastRef.current?.(id);
+    }, durationMs);
+    toastTimersRef.current.set(id, { timer, expiresAt });
+  }, []);
+
+  const promotePendingToasts = useCallback(() => {
+    while (
+      visibleToastsRef.current.length < MAX_VISIBLE_TOASTS &&
+      pendingToastsRef.current.length > 0
+    ) {
+      const next = pendingToastsRef.current.shift();
+      visibleToastsRef.current.push(next);
+      const isBusy = pendingToastsRef.current.length > 0;
+      const duration = isBusy
+        ? BUSY_TOAST_DURATION_MS[next.kind] || 1100
+        : NORMAL_TOAST_DURATION_MS[next.kind] || 2800;
+      scheduleToastDismiss(next.id, duration);
+    }
+    syncRightToastsState();
+  }, [scheduleToastDismiss, syncRightToastsState]);
+
+  const dismissRightToast = useCallback(
+    (id) => {
+      const idx = visibleToastsRef.current.findIndex((item) => item.id === id);
+      if (idx !== -1) {
+        visibleToastsRef.current.splice(idx, 1);
+      }
+      promotePendingToasts();
+    },
+    [promotePendingToasts],
+  );
+  dismissRightToastRef.current = dismissRightToast;
+
+  /**
+   * Antrean pintar untuk popup kanan (Tip, Follow, Share):
+   * - Maksimal 3 kartu tampil bersamaan (tidak pernah menumpuk melebihi layar / Pos Parkir).
+   * - Spam dari user yang sama digabungkan in-place (koin / jumlah ×N bertambah).
+   * - User berbeda tidak dibuang, melainkan antre dan segera naik cepat begitu slot atas kosong;
+   *   saat antrean mulai terisi, kartu teratas otomatis dipercepat agar semua penonton kebagian tampil.
+   */
+  const enqueueRightToast = useCallback(
+    (kind, payload) => {
+      const username = payload.username || 'Penonton';
+      const avatarUrl = payload.avatarUrl || '';
+      const coins = Number(payload.coins) || 0;
+      const pulseKey = idCounterRef.current++;
+
+      // 1. Jika user yang sama sudah tampil (Tip/Share), gabungkan di tempat tanpa bikin kartu baru.
+      if (kind === 'tip' || kind === 'share') {
+        const visibleIdx = visibleToastsRef.current.findIndex(
+          (item) => item.kind === kind && item.username === username,
+        );
+        if (visibleIdx !== -1) {
+          const cur = visibleToastsRef.current[visibleIdx];
+          visibleToastsRef.current[visibleIdx] = {
+            ...cur,
+            avatarUrl: avatarUrl || cur.avatarUrl,
+            coins: kind === 'tip' ? cur.coins + coins : cur.coins,
+            count: (cur.count || 1) + 1,
+            pulseKey,
+          };
+          const duration =
+            pendingToastsRef.current.length > 0
+              ? BUSY_TOAST_DURATION_MS[kind]
+              : NORMAL_TOAST_DURATION_MS[kind];
+          scheduleToastDismiss(cur.id, duration);
+          syncRightToastsState();
+          return;
+        }
+
+        // 2. Jika user yang sama sedang menunggu di antrean, gabungkan juga di antrean.
+        const pendingIdx = pendingToastsRef.current.findIndex(
+          (item) => item.kind === kind && item.username === username,
+        );
+        if (pendingIdx !== -1) {
+          const cur = pendingToastsRef.current[pendingIdx];
+          pendingToastsRef.current[pendingIdx] = {
+            ...cur,
+            avatarUrl: avatarUrl || cur.avatarUrl,
+            coins: kind === 'tip' ? cur.coins + coins : cur.coins,
+            count: (cur.count || 1) + 1,
+            pulseKey,
+          };
+          syncRightToastsState();
+          return;
+        }
+      }
+
+      const item = {
+        id: `${kind}-${pulseKey}`,
+        kind,
+        username,
+        avatarUrl,
+        coins,
+        count: 1,
+        pulseKey,
+      };
+
+      // 3. Masih ada slot kosong -> tampilkan langsung.
+      if (visibleToastsRef.current.length < MAX_VISIBLE_TOASTS) {
+        visibleToastsRef.current.push(item);
+        scheduleToastDismiss(item.id, NORMAL_TOAST_DURATION_MS[kind] || 2800);
+        syncRightToastsState();
+        return;
+      }
+
+      // 4. Penuh (3 kartu tampil) -> masukkan ke antrean tunggu (tanpa melewatkan user lain).
+      if (pendingToastsRef.current.length >= MAX_PENDING_TOASTS) {
+        pendingToastsRef.current.shift();
+      }
+      pendingToastsRef.current.push(item);
+
+      // Percepat kartu paling atas jika sisa waktunya masih panjang agar cepat bergeser naik.
+      const oldest = visibleToastsRef.current[0];
+      if (oldest) {
+        const timerInfo = toastTimersRef.current.get(oldest.id);
+        const remaining = timerInfo ? timerInfo.expiresAt - Date.now() : 0;
+        if (remaining > 750) {
+          scheduleToastDismiss(oldest.id, 650);
+        }
+      }
+      syncRightToastsState();
+    },
+    [scheduleToastDismiss, syncRightToastsState],
+  );
+
+  const triggerTipToast = useCallback(
+    (effect) => {
+      enqueueRightToast('tip', {
+        username: effect.user?.username || 'Penonton',
+        avatarUrl: effect.user?.avatarUrl || '',
+        coins: Number(effect.data?.coins) || 1,
+      });
+    },
+    [enqueueRightToast],
+  );
+
+  const triggerFollowToast = useCallback(
+    (effect) => {
+      enqueueRightToast('follow', {
+        username: effect.user?.username || 'Member Baru',
+        avatarUrl: effect.user?.avatarUrl || '',
+      });
+    },
+    [enqueueRightToast],
+  );
+
+  const triggerShareToast = useCallback(
+    (effect) => {
+      enqueueRightToast('share', {
+        username: effect.user?.username || 'Penonton',
+        avatarUrl: effect.user?.avatarUrl || '',
+      });
+    },
+    [enqueueRightToast],
+  );
+
+  const triggerAnnouncementBanner = useCallback((effect) => {
+    const text = String(effect.data?.text || '').trim();
+    if (!text) return;
+
+    const banner = {
+      id: `announce-${idCounterRef.current++}`,
+      text,
     };
 
-    setTipToasts((prev) => [...prev.slice(-2), toast]);
-
-    const timer = setTimeout(() => {
-      setTipToasts((prev) => prev.filter((item) => item.id !== id));
-      tipTimersRef.current.delete(id);
-    }, TIP_DURATION_MS);
-    tipTimersRef.current.set(id, timer);
+    setAnnouncementBanner(banner);
+    if (announcementTimerRef.current) clearTimeout(announcementTimerRef.current);
+    const durationMs = Math.min(9500, Math.max(ANNOUNCEMENT_BANNER_MS, text.length * 85));
+    announcementTimerRef.current = setTimeout(() => {
+      setAnnouncementBanner(null);
+    }, durationMs);
   }, []);
 
   const highlightTreatedEntries = useCallback((entryIds) => {
@@ -299,6 +562,171 @@ export function useStageDirector({ stageState, enabled = true }) {
     setConfettiSignal((prev) => prev + 1);
   }, []);
 
+  const removeBackgroundWalker = useCallback((bgId) => {
+    if (!bgId) return;
+    const timer = bgWalkerTimersRef.current.get(bgId);
+    if (timer) {
+      clearTimeout(timer);
+      bgWalkerTimersRef.current.delete(bgId);
+    }
+    setBackgroundWalkers((prev) => prev.filter((w) => w.id !== bgId));
+  }, []);
+
+  const addBackgroundWalker = useCallback((walkerInfo, options = {}) => {
+    const maxBg = Math.max(6, PARIS.rules.chatWalker?.maxBackgroundWalkers || 3);
+    const bgId = `bgwalk-${idCounterRef.current++}`;
+    const isActiveChat = Boolean(options.activeChat && walkerInfo.text);
+    const item = {
+      id: bgId,
+      username: walkerInfo.username || 'Penonton',
+      avatarUrl: walkerInfo.avatarUrl || '',
+      text: isActiveChat ? walkerInfo.text : '',
+      activeChat: isActiveChat,
+      direction: idCounterRef.current % 2 === 0 ? 'right' : 'left',
+    };
+
+    setBackgroundWalkers((prev) => [...prev.slice(-(maxBg - 1)), item]);
+
+    const timer = setTimeout(() => {
+      bgWalkerTimersRef.current.delete(bgId);
+      setBackgroundWalkers((prev) => prev.filter((w) => w.id !== bgId));
+    }, 10500);
+    bgWalkerTimersRef.current.set(bgId, timer);
+    return bgId;
+  }, []);
+
+  const addSidewalkWalker = useCallback((walkerInfo) => {
+    const maxSidewalk = 6;
+    const swId = `swalk-${idCounterRef.current++}`;
+    const item = {
+      id: swId,
+      username: walkerInfo.username || 'Penonton',
+      avatarUrl: walkerInfo.avatarUrl || '',
+      text: walkerInfo.text || '',
+      direction: idCounterRef.current % 2 === 0 ? 'right' : 'left',
+    };
+
+    setSidewalkWalkers((prev) => [...prev.slice(-(maxSidewalk - 1)), item]);
+
+    const timer = setTimeout(() => {
+      sidewalkWalkerTimersRef.current.delete(swId);
+      setSidewalkWalkers((prev) => prev.filter((w) => w.id !== swId));
+    }, 11500);
+    sidewalkWalkerTimersRef.current.set(swId, timer);
+  }, []);
+
+  const showHighlightWalkerRef = useRef(null);
+
+  const showHighlightWalker = useCallback(
+    (candidate) => {
+      const currentState = stageStateRef.current;
+      const busy =
+        (currentState?.lanes?.regular?.visible?.length || 0) > 0 ||
+        (currentState?.lanes?.vvip?.visible?.length || 0) > 0;
+      if (busy || !candidate) {
+        primaryWalkerRef.current = null;
+        highlightQueueRef.current = [];
+        setPrimaryWalker(null);
+        return;
+      }
+
+      // Jika kandidat ini masih tampil di trotoar, angkat dari trotoar agar tidak kembar.
+      if (candidate.bgWalkerId) {
+        removeBackgroundWalker(candidate.bgWalkerId);
+      }
+
+      const displayMs = PARIS.rules.chatWalker?.displayMs || 6000;
+      // Hanya walker yang di-HIGHLIGHT yang dibacakan TTS (trotoar tidak pernah dibacakan).
+      const canSpeak =
+        Boolean(candidate.speakAllowed) &&
+        currentState?.ttsEnabled !== false &&
+        Boolean(currentState?.chatTtsEnabled);
+
+      if (canSpeak) {
+        audioManager.speakEffect({
+          type: EFFECTS.CHAT_WALKER,
+          user: { username: candidate.username, avatarUrl: candidate.avatarUrl },
+          data: { text: candidate.text, speak: true },
+        });
+      }
+
+      const nextWalker = {
+        id: `walk-${idCounterRef.current++}`,
+        username: candidate.username,
+        avatarUrl: candidate.avatarUrl,
+        text: candidate.text,
+        spoken: canSpeak,
+      };
+
+      primaryWalkerRef.current = nextWalker;
+      setPrimaryWalker(nextWalker);
+
+      if (primaryWalkerTimerRef.current) clearTimeout(primaryWalkerTimerRef.current);
+      primaryWalkerTimerRef.current = setTimeout(() => {
+        primaryWalkerTimerRef.current = null;
+        if (primaryWalkerRef.current?.id !== nextWalker.id) return;
+
+        primaryWalkerRef.current = null;
+        addBackgroundWalker(nextWalker, { activeChat: false });
+
+        // Berkelanjutan: jika masih kosong dan ada chat lain di antrean highlight, langsung tampilkan berikutnya!
+        const nextQueued = highlightQueueRef.current.shift();
+        if (nextQueued) {
+          showHighlightWalkerRef.current?.(nextQueued);
+        } else {
+          setPrimaryWalker(null);
+        }
+      }, displayMs);
+    },
+    [addBackgroundWalker, removeBackgroundWalker],
+  );
+  showHighlightWalkerRef.current = showHighlightWalker;
+
+  const triggerChatWalker = useCallback(
+    (effect) => {
+      const currentState = stageStateRef.current;
+      const busy =
+        (currentState?.lanes?.regular?.visible?.length || 0) > 0 ||
+        (currentState?.lanes?.vvip?.visible?.length || 0) > 0;
+
+      const maxLen = PARIS.rules.chatWalker?.maxLength || 45;
+      const rawText = String(effect.data?.text || '').trim();
+      if (!rawText) return;
+      const text = rawText.length > maxLen ? `${rawText.slice(0, maxLen - 1)}…` : rawText;
+      const username = effect.user?.username || 'Penonton';
+      const avatarUrl = effect.user?.avatarUrl || '';
+      const speakAllowed = Boolean(effect.data?.speak);
+
+      // 1. Saat ADA kendaraan di jalur: langsung berjalan di trotoar depan gedung dengan bubble chat
+      //    (tanpa highlight & TIDAK dibacakan TTS).
+      if (busy) {
+        addSidewalkWalker({ username, avatarUrl, text });
+        return;
+      }
+
+      // 2. Saat jalur KOSONG dan slot highlight sedang dipakai user lain:
+      //    langsung tampilkan di trotoar (tanpa TTS), SEKALIGUS masukkan ke antrean highlight berkelanjutan.
+      if (primaryWalkerRef.current) {
+        const bgWalkerId = addBackgroundWalker({ username, avatarUrl, text }, { activeChat: true });
+        if (highlightQueueRef.current.length >= 8) {
+          highlightQueueRef.current.shift();
+        }
+        highlightQueueRef.current.push({
+          username,
+          avatarUrl,
+          text,
+          speakAllowed,
+          bgWalkerId,
+        });
+        return;
+      }
+
+      // 3. Saat jalur KOSONG dan slot highlight tersedia: langsung tampil HIGHLIGHT (+ TTS jika aktif).
+      showHighlightWalker({ username, avatarUrl, text, speakAllowed, bgWalkerId: null });
+    },
+    [addBackgroundWalker, addSidewalkWalker, showHighlightWalker],
+  );
+
   /**
    * Dipanggil oleh StageView setiap menerima event `stage:effect`.
    */
@@ -314,7 +742,11 @@ export function useStageDirector({ stageState, enabled = true }) {
 
         case EFFECTS.TIP: {
           audioManager.playSfx('giftSmall', { channel: 'gift' });
-          audioManager.speakEffect(effect);
+          const now = Date.now();
+          if (now - lastTipTtsAtRef.current >= 2200) {
+            audioManager.speakEffect(effect);
+            lastTipTtsAtRef.current = now;
+          }
           triggerTipToast(effect);
           break;
         }
@@ -329,7 +761,12 @@ export function useStageDirector({ stageState, enabled = true }) {
             audioManager.playSfx('giftVip', { channel: 'gift' });
           }
           lastGiftSfxAtRef.current = Date.now();
-          audioManager.speakEffect(effect);
+          // Beri jeda singkat agar intro fanfare lewat dulu sebelum TTS VVIP berbicara dengan ducking.
+          const ttsTimer = setTimeout(() => {
+            delayedTtsTimersRef.current.delete(ttsTimer);
+            audioManager.speakEffect(effect);
+          }, VVIP_TTS_DELAY_MS);
+          delayedTtsTimersRef.current.add(ttsTimer);
           enqueueSpotlight(effect);
           break;
         }
@@ -359,29 +796,43 @@ export function useStageDirector({ stageState, enabled = true }) {
         case EFFECTS.FOLLOW: {
           audioManager.playSfx('follow', { channel: 'social' });
           audioManager.speakEffect(effect);
+          triggerFollowToast(effect);
           break;
         }
 
         case EFFECTS.SHARE: {
           audioManager.playSfx('share', { channel: 'social' });
-          audioManager.speakEffect(effect);
+          const now = Date.now();
+          if (now - lastShareTtsAtRef.current >= 2200) {
+            audioManager.speakEffect(effect);
+            lastShareTtsAtRef.current = now;
+          }
+          triggerShareToast(effect);
           break;
         }
 
         case EFFECTS.FEVER_START: {
-          audioManager.playSfx('feverStart', { channel: 'fever' });
+          audioManager.playSfx('feverStart', { channel: 'fever-stinger' });
+          audioManager.setFeverActive(true);
           audioManager.speakEffect(effect);
           break;
         }
 
         case EFFECTS.FEVER_END: {
-          audioManager.stopChannel('fever', 200);
+          audioManager.stopChannel('fever-stinger', 200);
+          audioManager.setFeverActive(false);
           audioManager.speakEffect(effect);
           break;
         }
 
         case EFFECTS.ANNOUNCEMENT: {
           audioManager.speakEffect(effect);
+          triggerAnnouncementBanner(effect);
+          break;
+        }
+
+        case EFFECTS.CHAT_WALKER: {
+          triggerChatWalker(effect);
           break;
         }
 
@@ -389,16 +840,31 @@ export function useStageDirector({ stageState, enabled = true }) {
           break;
       }
     },
-    [enabled, enqueueSpotlight, fireConfetti, triggerTipToast, triggerTreatBanner],
+    [
+      enabled,
+      enqueueSpotlight,
+      fireConfetti,
+      triggerAnnouncementBanner,
+      triggerChatWalker,
+      triggerFollowToast,
+      triggerShareToast,
+      triggerTipToast,
+      triggerTreatBanner,
+    ],
   );
 
   return {
     activeSpotlight,
     spotlightPendingCount,
-    tipToasts,
+    rightToasts,
+    pendingToastCount,
+    announcementBanner,
     treatBanner,
     treatedEntryIds,
     confettiSignal,
+    primaryWalker,
+    backgroundWalkers,
+    sidewalkWalkers,
     handleStageEffect,
   };
 }

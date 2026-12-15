@@ -1,8 +1,11 @@
+import AlertSoundTest from '../components/control/AlertSoundTest.jsx';
 import AlertList from '../components/control/AlertList.jsx';
+import BroadcastControls from '../components/control/BroadcastControls.jsx';
 import ConnectionStatus from '../components/control/ConnectionStatus.jsx';
 import QueueList from '../components/control/QueueList.jsx';
 import SetupForm from '../components/control/SetupForm.jsx';
 import TikTokConnect from '../components/control/TikTokConnect.jsx';
+import SuspiciousChatList from '../components/control/SuspiciousChatList.jsx';
 import StageShortcuts from '../components/control/StageShortcuts.jsx';
 import SimulatorPanel from '../components/control/SimulatorPanel.jsx';
 import { useControlSocket } from '../components/control/useControlSocket.js';
@@ -17,7 +20,7 @@ function Card({ title, children }) {
 }
 
 export default function ControlView() {
-  const { state, linked, alerts, dismissAlert, send } = useControlSocket();
+  const { state, linked, alerts, dismissAlert, flagged, dismissFlagged, send } = useControlSocket();
 
   return (
     <main className="min-h-screen bg-slate-950 p-4 text-slate-100">
@@ -39,11 +42,20 @@ export default function ControlView() {
           <Card title="Koneksi TikTok">
             <TikTokConnect setup={state.setup} connection={state.connection} onSend={send} />
           </Card>
+          <Card title="Kontrol Siaran">
+            <BroadcastControls state={state} onSend={send} />
+          </Card>
           <Card title="Simulasi">
             <SimulatorPanel onSend={send} />
           </Card>
           <Card title="Antrean">
             <QueueList lanes={state.lanes} onSend={send} />
+          </Card>
+          <Card title="Komentar Mencurigakan">
+            <SuspiciousChatList items={flagged} onSend={send} onDismiss={dismissFlagged} />
+          </Card>
+          <Card title="Tes Suara Alert">
+            <AlertSoundTest />
           </Card>
         </div>
       ) : (

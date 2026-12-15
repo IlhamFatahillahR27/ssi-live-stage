@@ -50,8 +50,12 @@ describe('Engine', () => {
     engine.handleEvent(tiktokEvent({ userId: 'tt-3', value: '4' }));
     engine.dispose();
 
-    assert.equal(effects.length, 1);
-    assert.equal(effects[0].data.vehicle, 'mobil');
+    // 'halo' dan '4' bukan perintah menu: tidak masuk antrean, hanya jadi pejalan kaki.
+    const joins = effects.filter((effect) => effect.type === 'join');
+    assert.equal(joins.length, 1);
+    assert.equal(joins[0].data.vehicle, 'mobil');
+    assert.deepEqual(effects.filter((effect) => effect.type === 'chat_walker').map((effect) => effect.data.text), ['halo', '4']);
+    assert.equal(engine.getState().lanes.regular.visible.length, 1);
   });
 
   it('username disaring sebelum masuk state dan effect', () => {
@@ -148,7 +152,7 @@ describe('Engine', () => {
     engine.handleTikTokEvent(tiktokEvent({ userId: 'tt-4', type: 'like', value: 5 }));
     engine.dispose();
 
-    assert.equal(effects.length, 1);
+    assert.equal(effects.filter((effect) => effect.type === 'join').length, 1);
     assert.deepEqual(logged.map((event) => event.type), ['comment', 'like']);
   });
 
@@ -186,7 +190,7 @@ describe('Engine', () => {
     const engine = new Engine();
     const state = engine.getState();
     engine.dispose();
-    assert.deepEqual(Object.keys(state).sort(), ['connection', 'fever', 'lanes', 'muted', 'npcEnabled', 'setup']);
+    assert.deepEqual(Object.keys(state).sort(), ['chatCooldownSec', 'chatTtsEnabled', 'connection', 'fever', 'lanes', 'muted', 'npcEnabled', 'setup', 'ttsEnabled']);
     assert.deepEqual(state.fever, { active: false, likes: 0, target: 500, endsAt: null });
     assert.equal(state.connection, 'disconnected');
   });
@@ -211,7 +215,7 @@ describe('Socket.io', () => {
     socket.on(event, (payload) => received.push(payload));
     return received;
   };
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
 
   before(async () => {
     httpServer = createServer();
@@ -319,6 +323,30 @@ describe('Socket.io', () => {
     control.emit(EVENTS.CONTROL_DISCONNECT);
     await settle();
     assert.deepEqual(tiktok.calls.at(-1), ['disconnect']);
+  });
+
+  it('control:override mengubah mute dan NPC untuk semua client, stage tidak boleh mengirimnya', async () => {
+    const stage = client(ROLES.STAGE);
+    const control = client(ROLES.CONTROL);
+    await Promise.all([next(stage, EVENTS.STATE_UPDATE), next(control, EVENTS.STATE_UPDATE)]);
+
+    stage.emit(EVENTS.CONTROL_OVERRIDE, { action: 'set_mute', value: true });
+    await settle();
+    assert.equal(engine.getState().muted, false);
+
+    const updated = next(stage, EVENTS.STATE_UPDATE);
+    control.emit(EVENTS.CONTROL_OVERRIDE, { action: 'set_mute', value: true });
+    control.emit(EVENTS.CONTROL_OVERRIDE, { action: 'set_npc', value: false });
+    const state = await updated;
+    assert.equal(state.muted, true);
+    await settle();
+    assert.equal(engine.getState().npcEnabled, false);
+
+    control.emit(EVENTS.CONTROL_OVERRIDE, { action: 'set_mute', value: false });
+    control.emit(EVENTS.CONTROL_OVERRIDE, { action: 'set_npc', value: true });
+    await settle();
+    assert.equal(engine.getState().muted, false);
+    assert.equal(engine.getState().npcEnabled, true);
   });
 
   it('payload rusak dari control tidak menjatuhkan server', async () => {

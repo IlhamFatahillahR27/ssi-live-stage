@@ -36,6 +36,8 @@ Dinapos dan Medieva dikerjakan setelah v1. Arsitektur tetap modular supaya penam
 
 Nilai combo dihitung dari total coin saat combo selesai (`coin per gift × jumlah`).
 
+Coin dari satu user diakumulasi selama satu sesi live, berjenjang per siklus 100 coin: akumulasi mencapai 20 memicu VVIP (sekali per siklus), mencapai 100 memicu Big Spender lalu akumulasi menjadi `total % 100`. `spotlight.data.coins` berisi total akumulasi yang tercapai.
+
 ### 2.3 Event Global
 
 | Event | Efek |
@@ -187,8 +189,8 @@ Kontrak ini membuat kedua track bisa bekerja tanpa saling menunggu. Server adala
 | `control:setup` | control → server | `{ username, theme, gateMode }` |
 | `control:connect` / `control:disconnect` | control → server | kosong |
 | `control:simulate` | control → server | `{ kind, value }`, `kind`: `comment`, `gift`, `follow`, `share`, `like` |
-| `control:override` | control → server | `{ action, value }`, `action`: `clear_queue`, `set_npc`, `set_mute` |
-| `alert:operator` | server → control saja | `{ code, message }`, `code`: `disconnect`, `error`, `queue_overload` |
+| `control:override` | control → server | `{ action, value }`, `action`: `clear_queue`, `set_npc`, `set_mute`, `set_tts`, `set_chat_tts`, `block_user` |
+| `alert:operator` | server → control saja | `{ code, message }`, `code`: `disconnect`, `error`, `queue_overload`, `suspicious_chat`. `suspicious_chat` menambah `{ userId, username, text }`. |
 
 Saat tersambung, client menyebutkan perannya: `io({ auth: { role } })` dengan `role` `stage` atau `control`. Bentuk `value` untuk `control:simulate` dan `control:override` dijelaskan di `shared/events.js`.
 
@@ -219,7 +221,10 @@ Saat tersambung, client menyebutkan perannya: `io({ auth: { role } })` dengan `r
   },
   "fever": { "active": false, "likes": 0, "target": 500, "endsAt": null },
   "muted": false,
-  "npcEnabled": true
+  "npcEnabled": true,
+  "ttsEnabled": true,
+  "chatTtsEnabled": false,
+  "chatCooldownSec": 60
 }
 ```
 
@@ -230,6 +235,9 @@ Saat tersambung, client menyebutkan perannya: `io({ auth: { role } })` dengan `r
 | `connection` | `disconnected`, `connecting`, `connected`, `reconnecting` |
 | `vehicle` | `motor`, `mobil`, `bus`, `vvip` |
 | `phase` | `queued`, `at_gate`, `paying`, `exiting` |
+| `ttsEnabled` | `true` = TTS menyala. `false` = semua TTS mati, SFX tetap jalan. |
+| `chatTtsEnabled` | `true` = teks `chat_walker` dengan `speak: true` boleh dibacakan. Default `false` (opt-in operator). |
+| `chatCooldownSec` | Jeda per user antar `chat_walker`, dalam detik (0–600). `0` = tanpa batas. Default dari `rules.chatWalker.perUserCooldownMs` (60). Diubah operator lewat `set_chat_cooldown`. |
 
 `visible` diurutkan dari yang paling dekat gate. Pergantian `phase` dan lamanya diatur server.
 
@@ -248,6 +256,9 @@ Bentuk umum: `{ "type": "...", "user": { "username", "avatarUrl" }, "data": {} }
 | `share` | `{}` |
 | `fever_start` / `fever_end` | `{ endsAt }` / `{}` (tanpa `user`) |
 | `announcement` | `{ text }` (tanpa `user`) |
+| `chat_walker` | `{ text, speak }`. `text` maksimal `rules.chatWalker.maxLength` karakter, sudah disaring. `speak: true` jika lolos filter ketat dan boleh dibacakan TTS (jika `ttsEnabled` dan `chatTtsEnabled`). |
+
+Komentar bebas (bukan `1`/`2`/`3`) menjadi `chat_walker` (juga saat ada kendaraan, `speak` false), dibatasi per user `rules.chatWalker.perUserCooldownMs`. Komentar yang terdeteksi promosi/judol tidak pernah menjadi `chat_walker`; operator menerimanya lewat `alert:operator` `suspicious_chat`. User yang di-`block_user` tidak muncul di stage dan tidak dibacakan (sampai server restart).
 
 ### 5.4 HTTP
 
@@ -370,30 +381,32 @@ Aset dibuat dengan skill `ssi-asset-generator` (palet PARIS: kuning `#FAF50A`, a
 
 #### A — Logika Event, Idle, Alert (Claude)
 
-- [ ] Follow dihitung satu kali per user per sesi.
-- [ ] Akumulasi like dan Fever Mode **Palang Kilat** (layanan dipercepat). Like selama fever tidak memicu fever bertumpuk.
-- [ ] NPC muncul jika tidak ada interaksi 30 detik, ditandai `isNpc`. Penonton asli selalu didahulukan.
-- [ ] Kirim `announcement` bergilir saat idle.
-- [ ] Ganti tema dan mode gate tanpa restart server.
-- [ ] Panel kontrol: Clear Queue (dengan konfirmasi), toggle NPC, mute/unmute.
-- [ ] `alertManager.js`: suara hanya di `/control` saat koneksi putus, error, atau antrean lebih dari 50.
+- [x] Follow dihitung satu kali per user per sesi.
+- [x] Akumulasi like dan Fever Mode **Palang Kilat** (layanan dipercepat). Like selama fever tidak memicu fever bertumpuk.
+- [x] NPC muncul jika tidak ada interaksi 30 detik, ditandai `isNpc`. Penonton asli selalu didahulukan.
+- [x] Kirim `announcement` bergilir saat idle.
+- [x] Ganti tema dan mode gate tanpa restart server.
+- [x] Panel kontrol: Clear Queue (dengan konfirmasi), toggle NPC, mute/unmute.
+- [x] `alertManager.js`: suara hanya di `/control` saat koneksi putus, error, atau antrean lebih dari 50.
+- [x] Komentar bebas saat jalur sepi menjadi `chat_walker`, disaring (judol, promosi, link, kontak, kata kasar). Yang tertahan dikirim ke `/control` sebagai `suspicious_chat`.
+- [x] Panel kontrol: toggle TTS dan TTS chat bebas, daftar komentar mencurigakan dengan Block di Stage dan Copy Username.
 
 #### B — Visual Event dan Tema Lain (agy)
 
-- [ ] Sambutan follow (member baru) dan notifikasi share.
-- [ ] `FeverProgressBar` dan efek visual serta SFX Fever Mode.
-- [ ] Tanda bot pada NPC.
-- [ ] Bacakan `announcement` lewat TTS.
-- [ ] Background tema Kampus (nuansa mahasiswa).
-- [ ] Background tema Rumah Sakit (nuansa tenang, tanpa klakson atau suara keras berlebihan).
+- [x] Sambutan follow (member baru) dan notifikasi share.
+- [x] `FeverProgressBar` dan efek visual serta SFX Fever Mode.
+- [x] Tanda bot pada NPC.
+- [x] Bacakan `announcement` lewat TTS.
+- [x] Background tema Kampus (nuansa mahasiswa).
+- [x] Background tema Rumah Sakit (nuansa tenang, tanpa klakson atau suara keras berlebihan).
 
 Teks pengumuman (minimal 8 variasi per tema) dan config tema ada di `shared/products.js`. agy menulis usulan teksnya di `docs/handoff/stage.md`, Claude memasukkannya saat sinkron.
 
 #### Titik Sinkron 3
 
-- [ ] 3 tema × 2 mode (6 kombinasi) tampil benar.
-- [ ] Follow, share, fever, dan NPC berjalan dari tombol simulasi.
-- [ ] Setiap alert terdengar di panel kontrol tanpa masuk audio siaran (TikTok LIVE Studio tidak menangkap suara tab panel kontrol).
+- [x] 3 tema × 2 mode (6 kombinasi) tampil benar.
+- [x] Follow, share, fever, dan NPC berjalan dari tombol simulasi.
+- [x] Setiap alert terdengar di panel kontrol tanpa masuk audio siaran (TikTok LIVE Studio tidak menangkap suara tab panel kontrol).
 
 ---
 

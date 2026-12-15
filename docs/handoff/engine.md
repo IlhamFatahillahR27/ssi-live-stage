@@ -102,9 +102,58 @@ Perilaku yang perlu diketahui:
 
 Catatan git: file Track B (`client/src/components/stage/`, `client/src/utils/`, `client/src/index.css`) muncul sebagai perubahan/untracked di folder ini. Tidak saya ubah dan tidak saya commit.
 
+## Tahap 3 bagian A selesai: Logika Event, Idle, Alert
+
+Cara menguji:
+
+- `npm test --prefix server`: 113 test. `engineEvents.test.js` baru (follow, fever, NPC/idle, override, ganti tema/gate, `queue_overload`) dengan jam tiruan, jadi 30 detik idle dan 20 detik fever tidak benar-benar ditunggu.
+- `npm run dev`, buka `/control` dan `/stage` di tab terpisah. Kartu **Kontrol Siaran** (bar like/fever, toggle NPC, toggle suara siaran, Clear Queue dengan konfirmasi). Kartu **Tes Suara Alert** membunyikan tiga alert tanpa harus memutus koneksi.
+- Fever: tombol **Penuhi Like (500)** di Simulasi memicu `fever_start`. 20 detik kemudian `fever_end`.
+- Idle: diam 30 detik, NPC masuk dan `announcement` terkirim. Klik apa pun di Simulasi menghentikannya dan hitungan mulai lagi.
+
+Perilaku yang perlu diketahui Track B:
+
+- **Follow**: satu `follow` per `userId` per sesi. Sesi baru dimulai saat operator menekan **Sambungkan** dari kondisi terputus. Penonton simulasi selalu baru, jadi tombol Follow selalu menghasilkan sambutan.
+- **Fever**: `state.fever.likes` naik sampai `target`. Saat penuh: `fever.active: true`, `likes` = `target`, `endsAt` = timestamp ms (`Date.now()` server), lalu `state:update` dulu, baru `stage:effect` `fever_start` `{ endsAt }`. Setelah `PARIS.rules.fever.durationMs`: `fever_end`, `active: false`, `likes: 0`, `endsAt: null`. Like selama fever dibuang, jadi tidak ada fever bertumpuk dan bar tidak perlu menampilkan like baru.
+- **Palang Kilat**: lama tiap phase dikali `PARIS.rules.fever.serviceMultiplier` (0.4), berlaku mulai phase berikutnya. Phase yang sedang berjalan tetap selesai dengan jadwal lamanya. Tidak ada field baru di state, stage cukup membaca `fever.active` untuk efek visual.
+- **NPC**: muncul setelah `PARIS.rules.idle.afterMs` tanpa interaksi nyata, lalu tiap `npcEveryMs`. Komentar selain angka menu dan NPC sendiri tidak dihitung sebagai interaksi. NPC hanya masuk jika jalur reguler kosong, sehingga penonton asli tidak pernah menunggu NPC. NPC **tidak** mengirim `stage:effect` `join` (supaya TTS tidak ramai); stage mengenalinya lewat `isNpc: true` di state. `userId` `npc-{n}`, `avatarUrl` kosong, nama bergilir dari `PARIS.npcNames`.
+- **Announcement**: dikirim saat idle dimulai, lalu tiap `announcementEveryMs`, bergilir dari `PARIS.themes[theme].announcements` sesuai tema yang aktif saat itu. Berhenti saat ada interaksi. Toggle NPC mati tidak menghentikan pengumuman.
+- **Override** (`control:override`): `clear_queue`, `set_npc`, `set_mute` memengaruhi semua client lewat `state:update` (`muted`, `npcEnabled`). Hanya control yang boleh mengirim. `set_mute` hanya disimpan di state; membisukan suara adalah tugas stage.
+- **Ganti tema / mode gate**: `control:setup` sudah berlaku tanpa restart. Antrean tidak dikosongkan. Mode gate baru dipakai mulai phase berikutnya.
+- **Alert**: `queue_overload` dikirim sekali saat total antrean (kedua jalur, termasuk "+N menunggu") melebihi `PARIS.rules.queueOverload` (50). Alert baru bisa bunyi lagi setelah antrean turun ke separuh batas. Suara alert hanya di `/control` lewat `client/src/utils/alertManager.js`: memakai `PARIS.alertSfx`, dan jika file belum ada diganti beep bernada beda per jenis alert.
+- Test `tiktokService.test.js` ("jeda mengikuti urutan...") kadang gagal di Windows karena `sleep(80)` melawan timer 2-4 ms. Sudah ada sebelum Tahap 3, lolos jika diulang.
+
+File Track A baru/berubah: `server/engine.js`, `queueManager.js`, `sockets.js`, `engineEvents.test.js`, `client/src/utils/alertManager.js`, `client/src/components/control/BroadcastControls.jsx`, `AlertSoundTest.jsx`, `SimulatorPanel.jsx`, `useControlSocket.js`, `client/src/pages/ControlView.jsx`.
+
+## Kontrak diperluas (usulan agy, disetujui pengguna, di `main`)
+
+Commit `4f91a5b` di `main` (sudah di-merge ke branch ini). Berubah: `shared/events.js`, `shared/products.js`, `shared/fixtures/`, ROADMAP bagian 5.
+
+Implementasi di Track A (`npm test --prefix server`: 137 test; panel di `/control`):
+
+- **`chat_walker`**: komentar selain `1/2/3` menjadi `{ type: 'chat_walker', user, data: { text, speak } }`.
+  - Dikirim juga saat ada kendaraan di jalur (`data.speak` selalu `false` saat itu; stage menampilkannya di trotoar tanpa TTS). Dibatasi per user: satu `userId` maksimal satu pejalan kaki per `PARIS.rules.chatWalker.perUserCooldownMs` (60 dtk). User lain tidak ditahan.
+  - `text` sudah disaring dan dipotong ke `maxLength` (45). `user.avatarUrl` lewat `/api/avatar` seperti biasa.
+  - `speak: true` hanya jika teks lolos filter ketat (huruf/angka/tanda baca dasar, tanpa spam huruf, maksimal 4 angka) **dan** kedua jalur kosong **dan** `ttsEnabled` **dan** `chatTtsEnabled` aktif saat effect dikirim. Stage boleh memeriksa ulang dari state.
+  - Komentar bebas tidak dihitung sebagai interaksi idle (NPC tetap muncul) dan tidak ditulis ke log event.
+  - `displayMs` dan `maxBackgroundWalkers` dipakai stage; server tidak memakainya.
+- **`ttsEnabled` / `chatTtsEnabled`** di `state:update`. Default `ttsEnabled: true`, `chatTtsEnabled: false` (opt-in, karena teks bebas dibacakan ke siaran). Diubah lewat `set_tts` dan `set_chat_tts` (nilai harus boolean).
+- **Filter** (`server/chatFilter.js`): leetspeak dan spasi/simbol dinormalkan (`g 4 c 0 r` = `gacor`), daftar judol, promosi, dan kata kasar, plus pola URL, `wa.me`/`t.me`, `@mention`, nomor HP, dan `cek bio`. "slot parkir" lolos; yang ditandai hanya `slot88`, `777 slot`, dan sejenisnya. Komentar yang ditandai tidak pernah tampil atau dibacakan.
+- **`alert:operator` `suspicious_chat`**: `{ code, message, userId, username, text }`. `text` maksimal 100 karakter. Satu alert per user per `cooldownMs`. Alert ini tidak punya file `.mp3`, jadi `alertManager` memakai beep.
+- **`block_user`** (`value`: `userId`): user dikeluarkan dari antrean (jika ada, yang di belakangnya maju) dan semua event berikutnya darinya diabaikan (komentar, gift, follow, share, chat bebas). Like tetap dihitung ke fever. Blacklist hanya di memori server, hilang saat restart, maksimal 5000 user.
+- **Panel kontrol**: toggle TTS dan TTS chat bebas, kartu "Komentar Mencurigakan" (Block di Stage, Copy Username), tombol uji "Chat bebas" dan "Chat judol (uji filter)" di Simulasi.
+
+- **Tindak lanjut permintaan Track B (disetujui pengguna):**
+  - **Pengumuman:** 8 teks per tema dari `docs/handoff/stage.md` sudah masuk ke `PARIS.themes.*.announcements` (`shared/products.js`).
+  - **Akumulasi gift per user (Opsi 1)**, di `QueueManager.gift`: coin diakumulasi per `userId` selama satu sesi (reset saat `connectTikTok` memulai sesi baru, maksimal 5000 user). Akumulasi 1–19 tetap `tip`. Begitu mencapai `vvipMin` (20) sekali per siklus: VVIP + `spotlight` (+ traktir kendaraan di depannya). Satu gift ≥20 selalu `spotlight`. Mencapai `batchMin` (100): Big Spender (`spotlight` + `batch_treat`), akumulasi jadi `total % 100`, status VVIP siklus direset. `spotlight.data.coins` berisi total akumulasi yang tercapai (bukan coin gift terakhir). `tip.data.coins` tetap coin gift itu saja.
+  - **`chat_walker`**: dikirim juga saat ada kendaraan (`speak: false`), dibatasi per user `chatWalker.perUserCooldownMs` (60 dtk). User lain tidak ditahan.
+  - **Jeda chat bebas bisa diatur di `/control`** (dropdown "Jeda chat bebas per user": tanpa batas, 15/30 dtk, 1/2/5 menit). Kontrak baru: state `chatCooldownSec` (0–600, default 60 dari `perUserCooldownMs`) dan override `set_chat_cooldown` (`value` = detik bulat). Nilai di luar rentang diabaikan. Komentar menu `1`–`3` tidak terkena jeda ini. Stage tidak perlu berubah.
+  - Uji: `node --test server/*.test.js` (tes baru di `queueManager.test.js` dan `engineEvents.test.js`).
+
 ## Butuh dari track lain
 
-- Tidak ada.
+- **Track B (agy)**: baca `fever.active` untuk efek Palang Kilat, `isNpc` untuk tanda bot, `muted`/`ttsEnabled`/`chatTtsEnabled` dari state, dan `chat_walker` untuk pejalan kaki. NPC tidak punya effect `join`.
+- **Track B (agy)**: `git merge main` untuk mengambil kontrak baru. File Track B di folder ini masih belum di-commit (bukan dari saya).
 
 ## Usulan perubahan kontrak
 

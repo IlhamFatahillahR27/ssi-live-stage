@@ -45,5 +45,10 @@
   "announcement": {
     "type": "announcement",
     "data": { "text": "Gerbang keluar lagi lengang. Siapa mau lewat duluan?" }
+  },
+  "chat_walker": {
+    "type": "chat_walker",
+    "user": { "username": "rina", "avatarUrl": "/api/avatar?u=u6" },
+    "data": { "text": "Wah seru banget parkirannya!", "speak": true }
   }
 }

@@ -28,8 +28,13 @@ export const EVENTS = {
   // control -> server. Payload: { action, value }
   //   clear_queue: tanpa value
   //   set_npc, set_mute: value = true | false
+  //   set_tts: value = true | false. Matikan/nyalakan seluruh TTS, SFX tetap jalan.
+  //   set_chat_tts: value = true | false. TTS khusus komentar bebas (chat_walker).
+  //   set_chat_cooldown: value = detik (bilangan bulat 0-600). Jeda per user antar chat_walker, 0 = tanpa batas.
+  //   block_user: value = userId. Blacklist sesi: user tidak tampil di stage dan tidak dibacakan.
   CONTROL_OVERRIDE: 'control:override',
   // server -> control. Payload: { code, message }
+  //   suspicious_chat menambah { userId, username, text }: komentar yang terdeteksi promosi/judol.
   ALERT_OPERATOR: 'alert:operator',
 };
 
@@ -81,6 +86,8 @@ export const EFFECTS = {
   FEVER_START: 'fever_start',
   FEVER_END: 'fever_end',
   ANNOUNCEMENT: 'announcement',
+  // Komentar bebas (bukan 1/2/3) saat jalur sepi. data: { text, speak }, user: ada.
+  CHAT_WALKER: 'chat_walker',
 };
 
 export const SIMULATE_KINDS = {
@@ -95,10 +102,15 @@ export const OVERRIDE_ACTIONS = {
   CLEAR_QUEUE: 'clear_queue',
   SET_NPC: 'set_npc',
   SET_MUTE: 'set_mute',
+  SET_TTS: 'set_tts',
+  SET_CHAT_TTS: 'set_chat_tts',
+  SET_CHAT_COOLDOWN: 'set_chat_cooldown',
+  BLOCK_USER: 'block_user',
 };
 
 export const ALERT_CODES = {
   DISCONNECT: 'disconnect',
   ERROR: 'error',
   QUEUE_OVERLOAD: 'queue_overload',
+  SUSPICIOUS_CHAT: 'suspicious_chat',
 };

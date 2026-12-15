@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { GATE_MODES, PHASES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
@@ -45,9 +45,14 @@ export default function VvipOverlay({
   backgroundUrl = PARIS.themes.ruko.background,
   treatedEntryIds,
   hasActiveSpotlight = false,
+  isFever = false,
 }) {
   const [bgError, setBgError] = useState(false);
   const [logoError, setLogoError] = useState(false);
+
+  useEffect(() => {
+    setBgError(false);
+  }, [backgroundUrl]);
 
   const visible = (vvipLane?.visible || []).slice(0, PARIS.rules.maxVisible.vvip);
   const waiting = vvipLane?.waiting || 0;
@@ -58,7 +63,8 @@ export default function VvipOverlay({
   const isBarrierOpen = frontEntry?.phase === PHASES.EXITING;
   const isPaying = frontEntry?.phase === PHASES.PAYING;
   const dialog = getVvipDialog(frontEntry, isOperator);
-  const topOffset = hasActiveSpotlight ? 162 : 20;
+  const topOffset = hasActiveSpotlight ? 162 : isFever ? 68 : 20;
+  const speedFactor = isFever ? 0.55 : 1;
 
   return (
     <AnimatePresence>
@@ -347,17 +353,17 @@ export default function VvipOverlay({
                           left: isFront || isExiting ? 2360 : centerX - 180,
                           opacity: 0,
                           transition: {
-                            duration: isFront || isExiting ? 0.55 : 0.3,
+                            duration: (isFront || isExiting ? 0.55 : 0.3) * speedFactor,
                             ease: [0.45, 0, 0.9, 0.55],
                           },
                         }}
                         transition={{
                           left: {
-                            duration: isExiting ? 0.72 : 0.58,
+                            duration: (isExiting ? 0.72 : 0.58) * speedFactor,
                             ease: isExiting ? [0.42, 0, 0.85, 0.5] : [0.22, 1, 0.36, 1],
                           },
-                          top: { duration: 0.45 },
-                          opacity: { duration: 0.25 },
+                          top: { duration: 0.45 * speedFactor },
+                          opacity: { duration: 0.25 * speedFactor },
                         }}
                         style={{
                           zIndex: isFront ? 38 : 30 - idx,
@@ -394,6 +400,7 @@ export default function VvipOverlay({
               <SideBarrierGate
                 variant="vvip"
                 isOpen={isBarrierOpen}
+                isFever={isFever}
                 className="absolute z-[45]"
                 style={{ left: 1516, top: 280, width: 410, height: 795 }}
               />

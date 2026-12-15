@@ -188,6 +188,59 @@
   }
 }
 
+@keyframes feverShimmer {
+  0% {
+    transform: translateX(-140%) skewX(-24deg);
+  }
+  100% {
+    transform: translateX(360%) skewX(-24deg);
+  }
+}
+
+@keyframes feverPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 18px rgba(250, 245, 10, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 34px rgba(250, 245, 10, 0.72);
+  }
+}
+
+@keyframes feverBorderPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes feverStreak {
+  0% {
+    transform: translateX(-220px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(620px);
+    opacity: 0;
+  }
+}
+
+@keyframes walkerBob {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-1.2deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(1.4deg);
+  }
+}
+
 .animate-engine-idle {
   animation: engineIdle 0.85s ease-in-out infinite;
 }
@@ -239,4 +292,24 @@
 
 .animate-speed-streak {
   animation: speedStreak 420ms ease-out infinite;
+}
+
+.animate-fever-shimmer {
+  animation: feverShimmer 1.6s linear infinite;
+}
+
+.animate-fever-pulse {
+  animation: feverPulse 1.3s ease-in-out infinite;
+}
+
+.animate-fever-border {
+  animation: feverBorderPulse 1.1s ease-in-out infinite;
+}
+
+.animate-fever-streak {
+  animation: feverStreak 780ms linear infinite;
+}
+
+.animate-walker-bob {
+  animation: walkerBob 560ms ease-in-out infinite;
 }

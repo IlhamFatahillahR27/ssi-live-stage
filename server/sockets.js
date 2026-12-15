@@ -37,6 +37,7 @@ export function registerSockets(io, engine) {
 
     on(EVENTS.CONTROL_SETUP, (payload) => engine.applySetup(payload));
     on(EVENTS.CONTROL_SIMULATE, (payload) => engine.simulate(payload));
+    on(EVENTS.CONTROL_OVERRIDE, (payload) => engine.override(payload));
     on(EVENTS.CONTROL_CONNECT, () => engine.connectTikTok());
     on(EVENTS.CONTROL_DISCONNECT, () => engine.disconnectTikTok());
   });
