@@ -44,63 +44,8 @@ Selesai dan berhenti di **Titik Sinkron 3**.
 
 ## Butuh dari track lain
 
-1. **Masukkan 8 variasi teks pengumuman per tema ke `shared/products.js` saat Titik Sinkron 3** (lihat daftar usulan di bawah, sesuai `docs/ROADMAP.md` baris 390).
-2. **Akumulasi Gift Coin per User dalam 1 Sesi Live — Opsi 1 (Disetujui Pengguna):**
-   - Pengguna menginginkan gift kecil yang dikirim bertahap dalam 1 sesi live (mis. gift 1-an coin berkali-kali secara terpisah) tetap diakumulasi per `userId` agar penonton bisa terkejut naik ke barisan VVIP / Big Spender.
-   - **Aturan Opsi 1 (Berjenjang per siklus 100 coin):**
-     - Server menyimpan total akumulasi coin per `userId` sepanjang 1 sesi live (reset saat sesi live baru / disconnect-connect ulang).
-     - Selama akumulasi masih `1–19` coin: tetap memicu efek **Tip** reguler.
-     - Begitu akumulasi melewati/mencapai **`vvipMin` (20 coin)** pada siklus ini (dan belum memicu VVIP di siklus ini): langsung naik ke **Jalur VVIP** + **Spotlight** + **Traktir depan** (seperti gift 20–99 coin).
-     - Akumulasi terus berlanjut dari `20` menuju `100` (gift kecil berikutnya tetap dihitung sebagai Tip sekaligus menambah akumulasi user tersebut).
-     - Begitu akumulasi mencapai **`batchMin` (100 coin)**: langsung memicu **Big Spender** (VVIP + **Spotlight** + **Traktir 1 Batch** + konfeti), lalu counter akumulasi user tersebut dikurangi 100 (`total = total % 100`, status VVIP siklus direset) sehingga sisa berlebih tetap dihitung untuk siklus berikutnya.
-     - Jika sekali kirim langsung `≥ 100` coin: langsung Big Spender dan sisa berlebih tetap dihitung (`(prev + coins) % 100`).
-     - Untuk Stage (Track B), `stage:effect` `spotlight` / `tip` tidak wajib mengubah skema kontrak (`data.coins` cukup mengirim nilai yang relevan — mis. total akumulasi yang tercapai saat memicu VVIP/Big Spender agar kartu Spotlight menampilkan angka ≥20 / ≥100 dengan benar!).
-3. **Aturan Baru `chat_walker` di Server — Cooldown Per-User 1 Menit & Tetap Kirim Saat Ada Kendaraan (Disetujui Pengguna):**
-   - Di `server/engine.js` (`_handleFreeChat`), ubah dua perilaku berikut:
-     1. **Lepas syarat `if (!idle)`:** komentar non-`1–3` yang lolos `chatFilter.js` tetap dikirim sebagai `stage:effect` `chat_walker` **meskipun ada kendaraan di jalur** (`data.speak` boleh dikirim `false` ketika `!idle`). Stage sudah membedakan tampilannya: saat ada kendaraan tampil berjalan santai di trotoar depan gedung (tanpa highlight & tanpa TTS), sedangkan saat tidak ada kendaraan sama sekali tampil **HIGHLIGHT** besar di foreground.
-     2. **Ubah cooldown global `8 detik` menjadi cooldown per-user `60 detik` (1 menit):**
-        - Satu `userId` maksimal **1 chat random per 1 menit** (`perUserCooldownMs: 60000` — usulan tambah/ubah di `PARIS.rules.chatWalker`).
-        - **Jangan tahan user lain:** jika user A baru saja chat, lalu user B, C, D menyusul dalam 1 menit yang sama, semuanya tetap dikirim ke Stage tanpa menunggu cooldown global! Stage sudah menangani tampilan serentak untuk user B, C, D di trotoar tanpa menimpa highlight A.
-4. *(Lanjutan diskusi fitur opsional setelah sinkron, jika disetujui)*:
-   - Fitur pejalan kaki dari komentar non-`1–3` saat sepi (`chat_walker`), filter judol/promosi di `/control`, dan tombol toggle TTS di panel kontrol (detail di bagian Usulan perubahan kontrak).
+- Tidak ada. (Seluruh permintaan Tahap 3 — 8 variasi pengumuman per tema, akumulasi gift Opsi 1, `chat_walker` saat ada kendaraan + cooldown per-user 1 menit, serta kontrak ekstensi `chat_walker`/filter/TTS — sudah diterapkan Track A.)
 
 ## Usulan perubahan kontrak
 
-### 1. Teks Pengumuman 8 Variasi per Tema (`shared/products.js` → `PARIS.themes.*.announcements`)
-
-Sesuai `docs/ROADMAP.md` Tahap 3B ("Teks pengumuman minimal 8 variasi per tema"), berikut usulan teks untuk dimasukkan Track A ke `shared/products.js` di `main` saat Titik Sinkron 3:
-
-- **Tema `ruko`:**
-  1. `'Mampir parkir di ruko kami, yuk! Ketik satu untuk motor, dua untuk mobil, tiga untuk bus.'`
-  2. `'Gerbang keluar lagi lengang. Siapa mau lewat duluan?'`
-  3. `'Habis belanja di ruko? Ketik angka kendaraanmu, langsung kami antar ke gerbang.'`
-  4. `'Sistem parkir PARIS siap melayani 24 jam! Ketik 1, 2, atau 3 di komentar sekarang.'`
-  5. `'Tap-tap layar untuk isi Palang Kilat! Penuh 500 like, semua palang melaju super cepat.'`
-  6. `'Mau bebas antre lewat Jalur VVIP? Kirim gift minimal 20 koin dan langsung jadi prioritas!'`
-  7. `'Bayar parkir makin praktis dengan QRIS dan E-Money di gerbang otomatis PARIS.'`
-  8. `'Ruko ramai, parkir tetap rapi dan tertib bersama PARIS dari Solusi Sistem Informasi.'`
-- **Tema `kampus`:**
-  1. `'Kuliah sudah selesai! Ketik satu untuk motor, dua untuk mobil, tiga untuk bus.'`
-  2. `'Parkiran kampus siap melayani. Siapa yang mau pulang duluan?'`
-  3. `'Jangan lupa pulang, ya. Ketik angka kendaraanmu sekarang.'`
-  4. `'Habis nongkrong di kantin atau perpustakaan? Yuk keluar bareng, ketik 1, 2, atau 3!'`
-  5. `'Ayo teman-teman mahasiswa, tap like bareng supaya Palang Kilat kampus aktif!'`
-  6. `'Lagi buru-buru kejar jadwal berikutnya? Pakai Jalur VVIP dengan gift 20 koin biar bebas antre!'`
-  7. `'Keluar parkiran kampus makin cepat tanpa antre panjang, cukup scan QRIS atau tap E-Money.'`
-  8. `'Parkiran kampus modern, rapi, dan anti macet dengan sistem parkir PARIS.'`
-- **Tema `rumah-sakit`:**
-  1. `'Selamat datang. Ketik satu untuk motor, dua untuk mobil, tiga untuk bus.'`
-  2. `'Semoga lekas sembuh. Gerbang keluar siap melayani dengan tenang.'`
-  3. `'Silakan ketik angka kendaraan Anda untuk keluar parkir.'`
-  4. `'Mohon menjaga ketenangan area rumah sakit dan tidak membunyikan klakson.'`
-  5. `'Terima kasih telah berkunjung. Ketik angka kendaraan Anda, palang siap dibuka dengan nyaman.'`
-  6. `'Pembayaran non-tunai QRIS dan E-Money tersedia untuk mempercepat akses keluar rumah sakit.'`
-  7. `'Bantu aktifkan Palang Kilat dengan tap like agar arus keluar parkir semakin lancar.'`
-  8. `'Semoga Anda dan keluarga selalu diberi kesehatan. Hati-hati di perjalanan pulang.'`
-
-### 2. Usulan Kontrak Lanjutan (dari diskusi sebelumnya, menunggu persetujuan & implementasi Track A bila dijadwalkan)
-
-1. **`shared/events.js` — `EFFECTS.CHAT_WALKER` (`'chat_walker'`):** `{ type: 'chat_walker', user: { username, avatarUrl }, data: { text, speak } }` untuk pejalan kaki saat sepi (maks 45 karakter).
-2. **`shared/events.js` — `OVERRIDE_ACTIONS` & `ALERT_CODES`:** `SET_TTS`, `SET_CHAT_TTS`, `BLOCK_USER`, dan `ALERT_CODES.SUSPICIOUS_CHAT` untuk moderasi judol/promosi & kontrol TTS di `/control`.
-3. **`state:update`:** field `ttsEnabled` dan `chatTtsEnabled`.
-4. **`shared/products.js` (`PARIS.rules`):** config `chatWalker: { maxLength: 45, cooldownMs: 8000, displayMs: 6000, maxBackgroundWalkers: 3 }`.
+- Tidak ada.
