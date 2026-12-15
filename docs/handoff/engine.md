@@ -181,13 +181,14 @@ Branch: `SSI-tahap4-stress-test-dan-siaran-perdana` (dari `SSI-1291-event-fever-
 
 - Server online menjalankan server Node di balik reverse proxy (HTTPS + WebSocket untuk `/socket.io`). TikTok LIVE Studio menangkap `/stage` lewat window capture di PC siaran, jadi beban render tetap di PC siaran.
 - Uji `node scripts/probe-tiktok.js <akun>` **dari server SSI**. IP datacenter bisa dibatasi TikTok, dan itu tidak terlihat dari uji di laptop.
-- Panel kontrol belum punya login. Lihat usulan di bawah sebelum membuka subdomain ke internet.
+- Panel kontrol belum punya login. Lihat catatan "akses `/control` di server online" di bawah sebelum membuka subdomain ke internet.
 
 ## Usulan perubahan kontrak
 
-**Pengamanan `/control` untuk server online (butuh persetujuan pengguna, belum dikerjakan):**
+- Tidak ada.
 
-- Masalah: peran socket ditentukan klien sendiri (`auth.role`). Siapa pun yang tahu URL subdomain bisa mengaku `control`, lalu menjalankan Clear Queue, memutus TikTok, atau membaca alert. Server sekarang hanya aman karena default `SERVER_HOST=127.0.0.1`.
-- Usulan: variabel `CONTROL_TOKEN` di `.env`. Server menolak socket `role: 'control'` yang `auth.token`-nya tidak cocok. Halaman `/control` meminta token sekali (disimpan di `localStorage`). `stage` tetap tanpa token karena hanya menerima data.
-- Dampak kontrak: `.env.example` (variabel baru `CONTROL_TOKEN`, dan `SERVER_HOST=0.0.0.0` di balik proxy) dan bentuk `auth` socket menjadi `{ role, token? }`. Track B tidak terdampak (`stage` tidak memakai token). File lain milik Track A.
-- Alternatif tanpa ubah kode: Basic Auth di reverse proxy untuk `/control`, tetapi `/socket.io` dipakai bersama stage sehingga tidak bisa dipisah dengan aman. Token lebih kuat.
+## Catatan: akses `/control` di server online
+
+- Server tidak punya login. Peran socket ditentukan klien sendiri (`auth.role`), jadi siapa pun yang bisa membuka subdomain bisa memakai `/control`.
+- Keputusan pengguna: pengamanan akses ditangani halaman **SSI Teams** (pengguna menyebut ini dengan "jika tidak salah", jadi **belum diverifikasi**). Token `CONTROL_TOKEN` tidak dibuat.
+- Sebelum subdomain dibuka, pastikan benar bahwa `/control` dan `/socket.io` tidak bisa dijangkau tanpa melewati SSI Teams. Uji dari luar jaringan SSI.

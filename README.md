@@ -90,7 +90,7 @@ Server Node dan halaman stage bisa dijalankan di server SSI di balik subdomain. 
 - Jalankan `npm start` sebagai service (systemd, pm2, atau sejenisnya) dengan `SERVER_HOST=127.0.0.1` dan reverse proxy (nginx/Caddy) yang meneruskan HTTPS ke `SERVER_PORT`.
 - Proxy wajib meneruskan **WebSocket** untuk `/socket.io/` (`Upgrade` dan `Connection`) dan tidak memotong koneksi diam (perpanjang `proxy_read_timeout` untuk siaran panjang).
 - Socket dan aset memakai origin yang sama, jadi tidak ada URL yang perlu diubah di client.
-- **Keamanan:** panel kontrol belum memakai login. Siapa pun yang bisa membuka subdomain bisa memakai `/control`. Jangan buka ke internet sebelum ada pengamanan (usulan token ada di [docs/handoff/engine.md](docs/handoff/engine.md)), atau batasi akses di proxy (VPN, daftar IP, atau Basic Auth di level proxy untuk seluruh situs).
+- **Keamanan:** server tidak punya login. Siapa pun yang bisa membuka subdomain bisa memakai `/control` dan `/socket.io`. Akses diatur di luar aplikasi ini (halaman SSI Teams, belum diverifikasi). Pastikan subdomain tidak bisa dijangkau tanpa melewatinya, dan uji dari luar jaringan SSI.
 - Uji sambungan TikTok **dari server itu**: `node scripts/probe-tiktok.js <username>` (akun harus sedang live). IP server bisa diperlakukan berbeda oleh TikTok dibanding IP rumah/kantor.
 
 ## Pengujian
