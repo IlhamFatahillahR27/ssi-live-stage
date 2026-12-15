@@ -44,6 +44,11 @@ export function useStageDirector({ stageState, enabled = true }) {
   const [treatBanner, setTreatBanner] = useState(null);
   const [treatedEntryIds, setTreatedEntryIds] = useState(() => new Set());
   const [confettiSignal, setConfettiSignal] = useState(0);
+  const [primaryWalker, setPrimaryWalker] = useState(null);
+  const [backgroundWalkers, setBackgroundWalkers] = useState([]);
+
+  const stageStateRef = useRef(stageState);
+  stageStateRef.current = stageState;
 
   const spotlightQueueRef = useRef([]);
   const activeSpotlightRef = useRef(null);
@@ -51,6 +56,8 @@ export function useStageDirector({ stageState, enabled = true }) {
   const spotlightGapTimerRef = useRef(null);
   const treatBannerTimerRef = useRef(null);
   const announcementTimerRef = useRef(null);
+  const primaryWalkerTimerRef = useRef(null);
+  const bgWalkerTimersRef = useRef(new Map());
   const visibleToastsRef = useRef([]);
   const pendingToastsRef = useRef([]);
   const toastTimersRef = useRef(new Map());
@@ -78,6 +85,12 @@ export function useStageDirector({ stageState, enabled = true }) {
     audioManager.setMuted(Boolean(stageState?.muted));
   }, [enabled, stageState?.muted]);
 
+  // Sinkronisasi toggle TTS global (`state.ttsEnabled`) dari panel kontrol.
+  useEffect(() => {
+    if (!enabled) return;
+    audioManager.setTtsEnabled(stageState?.ttsEnabled !== false);
+  }, [enabled, stageState?.ttsEnabled]);
+
   // Sinkronisasi tema aktif (profil audio tenang untuk tema Rumah Sakit).
   useEffect(() => {
     if (!enabled) return;
@@ -90,6 +103,23 @@ export function useStageDirector({ stageState, enabled = true }) {
     audioManager.setFeverActive(Boolean(stageState?.fever?.active));
   }, [enabled, stageState?.fever?.active]);
 
+  // Sembunyikan pejalan kaki seketika ketika ada kendaraan masuk jalur reguler atau VVIP.
+  const hasVehicles =
+    (stageState?.lanes?.regular?.visible?.length || 0) > 0 ||
+    (stageState?.lanes?.vvip?.visible?.length || 0) > 0;
+
+  useEffect(() => {
+    if (!enabled || !hasVehicles) return;
+    if (primaryWalkerTimerRef.current) {
+      clearTimeout(primaryWalkerTimerRef.current);
+      primaryWalkerTimerRef.current = null;
+    }
+    bgWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
+    bgWalkerTimersRef.current.clear();
+    setPrimaryWalker(null);
+    setBackgroundWalkers([]);
+  }, [enabled, hasVehicles]);
+
   // Bersihkan seluruh timer dan audio saat unmount / panel berubah.
   useEffect(() => {
     if (!enabled) return undefined;
@@ -98,6 +128,9 @@ export function useStageDirector({ stageState, enabled = true }) {
       if (spotlightGapTimerRef.current) clearTimeout(spotlightGapTimerRef.current);
       if (treatBannerTimerRef.current) clearTimeout(treatBannerTimerRef.current);
       if (announcementTimerRef.current) clearTimeout(announcementTimerRef.current);
+      if (primaryWalkerTimerRef.current) clearTimeout(primaryWalkerTimerRef.current);
+      bgWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
+      bgWalkerTimersRef.current.clear();
       toastTimersRef.current.forEach((entry) => clearTimeout(entry.timer));
       toastTimersRef.current.clear();
       visibleToastsRef.current = [];
@@ -519,6 +552,76 @@ export function useStageDirector({ stageState, enabled = true }) {
     setConfettiSignal((prev) => prev + 1);
   }, []);
 
+  const addBackgroundWalker = useCallback((walkerInfo) => {
+    const maxBg = PARIS.rules.chatWalker?.maxBackgroundWalkers || 3;
+    const bgId = `bgwalk-${idCounterRef.current++}`;
+    const item = {
+      id: bgId,
+      username: walkerInfo.username || 'Penonton',
+      avatarUrl: walkerInfo.avatarUrl || '',
+      direction: idCounterRef.current % 2 === 0 ? 'right' : 'left',
+    };
+
+    setBackgroundWalkers((prev) => [...prev.slice(-(maxBg - 1)), item]);
+
+    const timer = setTimeout(() => {
+      bgWalkerTimersRef.current.delete(bgId);
+      setBackgroundWalkers((prev) => prev.filter((w) => w.id !== bgId));
+    }, 10500);
+    bgWalkerTimersRef.current.set(bgId, timer);
+  }, []);
+
+  const triggerChatWalker = useCallback(
+    (effect) => {
+      const currentState = stageStateRef.current;
+      const busy =
+        (currentState?.lanes?.regular?.visible?.length || 0) > 0 ||
+        (currentState?.lanes?.vvip?.visible?.length || 0) > 0;
+      if (busy) return;
+
+      const maxLen = PARIS.rules.chatWalker?.maxLength || 45;
+      const displayMs = PARIS.rules.chatWalker?.displayMs || 6000;
+      const rawText = String(effect.data?.text || '').trim();
+      if (!rawText) return;
+      const text = rawText.length > maxLen ? `${rawText.slice(0, maxLen - 1)}…` : rawText;
+
+      const canSpeak =
+        Boolean(effect.data?.speak) &&
+        currentState?.ttsEnabled !== false &&
+        Boolean(currentState?.chatTtsEnabled);
+
+      if (canSpeak) {
+        audioManager.speakEffect({ ...effect, data: { ...effect.data, text } });
+      }
+
+      const nextWalker = {
+        id: `walk-${idCounterRef.current++}`,
+        username: effect.user?.username || 'Penonton',
+        avatarUrl: effect.user?.avatarUrl || '',
+        text,
+        spoken: canSpeak,
+      };
+
+      setPrimaryWalker((prev) => {
+        if (prev) addBackgroundWalker(prev);
+        return nextWalker;
+      });
+
+      if (primaryWalkerTimerRef.current) clearTimeout(primaryWalkerTimerRef.current);
+      primaryWalkerTimerRef.current = setTimeout(() => {
+        primaryWalkerTimerRef.current = null;
+        setPrimaryWalker((prev) => {
+          if (prev?.id === nextWalker.id) {
+            addBackgroundWalker(prev);
+            return null;
+          }
+          return prev;
+        });
+      }, displayMs);
+    },
+    [addBackgroundWalker],
+  );
+
   /**
    * Dipanggil oleh StageView setiap menerima event `stage:effect`.
    */
@@ -623,6 +726,11 @@ export function useStageDirector({ stageState, enabled = true }) {
           break;
         }
 
+        case EFFECTS.CHAT_WALKER: {
+          triggerChatWalker(effect);
+          break;
+        }
+
         default:
           break;
       }
@@ -632,6 +740,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       enqueueSpotlight,
       fireConfetti,
       triggerAnnouncementBanner,
+      triggerChatWalker,
       triggerFollowToast,
       triggerShareToast,
       triggerTipToast,
@@ -648,6 +757,8 @@ export function useStageDirector({ stageState, enabled = true }) {
     treatBanner,
     treatedEntryIds,
     confettiSignal,
+    primaryWalker,
+    backgroundWalkers,
     handleStageEffect,
   };
 }

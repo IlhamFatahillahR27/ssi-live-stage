@@ -112,6 +112,12 @@ export function formatEffectTtsText(effect) {
   if (effect.type === EFFECTS.ANNOUNCEMENT) {
     return String(effect.data?.text || '').trim();
   }
+  if (effect.type === EFFECTS.CHAT_WALKER) {
+    const body = String(effect.data?.text || '').trim();
+    if (!body) return '';
+    const username = effect.user?.username || 'Penonton';
+    return `${username} bilang, ${body}`;
+  }
 
   const template = PARIS.tts[effect.type];
   if (!template) return '';
@@ -157,6 +163,7 @@ export function createAudioManager() {
 
   let unlocked = false;
   let muted = false;
+  let ttsEnabled = true;
   let currentTheme = THEMES.RUKO;
   let feverLoopDesired = false;
   let ttsQueue = [];
@@ -307,7 +314,7 @@ export function createAudioManager() {
   }
 
   function pumpTts() {
-    if (muted || !unlocked || isSpeaking) return;
+    if (muted || !ttsEnabled || !unlocked || isSpeaking) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
     pruneStaleQueue();
@@ -385,7 +392,7 @@ export function createAudioManager() {
 
   function enqueueTts(text, priority = TTS_PRIORITY.COMMENT) {
     const clean = String(text || '').trim();
-    if (!clean || muted) return false;
+    if (!clean || muted || !ttsEnabled) return false;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
 
     const now = Date.now();
@@ -568,6 +575,36 @@ export function createAudioManager() {
 
     isMuted() {
       return muted;
+    },
+
+    isTtsEnabled() {
+      return ttsEnabled;
+    },
+
+    /**
+     * Sinkronisasi toggle TTS global dari panel kontrol (`state.ttsEnabled`).
+     * Saat `false`, hanya TTS yang berhenti; seluruh SFX tetap berjalan normal.
+     */
+    setTtsEnabled(nextEnabled) {
+      const normalized = nextEnabled !== false;
+      if (ttsEnabled === normalized) return;
+      ttsEnabled = normalized;
+
+      if (!ttsEnabled) {
+        ttsQueue = [];
+        clearWatchdog();
+        isSpeaking = false;
+        applyTtsDucking(false);
+        try {
+          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        } catch {
+          // Abaikan
+        }
+      } else if (unlocked && !muted) {
+        pumpTts();
+      }
     },
 
     getTheme() {

@@ -51,6 +51,14 @@ const MOCK_SOCIAL_NAMES = [
   'reza_gaming',
 ];
 
+const MOCK_CHAT_WALKER_MESSAGES = [
+  'Wah seru banget parkirannya!',
+  'Halo admin, parkirannya keren nih!',
+  'Cara ikut antre ketik angka ya kak?',
+  'Coba mode operator dong bang!',
+  'Keren banget sistem PARIS ini!',
+];
+
 const DEFAULT_VVIP_ENTRY = {
   id: 'e7',
   userId: 'u7',
@@ -128,6 +136,8 @@ export const MOCK_PRESETS = {
     fever: { active: false, likes: 0, target: 500, endsAt: null },
     muted: false,
     npcEnabled: true,
+    ttsEnabled: true,
+    chatTtsEnabled: false,
   }),
 };
 
@@ -332,6 +342,49 @@ export function createMockStageSocket(initialPreset = 'default') {
       },
       toggleMute() {
         updateState((prev) => ({ ...prev, muted: !prev.muted }));
+      },
+      toggleTts() {
+        updateState((prev) => ({
+          ...prev,
+          ttsEnabled: prev.ttsEnabled === false ? true : false,
+        }));
+      },
+      toggleChatTts() {
+        updateState((prev) => ({
+          ...prev,
+          chatTtsEnabled: !prev.chatTtsEnabled,
+        }));
+      },
+      /**
+       * Uji pejalan kaki komentar bebas (`chat_walker`).
+       * Otomatis mengosongkan jalur parkir terlebih dahulu sesuai aturan server (hanya saat sepi).
+       */
+      triggerChatWalker() {
+        const needsClear =
+          (state.lanes?.regular?.visible?.length || 0) > 0 ||
+          (state.lanes?.vvip?.visible?.length || 0) > 0;
+        if (needsClear) {
+          updateState((prev) => ({
+            ...prev,
+            lanes: {
+              regular: { visible: [], waiting: 0 },
+              vvip: { visible: [], waiting: 0 },
+            },
+          }));
+        }
+        const idx = mockSocialSeq++;
+        const username = MOCK_SOCIAL_NAMES[idx % MOCK_SOCIAL_NAMES.length];
+        const text = MOCK_CHAT_WALKER_MESSAGES[idx % MOCK_CHAT_WALKER_MESSAGES.length];
+        schedule(() => {
+          emit(EVENTS.STAGE_EFFECT, {
+            type: EFFECTS.CHAT_WALKER,
+            user: { username, avatarUrl: '' },
+            data: {
+              text,
+              speak: state.ttsEnabled !== false && Boolean(state.chatTtsEnabled),
+            },
+          });
+        }, needsClear ? 80 : 0);
       },
       triggerEffect(effectKey) {
         const effect = stageEffectsFixture[effectKey];

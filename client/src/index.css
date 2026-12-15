@@ -231,6 +231,16 @@
   }
 }
 
+@keyframes walkerBob {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-1.2deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(1.4deg);
+  }
+}
+
 .animate-engine-idle {
   animation: engineIdle 0.85s ease-in-out infinite;
 }
@@ -298,4 +308,8 @@
 
 .animate-fever-streak {
   animation: feverStreak 780ms linear infinite;
+}
+
+.animate-walker-bob {
+  animation: walkerBob 560ms ease-in-out infinite;
 }

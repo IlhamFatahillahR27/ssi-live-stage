@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { io } from 'socket.io-client';
 import { CONNECTION, EVENTS, PHASES, ROLES, THEMES } from '@shared/events.js';
 import { DEFAULT_SETUP, PARIS } from '@shared/products.js';
+import ChatWalkerLayer from '../components/stage/ChatWalkerLayer.jsx';
 import EffectOverlay from '../components/stage/EffectOverlay.jsx';
 import FeverOverlay from '../components/stage/FeverOverlay.jsx';
 import GateStation from '../components/stage/GateStation.jsx';
@@ -30,6 +31,8 @@ const EMPTY_STAGE_STATE = {
   fever: { active: false, likes: 0, target: PARIS.rules.likeTarget, endsAt: null },
   muted: false,
   npcEnabled: true,
+  ttsEnabled: true,
+  chatTtsEnabled: false,
 };
 
 export default function StageView() {
@@ -53,6 +56,8 @@ export default function StageView() {
     treatBanner,
     treatedEntryIds,
     confettiSignal,
+    primaryWalker,
+    backgroundWalkers,
     handleStageEffect,
   } = useStageDirector({
     stageState,
@@ -131,8 +136,11 @@ export default function StageView() {
   const isRegularBarrierOpen = frontRegular?.phase === PHASES.EXITING;
   const hasActiveSpotlight = Boolean(activeSpotlight);
   const isMuted = Boolean(stageState.muted);
+  const isTtsDisabled = stageState.ttsEnabled === false;
   const isFever = Boolean(stageState.fever?.active);
   const isCalmTheme = activeTheme === THEMES.RUMAH_SAKIT;
+  const isStageIdle =
+    regularLane.visible.length === 0 && vvipLane.visible.length === 0;
 
   const themeBackdropTint =
     activeTheme === THEMES.RUMAH_SAKIT
@@ -264,6 +272,13 @@ export default function StageView() {
           </svg>
         </div>
 
+        {/* Pejalan Kaki dari Komentar Bebas (`chat_walker`) saat jalur parkir sedang kosong */}
+        <ChatWalkerLayer
+          primaryWalker={primaryWalker}
+          backgroundWalkers={backgroundWalkers}
+          isIdle={isStageIdle}
+        />
+
         {/* Overlay PiP Jalur VVIP di Kiri Atas (otomatis turun saat Spotlight aktif agar tidak bertabrakan) */}
         <VvipOverlay
           vvipLane={vvipLane}
@@ -301,7 +316,7 @@ export default function StageView() {
         <FeverOverlay
           fever={stageState.fever}
           isCalmTheme={isCalmTheme}
-          isMuted={isMuted}
+          isMuted={isMuted || isTtsDisabled}
           hasActiveSpotlight={hasActiveSpotlight}
         />
 
@@ -323,14 +338,15 @@ export default function StageView() {
           theme={activeTheme}
         />
 
-        {/* Indikator halus saat audio siaran di-mute dari panel kontrol */}
-        {isMuted && (
+        {/* Indikator halus saat audio siaran di-mute atau TTS dimatikan dari panel kontrol */}
+        {(isMuted || isTtsDisabled) && (
           <div
             className="pointer-events-none absolute bottom-4 left-5 z-[60] flex items-center gap-2 rounded-full border-2 border-red-400/80 bg-[#141A22]/92 px-4 py-1.5 text-[14px] font-black text-red-300 shadow-lg"
-            data-audio-muted="true"
+            data-audio-muted={isMuted ? 'true' : 'false'}
+            data-tts-disabled={isTtsDisabled ? 'true' : 'false'}
           >
             <span>🔇</span>
-            <span>SUARA SIARAN MUTE</span>
+            <span>{isMuted ? 'SUARA SIARAN MUTE' : 'TTS NONAKTIF (SFX ON)'}</span>
           </div>
         )}
 

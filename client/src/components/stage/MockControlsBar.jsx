@@ -20,6 +20,8 @@ export default function MockControlsBar({
     (state?.lanes?.vvip?.visible?.length || 0) > 0 ||
     (state?.lanes?.vvip?.waiting || 0) > 0;
   const isMuted = Boolean(state?.muted);
+  const isTtsEnabled = state?.ttsEnabled !== false;
+  const isChatTtsEnabled = Boolean(state?.chatTtsEnabled);
   const isFever = Boolean(state?.fever?.active);
   const activeTheme = state?.setup?.theme || THEMES.RUKO;
 
@@ -136,6 +138,30 @@ export default function MockControlsBar({
             {isMuted ? '🔇 Muted' : '🔊 Audio'}
           </button>
         </div>
+        <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => controls.toggleTts()}
+            className={`rounded-md px-2 py-1 font-bold transition ${
+              isTtsEnabled
+                ? 'bg-emerald-800/80 text-emerald-100 hover:bg-emerald-700'
+                : 'bg-red-700/90 text-white'
+            }`}
+          >
+            {isTtsEnabled ? '🎙 TTS: ON' : '🔇 TTS: OFF'}
+          </button>
+          <button
+            type="button"
+            onClick={() => controls.toggleChatTts()}
+            className={`rounded-md px-2 py-1 font-bold transition ${
+              isChatTtsEnabled
+                ? 'bg-sky-700/90 text-white hover:bg-sky-600'
+                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+            }`}
+          >
+            {isChatTtsEnabled ? '💬 TTS Chat: ON' : '💬 TTS Chat: OFF'}
+          </button>
+        </div>
       </div>
 
       {/* Uji Event Tahap 3B: Follow, Share, Fever, NPC, Announcement */}
@@ -189,6 +215,13 @@ export default function MockControlsBar({
             className="rounded-md bg-violet-700/90 px-2 py-1.5 font-bold text-white hover:bg-violet-600"
           >
             📢 Pengumuman
+          </button>
+          <button
+            type="button"
+            onClick={() => controls.triggerChatWalker()}
+            className="col-span-2 rounded-md bg-teal-700/90 px-2 py-1.5 font-bold text-white hover:bg-teal-600"
+          >
+            🚶 Chat Bebas (Pejalan Kaki)
           </button>
         </div>
       </div>
