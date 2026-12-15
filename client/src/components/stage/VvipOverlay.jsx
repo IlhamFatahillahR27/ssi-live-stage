@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { GATE_MODES, PHASES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
@@ -39,7 +39,7 @@ function getVvipDialog(frontEntry, isOperator) {
  * kedalaman pos, bubble awan, dan barrier tampak samping identik dengan jalur reguler.
  * HANYA muncul saat ada kendaraan atau antrean di jalur VVIP.
  */
-export default function VvipOverlay({
+function VvipOverlay({
   vvipLane,
   gateMode = GATE_MODES.MANLESS,
   backgroundUrl = PARIS.themes.ruko.background,
@@ -100,7 +100,7 @@ export default function VvipOverlay({
           {/* Viewport 16:9 yang menskalakan scene penuh 1920×1080 persis seperti jalur reguler */}
           <div
             className="relative overflow-hidden bg-[#141A22]"
-            style={{ width: PIP_VIEW_WIDTH, height: PIP_VIEW_HEIGHT }}
+            style={{ width: PIP_VIEW_WIDTH, height: PIP_VIEW_HEIGHT, contain: 'strict' }}
           >
             <div
               className="relative origin-top-left"
@@ -136,7 +136,8 @@ export default function VvipOverlay({
               <img
                 src="/assets/props/paris/gate-vvip.svg"
                 alt="VVIP Fast Lane"
-                className="absolute left-12 top-10 z-20 h-36 w-auto drop-shadow-[0_10px_24px_rgba(0,0,0,0.65)]"
+                className="absolute left-12 top-10 z-20 h-36 w-auto"
+                decoding="async"
                 draggable={false}
               />
 
@@ -346,11 +347,11 @@ export default function VvipOverlay({
                     return (
                       <motion.div
                         key={entry.id}
-                        className="absolute"
-                        initial={{ left: -200, top: slotTop, opacity: 0 }}
-                        animate={{ left: centerX, top: slotTop, opacity: 1 }}
+                        className="absolute left-0 top-0"
+                        initial={{ x: -200, y: slotTop, opacity: 0 }}
+                        animate={{ x: centerX, y: slotTop, opacity: 1 }}
                         exit={{
-                          left: isFront || isExiting ? 2360 : centerX - 180,
+                          x: isFront || isExiting ? 2360 : centerX - 180,
                           opacity: 0,
                           transition: {
                             duration: (isFront || isExiting ? 0.55 : 0.3) * speedFactor,
@@ -358,11 +359,11 @@ export default function VvipOverlay({
                           },
                         }}
                         transition={{
-                          left: {
+                          x: {
                             duration: (isExiting ? 0.72 : 0.58) * speedFactor,
                             ease: isExiting ? [0.42, 0, 0.85, 0.5] : [0.22, 1, 0.36, 1],
                           },
-                          top: { duration: 0.45 * speedFactor },
+                          y: { duration: 0.45 * speedFactor },
                           opacity: { duration: 0.25 * speedFactor },
                         }}
                         style={{
@@ -411,3 +412,5 @@ export default function VvipOverlay({
     </AnimatePresence>
   );
 }
+
+export default memo(VvipOverlay);

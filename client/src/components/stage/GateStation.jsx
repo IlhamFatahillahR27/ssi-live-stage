@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { GATE_MODES, PHASES, THEMES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
@@ -135,7 +135,7 @@ function getManlessDialog(frontEntry, payMethod) {
  * Pos Parkir Close-Up (Operator & Manless) pada kanvas 1080×1280 (2/3 layar TikTok).
  * Ditempatkan besar & jelas di kanan-bawah, sejajar dengan kendaraan paling depan & palang parkir.
  */
-export default function GateStation({
+function GateStation({
   gateMode,
   frontEntry,
   theme = THEMES.RUKO,
@@ -215,8 +215,8 @@ export default function GateStation({
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.25 }}
-                  className={`pointer-events-none absolute inset-x-8 bottom-4 top-8 rounded-full blur-2xl ${
-                    isExiting ? 'bg-emerald-400/22' : 'bg-[#FAF50A]/16'
+                  className={`pointer-events-none absolute inset-x-8 bottom-4 top-8 rounded-full ${
+                    isExiting ? 'bg-emerald-400/18' : 'bg-[#FAF50A]/14'
                   }`}
                 />
               )}
@@ -307,7 +307,8 @@ export default function GateStation({
               initial={{ opacity: 0.72, y: 14, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-              className={`${motionClass} relative z-10 h-[334px] w-[334px] object-contain object-bottom drop-shadow-[0_8px_16px_rgba(0,0,0,0.45)]`}
+              className={`${motionClass} relative z-10 h-[334px] w-[334px] object-contain object-bottom`}
+              decoding="async"
               draggable={false}
             />
 
@@ -612,3 +613,5 @@ export default function GateStation({
     </div>
   );
 }
+
+export default memo(GateStation);

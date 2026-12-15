@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { PARIS } from '@shared/products.js';
 import CartoonHead from './CartoonHead.jsx';
@@ -133,10 +134,11 @@ function ChibiFigure({
       <img
         src={bodySrc}
         alt={username ? `Pejalan kaki ${username}` : 'Pejalan kaki'}
-        className="block h-full w-full drop-shadow-[0_10px_14px_rgba(0,0,0,0.45)]"
+        className="block h-full w-full"
         style={{
           transform: facing === 'left' ? 'scaleX(-1)' : undefined,
         }}
+        decoding="async"
         draggable={false}
       />
 
@@ -188,7 +190,7 @@ function ChibiFigure({
  * - `sceneMode === 'parking'` (ada kendaraan): warga ambient & komentar `chat_walker`
  *   tetap berjalan santai di **trotoar depan bangunan** (belakang pos & kendaraan, tanpa highlight).
  */
-export default function ChatWalkerLayer({
+function ChatWalkerLayer({
   primaryWalker = null,
   backgroundWalkers = [],
   sidewalkWalkers = [],
@@ -210,14 +212,14 @@ export default function ChatWalkerLayer({
           PARKING_AMBIENT_PEDESTRIANS.map((ped) => (
             <motion.div
               key={ped.id}
-              initial={{ left: ped.fromX, opacity: 0 }}
+              initial={{ x: ped.fromX, opacity: 0 }}
               animate={{
-                left: [ped.fromX, ped.toX],
+                x: [ped.fromX, ped.toX],
                 opacity: ped.opacity,
               }}
               exit={{ opacity: 0, transition: { duration: 0.25 } }}
               transition={{
-                left: {
+                x: {
                   duration: ped.duration,
                   repeat: Infinity,
                   repeatType: 'loop',
@@ -226,7 +228,7 @@ export default function ChatWalkerLayer({
                 },
                 opacity: { duration: 0.4 },
               }}
-              className="absolute"
+              className="absolute left-0 will-change-transform"
               style={{ top: ped.top }}
               data-parking-ambient-pedestrian={ped.id}
             >
@@ -252,19 +254,19 @@ export default function ChatWalkerLayer({
               <motion.div
                 key={walker.id}
                 initial={{
-                  left: goingRight ? -110 : 1130,
+                  x: goingRight ? -110 : 1130,
                   opacity: 0,
                 }}
                 animate={{
-                  left: goingRight ? 1130 : -110,
+                  x: goingRight ? 1130 : -110,
                   opacity: 0.95,
                 }}
                 exit={{ opacity: 0, transition: { duration: 0.25 } }}
                 transition={{
-                  left: { duration: 10.5 + (idx % 3) * 1.4, ease: 'linear' },
+                  x: { duration: 10.5 + (idx % 3) * 1.4, ease: 'linear' },
                   opacity: { duration: 0.4 },
                 }}
-                className="absolute"
+                className="absolute left-0 will-change-transform"
                 style={{ top: 326 + (idx % 3) * 6 }}
                 data-sidewalk-chat-walker="true"
               >
@@ -302,14 +304,14 @@ export default function ChatWalkerLayer({
           STOREFRONT_AMBIENT_PEDESTRIANS.map((ped) => (
             <motion.div
               key={ped.id}
-              initial={{ left: ped.fromX, opacity: 0 }}
+              initial={{ x: ped.fromX, opacity: 0 }}
               animate={{
-                left: [ped.fromX, ped.toX],
+                x: [ped.fromX, ped.toX],
                 opacity: ped.opacity,
               }}
               exit={{ opacity: 0, transition: { duration: 0.25 } }}
               transition={{
-                left: {
+                x: {
                   duration: ped.duration,
                   repeat: Infinity,
                   repeatType: 'loop',
@@ -318,7 +320,7 @@ export default function ChatWalkerLayer({
                 },
                 opacity: { duration: 0.45 },
               }}
-              className="absolute z-[35]"
+              className="absolute left-0 z-[35] will-change-transform"
               style={{ top: ped.top }}
               data-ambient-pedestrian={ped.id}
             >
@@ -345,19 +347,19 @@ export default function ChatWalkerLayer({
               <motion.div
                 key={walker.id}
                 initial={{
-                  left: goingRight ? -120 : 1140,
+                  x: goingRight ? -120 : 1140,
                   opacity: 0,
                 }}
                 animate={{
-                  left: goingRight ? 1140 : -120,
+                  x: goingRight ? 1140 : -120,
                   opacity: isActiveChat ? 0.96 : 0.48,
                 }}
                 exit={{ opacity: 0, transition: { duration: 0.25 } }}
                 transition={{
-                  left: { duration: 10 + (idx % 3) * 1.4, ease: 'linear' },
+                  x: { duration: 10 + (idx % 3) * 1.4, ease: 'linear' },
                   opacity: { duration: 0.45 },
                 }}
-                className={`absolute ${isActiveChat ? 'z-[37]' : 'z-[36] blur-[0.8px]'}`}
+                className={`absolute left-0 will-change-transform ${isActiveChat ? 'z-[37]' : 'z-[36]'}`}
                 style={{ top: isActiveChat ? 612 + (idx % 3) * 12 : 676 + (idx % 2) * 10 }}
                 data-bg-walker={isActiveChat ? 'active-chat' : 'ambient'}
               >
@@ -393,21 +395,21 @@ export default function ChatWalkerLayer({
         {isStorefront && primaryWalker && (
           <motion.div
             key={primaryWalker.id}
-            initial={{ left: -140, opacity: 0 }}
+            initial={{ x: -140, opacity: 0 }}
             animate={{
-              left: [80, 370, 660],
+              x: [80, 370, 660],
               opacity: [0, 1, 1, 1, 0],
             }}
             exit={{ opacity: 0, y: 20, transition: { duration: 0.24 } }}
             transition={{
-              left: { duration: displaySec, ease: 'easeInOut' },
+              x: { duration: displaySec, ease: 'easeInOut' },
               opacity: {
                 duration: displaySec,
                 times: [0, 0.1, 0.5, 0.88, 1],
                 ease: 'linear',
               },
             }}
-            className="absolute z-[38]"
+            className="absolute left-0 z-[38] will-change-transform"
             style={{ top: 738 }}
             data-primary-walker="true"
           >
@@ -457,3 +459,5 @@ export default function ChatWalkerLayer({
     </div>
   );
 }
+
+export default memo(ChatWalkerLayer);

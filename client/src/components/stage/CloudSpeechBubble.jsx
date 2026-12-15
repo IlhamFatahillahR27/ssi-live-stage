@@ -1,8 +1,10 @@
+import { memo } from 'react';
+
 /**
  * Gelembung percakapan bergaya awan komik (mengikuti sketsa buble.png)
  * dengan ekor runcing menunjuk ke kiri-bawah arah petugas operator / speaker mesin manless.
  */
-export default function CloudSpeechBubble({
+function CloudSpeechBubble({
   text,
   tone = 'neutral',
   isMachine = false,
@@ -30,7 +32,7 @@ export default function CloudSpeechBubble({
       className={`animate-pip-enter pointer-events-none select-none ${className}`}
       style={{ width: 390, height: 220, ...style }}
     >
-      <div className="relative h-full w-full drop-shadow-[0_14px_26px_rgba(0,0,0,0.52)]">
+      <div className="relative h-full w-full">
         {/* Bentuk awan komik buble.png dengan outline hitam tegas & ekor kiri-bawah */}
         <svg
           viewBox="0 0 420 245"
@@ -78,3 +80,5 @@ export default function CloudSpeechBubble({
     </div>
   );
 }
+
+export default memo(CloudSpeechBubble);

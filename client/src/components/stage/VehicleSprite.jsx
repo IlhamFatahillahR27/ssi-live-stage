@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { motion } from 'framer-motion';
 import { PHASES, VEHICLES } from '@shared/events.js';
 import CharacterAvatar from './CharacterAvatar.jsx';
@@ -12,7 +13,7 @@ import {
  * label username langsung di bawah avatar, badge VVIP / LUNAS,
  * animasi transaksi pembayaran, highlight traktir, dan akselerasi keluar.
  */
-export default function VehicleSprite({
+function VehicleSprite({
   entry,
   scale = 1,
   labelOffsetY = 0,
@@ -60,11 +61,8 @@ export default function VehicleSprite({
     >
       {/* Aura emas/hijau selebrasi saat kendaraan baru saja ditraktir */}
       {justTreated && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.85 }}
-          animate={{ opacity: [0.35, 0.85, 0.4], scale: [0.96, 1.05, 1] }}
-          transition={{ duration: 0.9, repeat: Infinity, ease: 'easeInOut' }}
-          className="pointer-events-none absolute -inset-3 z-10 rounded-full bg-gradient-to-tr from-[#10B981]/30 via-[#FAF50A]/35 to-[#10B981]/30 blur-xl"
+        <div
+          className="animate-pulse pointer-events-none absolute -inset-2 z-10 rounded-full bg-gradient-to-tr from-[#10B981]/30 via-[#FAF50A]/35 to-[#10B981]/30"
         />
       )}
 
@@ -142,17 +140,12 @@ export default function VehicleSprite({
         </motion.div>
       )}
 
-      {/* Sprite kendaraan SVG */}
+      {/* Sprite kendaraan SVG (bayangan vektor sudah menyatu di SVG agar bebas filter Gaussian mahal tiap frame) */}
       <img
         src={spriteUrl}
         alt={`${vehicle} ${username}`}
-        className={`relative z-10 h-full w-full object-contain transition-all duration-300 ${
-          isExiting
-            ? 'drop-shadow-[0_0_26px_rgba(16,185,129,0.55)]'
-            : justTreated
-              ? 'drop-shadow-[0_0_24px_rgba(250,245,10,0.65)]'
-              : 'drop-shadow-[0_12px_18px_rgba(0,0,0,0.52)]'
-        }`}
+        className="relative z-10 h-full w-full object-contain"
+        decoding="async"
         draggable={false}
       />
 
@@ -230,3 +223,5 @@ export default function VehicleSprite({
     </motion.div>
   );
 }
+
+export default memo(VehicleSprite);

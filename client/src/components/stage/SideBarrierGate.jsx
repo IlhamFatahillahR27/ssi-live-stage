@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import gsap from 'gsap';
 
 /**
@@ -6,7 +6,7 @@ import gsap from 'gsap';
  * Menggunakan GSAP pada `<g id="barrier-arm">` agar gerak naik/turun palang terasa mekanis
  * (ayun naik responsif dengan overshoot ringan, turun mantap dengan redaman mekanis).
  */
-export default function SideBarrierGate({
+function SideBarrierGate({
   variant = 'regular',
   isOpen = false,
   isFever = false,
@@ -81,7 +81,7 @@ export default function SideBarrierGate({
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 240 420"
         fill="none"
-        className="h-full w-full overflow-visible drop-shadow-[0_12px_20px_rgba(0,0,0,0.55)]"
+        className="h-full w-full overflow-visible"
       >
         {/* Bayangan lengan palang di aspal saat tertutup */}
         <polygon
@@ -205,3 +205,5 @@ export default function SideBarrierGate({
     </div>
   );
 }
+
+export default memo(SideBarrierGate);
