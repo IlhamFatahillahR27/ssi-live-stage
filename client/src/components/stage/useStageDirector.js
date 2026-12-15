@@ -7,13 +7,21 @@ import {
 } from '../../utils/audioManager.js';
 
 const SPOTLIGHT_GAP_MS = 240;
+const MAX_SPOTLIGHT_QUEUE = 8;
+const BUSY_SPOTLIGHT_MS = 2800;
+const CONFETTI_COOLDOWN_MS = 1800;
 const TIP_DURATION_MS = 3200;
 const TREAT_BANNER_MS = 4200;
 const TREATED_HIGHLIGHT_MS = 3600;
+const MAX_TREATED_ENTRIES = 24;
 const FOLLOW_DURATION_MS = 3800;
 const SHARE_DURATION_MS = 2600;
 const ANNOUNCEMENT_BANNER_MS = 6200;
 const VVIP_TTS_DELAY_MS = 380;
+const MAX_DELAYED_TTS_TIMERS = 6;
+const MAX_SIDEWALK_WALKERS = 4;
+const MAX_HIGHLIGHT_QUEUE = 6;
+const SIDEWALK_ADD_COOLDOWN_MS = 450;
 
 const MAX_VISIBLE_TOASTS = 3;
 const MAX_PENDING_TOASTS = 12;
@@ -60,17 +68,22 @@ export function useStageDirector({ stageState, enabled = true }) {
   const primaryWalkerRef = useRef(null);
   const highlightQueueRef = useRef([]);
   const primaryWalkerTimerRef = useRef(null);
+  const bgWalkersRef = useRef([]);
+  const sidewalkWalkersRef = useRef([]);
   const bgWalkerTimersRef = useRef(new Map());
   const sidewalkWalkerTimersRef = useRef(new Map());
   const visibleToastsRef = useRef([]);
   const pendingToastsRef = useRef([]);
   const toastTimersRef = useRef(new Map());
+  const toastSyncRafRef = useRef(null);
   const treatedTimersRef = useRef(new Map());
   const delayedTtsTimersRef = useRef(new Set());
   const idCounterRef = useRef(1);
   const lastGiftSfxAtRef = useRef(0);
   const lastTipTtsAtRef = useRef(0);
   const lastShareTtsAtRef = useRef(0);
+  const lastConfettiAtRef = useRef(0);
+  const lastSidewalkAddAtRef = useRef(0);
 
   // Referensi snapshot sebelumnya untuk mendeteksi transisi phase & palang.
   const prevStateRef = useRef({
@@ -123,35 +136,93 @@ export function useStageDirector({ stageState, enabled = true }) {
     highlightQueueRef.current = [];
     bgWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
     bgWalkerTimersRef.current.clear();
+    bgWalkersRef.current = [];
     setPrimaryWalker(null);
     setBackgroundWalkers([]);
   }, [enabled, hasVehicles]);
+
+  const clearAllTimersAndQueues = useCallback(() => {
+    if (spotlightTimerRef.current) {
+      clearTimeout(spotlightTimerRef.current);
+      spotlightTimerRef.current = null;
+    }
+    if (spotlightGapTimerRef.current) {
+      clearTimeout(spotlightGapTimerRef.current);
+      spotlightGapTimerRef.current = null;
+    }
+    if (treatBannerTimerRef.current) {
+      clearTimeout(treatBannerTimerRef.current);
+      treatBannerTimerRef.current = null;
+    }
+    if (announcementTimerRef.current) {
+      clearTimeout(announcementTimerRef.current);
+      announcementTimerRef.current = null;
+    }
+    if (primaryWalkerTimerRef.current) {
+      clearTimeout(primaryWalkerTimerRef.current);
+      primaryWalkerTimerRef.current = null;
+    }
+    if (toastSyncRafRef.current !== null) {
+      cancelAnimationFrame(toastSyncRafRef.current);
+      toastSyncRafRef.current = null;
+    }
+    spotlightQueueRef.current = [];
+    activeSpotlightRef.current = null;
+    primaryWalkerRef.current = null;
+    highlightQueueRef.current = [];
+    bgWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
+    bgWalkerTimersRef.current.clear();
+    bgWalkersRef.current = [];
+    sidewalkWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
+    sidewalkWalkerTimersRef.current.clear();
+    sidewalkWalkersRef.current = [];
+    toastTimersRef.current.forEach((entry) => clearTimeout(entry.timer));
+    toastTimersRef.current.clear();
+    visibleToastsRef.current = [];
+    pendingToastsRef.current = [];
+    treatedTimersRef.current.forEach((timer) => clearTimeout(timer));
+    treatedTimersRef.current.clear();
+    delayedTtsTimersRef.current.forEach((timer) => clearTimeout(timer));
+    delayedTtsTimersRef.current.clear();
+  }, []);
+
+  /**
+   * Dipanggil saat socket terputus atau tersambung kembali agar tidak ada effect ganda,
+   * timer menggantung, atau audio tertinggal sebelum snapshot `state:update` baru tiba.
+   */
+  const resetTransient = useCallback(() => {
+    clearAllTimersAndQueues();
+    prevStateRef.current = {
+      initialized: false,
+      regularFrontId: null,
+      regularFrontPhase: null,
+      regularBarrierOpen: false,
+      vvipFrontId: null,
+      vvipFrontPhase: null,
+      vvipBarrierOpen: false,
+    };
+    setActiveSpotlight(null);
+    setSpotlightPendingCount(0);
+    setRightToasts([]);
+    setPendingToastCount(0);
+    setAnnouncementBanner(null);
+    setTreatBanner(null);
+    setTreatedEntryIds((prev) => (prev.size === 0 ? prev : new Set()));
+    setConfettiSignal(0);
+    setPrimaryWalker(null);
+    setBackgroundWalkers([]);
+    setSidewalkWalkers([]);
+    audioManager.resetTransient();
+  }, [clearAllTimersAndQueues]);
 
   // Bersihkan seluruh timer dan audio saat unmount / panel berubah.
   useEffect(() => {
     if (!enabled) return undefined;
     return () => {
-      if (spotlightTimerRef.current) clearTimeout(spotlightTimerRef.current);
-      if (spotlightGapTimerRef.current) clearTimeout(spotlightGapTimerRef.current);
-      if (treatBannerTimerRef.current) clearTimeout(treatBannerTimerRef.current);
-      if (announcementTimerRef.current) clearTimeout(announcementTimerRef.current);
-      if (primaryWalkerTimerRef.current) clearTimeout(primaryWalkerTimerRef.current);
-      highlightQueueRef.current = [];
-      bgWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
-      bgWalkerTimersRef.current.clear();
-      sidewalkWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
-      sidewalkWalkerTimersRef.current.clear();
-      toastTimersRef.current.forEach((entry) => clearTimeout(entry.timer));
-      toastTimersRef.current.clear();
-      visibleToastsRef.current = [];
-      pendingToastsRef.current = [];
-      treatedTimersRef.current.forEach((timer) => clearTimeout(timer));
-      treatedTimersRef.current.clear();
-      delayedTtsTimersRef.current.forEach((timer) => clearTimeout(timer));
-      delayedTtsTimersRef.current.clear();
+      clearAllTimersAndQueues();
       audioManager.stopAll();
     };
-  }, [enabled]);
+  }, [enabled, clearAllTimersAndQueues]);
 
   // Deteksi transisi state kendaraan & palang parkir agar suara hanya muncul saat event berlangsung
   // dan langsung berhenti halus begitu phase selesai (tidak menumpuk atau menggantung).
@@ -175,8 +246,13 @@ export function useStageDirector({ stageState, enabled = true }) {
 
     const prev = prevStateRef.current;
 
-    // Abaikan snapshot pertama (initial connect / refresh) agar tidak bunyi mendadak.
+    // Abaikan snapshot pertama (initial connect / refresh / reconnect) agar tidak bunyi mendadak,
+    // tetapi tetap sinkronkan ulang status audio (mute, TTS, tema, loop fever) dengan state server.
     if (!prev.initialized) {
+      audioManager.setMuted(Boolean(stageState.muted));
+      audioManager.setTtsEnabled(stageState.ttsEnabled !== false);
+      audioManager.setTheme(stageState.setup?.theme || THEMES.RUKO);
+      audioManager.setFeverActive(Boolean(stageState.fever?.active));
       prevStateRef.current = {
         initialized: true,
         regularFrontId: regularFront?.id || null,
@@ -279,37 +355,77 @@ export function useStageDirector({ stageState, enabled = true }) {
     }
 
     const next = spotlightQueueRef.current.shift();
-    activeSpotlightRef.current = next;
-    setActiveSpotlight(next);
+    const isBusy = spotlightQueueRef.current.length >= 2;
+    const effectiveDuration = isBusy
+      ? Math.min(next.durationMs, BUSY_SPOTLIGHT_MS)
+      : next.durationMs;
+    const activeItem =
+      effectiveDuration === next.durationMs ? next : { ...next, durationMs: effectiveDuration };
+    activeSpotlightRef.current = activeItem;
+    setActiveSpotlight(activeItem);
     setSpotlightPendingCount(spotlightQueueRef.current.length);
 
     if (spotlightTimerRef.current) clearTimeout(spotlightTimerRef.current);
     spotlightTimerRef.current = setTimeout(() => {
+      spotlightTimerRef.current = null;
       activeSpotlightRef.current = null;
       setActiveSpotlight(null);
 
       if (spotlightQueueRef.current.length > 0) {
+        if (spotlightGapTimerRef.current) clearTimeout(spotlightGapTimerRef.current);
         spotlightGapTimerRef.current = setTimeout(() => {
+          spotlightGapTimerRef.current = null;
           showNextSpotlight();
         }, SPOTLIGHT_GAP_MS);
       } else {
         setSpotlightPendingCount(0);
       }
-    }, next.durationMs);
+    }, effectiveDuration);
   }, []);
 
   const enqueueSpotlight = useCallback(
     (effect) => {
       const coins = Number(effect.data?.coins) || 0;
       const isBigSpender = coins >= PARIS.rules.coins.batchMin;
+      const username = effect.user?.username || 'Sultan';
+      const avatarUrl = effect.user?.avatarUrl || '';
+
+      // Jika user yang sama sudah menunggu di antrean spotlight, perbarui nilainya di tempat.
+      const existingIdx = spotlightQueueRef.current.findIndex(
+        (queued) => queued.username === username,
+      );
+      if (existingIdx !== -1) {
+        const cur = spotlightQueueRef.current[existingIdx];
+        spotlightQueueRef.current[existingIdx] = {
+          ...cur,
+          avatarUrl: avatarUrl || cur.avatarUrl,
+          coins: Math.max(cur.coins, coins),
+          isBigSpender: cur.isBigSpender || isBigSpender,
+        };
+        setSpotlightPendingCount(spotlightQueueRef.current.length);
+        return;
+      }
+
       const item = {
         id: `spot-${idCounterRef.current++}`,
-        username: effect.user?.username || 'Sultan',
-        avatarUrl: effect.user?.avatarUrl || '',
+        username,
+        avatarUrl,
         coins,
         isBigSpender,
         durationMs: PARIS.rules.spotlightMs || 5000,
       };
+
+      // Batasi antrean spotlight agar tidak membengkak saat banjir gift; prioritaskan Big Spender.
+      if (spotlightQueueRef.current.length >= MAX_SPOTLIGHT_QUEUE) {
+        const dropIdx = spotlightQueueRef.current.findIndex((queued) => !queued.isBigSpender);
+        if (dropIdx !== -1) {
+          spotlightQueueRef.current.splice(dropIdx, 1);
+        } else if (isBigSpender) {
+          spotlightQueueRef.current.shift();
+        } else {
+          return;
+        }
+      }
 
       spotlightQueueRef.current.push(item);
       if (!activeSpotlightRef.current) {
@@ -322,8 +438,12 @@ export function useStageDirector({ stageState, enabled = true }) {
   );
 
   const syncRightToastsState = useCallback(() => {
-    setRightToasts([...visibleToastsRef.current]);
-    setPendingToastCount(pendingToastsRef.current.length);
+    if (toastSyncRafRef.current !== null) return;
+    toastSyncRafRef.current = requestAnimationFrame(() => {
+      toastSyncRafRef.current = null;
+      setRightToasts([...visibleToastsRef.current]);
+      setPendingToastCount(pendingToastsRef.current.length);
+    });
   }, []);
 
   const dismissRightToastRef = useRef(null);
@@ -389,12 +509,15 @@ export function useStageDirector({ stageState, enabled = true }) {
         );
         if (visibleIdx !== -1) {
           const cur = visibleToastsRef.current[visibleIdx];
+          const now = Date.now();
+          const shouldPulse = now - (cur.lastPulseAt || 0) >= 450;
           visibleToastsRef.current[visibleIdx] = {
             ...cur,
             avatarUrl: avatarUrl || cur.avatarUrl,
             coins: kind === 'tip' ? cur.coins + coins : cur.coins,
             count: (cur.count || 1) + 1,
-            pulseKey,
+            pulseKey: shouldPulse ? pulseKey : cur.pulseKey,
+            lastPulseAt: shouldPulse ? now : cur.lastPulseAt,
           };
           const duration =
             pendingToastsRef.current.length > 0
@@ -431,6 +554,7 @@ export function useStageDirector({ stageState, enabled = true }) {
         coins,
         count: 1,
         pulseKey,
+        lastPulseAt: Date.now(),
       };
 
       // 3. Masih ada slot kosong -> tampilkan langsung.
@@ -512,27 +636,41 @@ export function useStageDirector({ stageState, enabled = true }) {
   const highlightTreatedEntries = useCallback((entryIds) => {
     if (!Array.isArray(entryIds) || entryIds.length === 0) return;
 
-    setTreatedEntryIds((prev) => {
-      const next = new Set(prev);
-      entryIds.forEach((entryId) => next.add(entryId));
-      return next;
-    });
+    const evicted = [];
+    const incoming = entryIds.slice(0, MAX_TREATED_ENTRIES);
 
-    entryIds.forEach((entryId) => {
+    incoming.forEach((entryId) => {
       const existingTimer = treatedTimersRef.current.get(entryId);
-      if (existingTimer) clearTimeout(existingTimer);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+        treatedTimersRef.current.delete(entryId);
+      } else if (treatedTimersRef.current.size >= MAX_TREATED_ENTRIES) {
+        const oldestKey = treatedTimersRef.current.keys().next().value;
+        if (oldestKey !== undefined) {
+          clearTimeout(treatedTimersRef.current.get(oldestKey));
+          treatedTimersRef.current.delete(oldestKey);
+          evicted.push(oldestKey);
+        }
+      }
 
       const timer = setTimeout(() => {
+        treatedTimersRef.current.delete(entryId);
         setTreatedEntryIds((prev) => {
           if (!prev.has(entryId)) return prev;
           const next = new Set(prev);
           next.delete(entryId);
           return next;
         });
-        treatedTimersRef.current.delete(entryId);
       }, TREATED_HIGHLIGHT_MS);
 
       treatedTimersRef.current.set(entryId, timer);
+    });
+
+    setTreatedEntryIds((prev) => {
+      const next = new Set(prev);
+      evicted.forEach((id) => next.delete(id));
+      incoming.forEach((entryId) => next.add(entryId));
+      return next;
     });
   }, []);
 
@@ -559,6 +697,9 @@ export function useStageDirector({ stageState, enabled = true }) {
   );
 
   const fireConfetti = useCallback(() => {
+    const now = Date.now();
+    if (now - lastConfettiAtRef.current < CONFETTI_COOLDOWN_MS) return;
+    lastConfettiAtRef.current = now;
     setConfettiSignal((prev) => prev + 1);
   }, []);
 
@@ -569,11 +710,15 @@ export function useStageDirector({ stageState, enabled = true }) {
       clearTimeout(timer);
       bgWalkerTimersRef.current.delete(bgId);
     }
-    setBackgroundWalkers((prev) => prev.filter((w) => w.id !== bgId));
+    const next = bgWalkersRef.current.filter((w) => w.id !== bgId);
+    if (next.length !== bgWalkersRef.current.length) {
+      bgWalkersRef.current = next;
+      setBackgroundWalkers(next);
+    }
   }, []);
 
   const addBackgroundWalker = useCallback((walkerInfo, options = {}) => {
-    const maxBg = Math.max(6, PARIS.rules.chatWalker?.maxBackgroundWalkers || 3);
+    const maxBg = Math.max(3, PARIS.rules.chatWalker?.maxBackgroundWalkers || 3);
     const bgId = `bgwalk-${idCounterRef.current++}`;
     const isActiveChat = Boolean(options.activeChat && walkerInfo.text);
     const item = {
@@ -585,18 +730,42 @@ export function useStageDirector({ stageState, enabled = true }) {
       direction: idCounterRef.current % 2 === 0 ? 'right' : 'left',
     };
 
-    setBackgroundWalkers((prev) => [...prev.slice(-(maxBg - 1)), item]);
+    // Bersihkan timer milik item yang tergusur batas kapasitas agar tidak ada timer yatim.
+    const current = bgWalkersRef.current;
+    const overflowCount = Math.max(0, current.length - (maxBg - 1));
+    for (let i = 0; i < overflowCount; i += 1) {
+      const evictedId = current[i].id;
+      const evictedTimer = bgWalkerTimersRef.current.get(evictedId);
+      if (evictedTimer) {
+        clearTimeout(evictedTimer);
+        bgWalkerTimersRef.current.delete(evictedId);
+      }
+    }
+
+    const next = [...current.slice(overflowCount), item];
+    bgWalkersRef.current = next;
+    setBackgroundWalkers(next);
 
     const timer = setTimeout(() => {
       bgWalkerTimersRef.current.delete(bgId);
-      setBackgroundWalkers((prev) => prev.filter((w) => w.id !== bgId));
+      bgWalkersRef.current = bgWalkersRef.current.filter((w) => w.id !== bgId);
+      setBackgroundWalkers(bgWalkersRef.current);
     }, 10500);
     bgWalkerTimersRef.current.set(bgId, timer);
     return bgId;
   }, []);
 
   const addSidewalkWalker = useCallback((walkerInfo) => {
-    const maxSidewalk = 6;
+    const now = Date.now();
+    // Saat banjir chat bebas, batasi laju spawn pejalan kaki agar render DOM tetap stabil >= 30 fps.
+    if (
+      sidewalkWalkersRef.current.length >= MAX_SIDEWALK_WALKERS &&
+      now - lastSidewalkAddAtRef.current < SIDEWALK_ADD_COOLDOWN_MS
+    ) {
+      return;
+    }
+    lastSidewalkAddAtRef.current = now;
+
     const swId = `swalk-${idCounterRef.current++}`;
     const item = {
       id: swId,
@@ -606,11 +775,25 @@ export function useStageDirector({ stageState, enabled = true }) {
       direction: idCounterRef.current % 2 === 0 ? 'right' : 'left',
     };
 
-    setSidewalkWalkers((prev) => [...prev.slice(-(maxSidewalk - 1)), item]);
+    const current = sidewalkWalkersRef.current;
+    const overflowCount = Math.max(0, current.length - (MAX_SIDEWALK_WALKERS - 1));
+    for (let i = 0; i < overflowCount; i += 1) {
+      const evictedId = current[i].id;
+      const evictedTimer = sidewalkWalkerTimersRef.current.get(evictedId);
+      if (evictedTimer) {
+        clearTimeout(evictedTimer);
+        sidewalkWalkerTimersRef.current.delete(evictedId);
+      }
+    }
+
+    const next = [...current.slice(overflowCount), item];
+    sidewalkWalkersRef.current = next;
+    setSidewalkWalkers(next);
 
     const timer = setTimeout(() => {
       sidewalkWalkerTimersRef.current.delete(swId);
-      setSidewalkWalkers((prev) => prev.filter((w) => w.id !== swId));
+      sidewalkWalkersRef.current = sidewalkWalkersRef.current.filter((w) => w.id !== swId);
+      setSidewalkWalkers(sidewalkWalkersRef.current);
     }, 11500);
     sidewalkWalkerTimersRef.current.set(swId, timer);
   }, []);
@@ -708,7 +891,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       //    langsung tampilkan di trotoar (tanpa TTS), SEKALIGUS masukkan ke antrean highlight berkelanjutan.
       if (primaryWalkerRef.current) {
         const bgWalkerId = addBackgroundWalker({ username, avatarUrl, text }, { activeChat: true });
-        if (highlightQueueRef.current.length >= 8) {
+        if (highlightQueueRef.current.length >= MAX_HIGHLIGHT_QUEUE) {
           highlightQueueRef.current.shift();
         }
         highlightQueueRef.current.push({
@@ -762,6 +945,13 @@ export function useStageDirector({ stageState, enabled = true }) {
           }
           lastGiftSfxAtRef.current = Date.now();
           // Beri jeda singkat agar intro fanfare lewat dulu sebelum TTS VVIP berbicara dengan ducking.
+          if (delayedTtsTimersRef.current.size >= MAX_DELAYED_TTS_TIMERS) {
+            const oldestTimer = delayedTtsTimersRef.current.values().next().value;
+            if (oldestTimer !== undefined) {
+              clearTimeout(oldestTimer);
+              delayedTtsTimersRef.current.delete(oldestTimer);
+            }
+          }
           const ttsTimer = setTimeout(() => {
             delayedTtsTimersRef.current.delete(ttsTimer);
             audioManager.speakEffect(effect);
@@ -853,6 +1043,38 @@ export function useStageDirector({ stageState, enabled = true }) {
     ],
   );
 
+  const getDebugMetrics = useCallback(() => {
+    const audio = audioManager.getMetrics();
+    const activeEffects =
+      (activeSpotlightRef.current ? 1 : 0) +
+      visibleToastsRef.current.length +
+      bgWalkersRef.current.length +
+      sidewalkWalkersRef.current.length +
+      (primaryWalkerRef.current ? 1 : 0);
+    const activeTimers =
+      (spotlightTimerRef.current ? 1 : 0) +
+      (spotlightGapTimerRef.current ? 1 : 0) +
+      (treatBannerTimerRef.current ? 1 : 0) +
+      (announcementTimerRef.current ? 1 : 0) +
+      (primaryWalkerTimerRef.current ? 1 : 0) +
+      bgWalkerTimersRef.current.size +
+      sidewalkWalkerTimersRef.current.size +
+      toastTimersRef.current.size +
+      treatedTimersRef.current.size +
+      delayedTtsTimersRef.current.size;
+
+    return {
+      activeEffects,
+      activeTimers,
+      spotlightQueue: spotlightQueueRef.current.length,
+      toastQueue: pendingToastsRef.current.length,
+      walkers: bgWalkersRef.current.length + sidewalkWalkersRef.current.length + (primaryWalkerRef.current ? 1 : 0),
+      ttsQueue: audio.ttsQueueLength,
+      isSpeaking: audio.isSpeaking,
+      activeSfx: audio.activeSfxCount,
+    };
+  }, []);
+
   return {
     activeSpotlight,
     spotlightPendingCount,
@@ -866,5 +1088,7 @@ export function useStageDirector({ stageState, enabled = true }) {
     backgroundWalkers,
     sidewalkWalkers,
     handleStageEffect,
+    resetTransient,
+    getDebugMetrics,
   };
 }

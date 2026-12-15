@@ -48,12 +48,12 @@ export default function FeverProgressBar({
   if (variant === 'compact') {
     return (
       <div
-        className={`pointer-events-none select-none overflow-hidden rounded-2xl border-2 px-3.5 py-2 shadow-[0_10px_26px_rgba(0,0,0,0.62)] backdrop-blur-sm transition-colors duration-300 ${
+        className={`pointer-events-none select-none overflow-hidden rounded-2xl border-2 px-3.5 py-2 shadow-[0_10px_26px_rgba(0,0,0,0.62)] transition-colors duration-300 ${
           active
             ? isCalmTheme
-              ? 'border-teal-300/90 bg-[#0D232A]/94'
-              : 'animate-fever-pulse border-[#FAF50A] bg-gradient-to-r from-[#221A05]/95 via-[#181D26]/95 to-[#0D231C]/95'
-            : 'border-white/20 bg-[#121820]/90'
+              ? 'border-teal-300/90 bg-[#0D232A]/95'
+              : 'animate-fever-pulse border-[#FAF50A] bg-gradient-to-r from-[#221A05]/96 via-[#181D26]/96 to-[#0D231C]/96'
+            : 'border-white/20 bg-[#121820]/94'
         } ${className}`}
         data-fever-bar="compact"
         data-fever-active={active ? 'true' : 'false'}
@@ -81,14 +81,14 @@ export default function FeverProgressBar({
 
         <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-slate-800/95 p-[2px]">
           <div
-            className={`relative h-full overflow-hidden rounded-full transition-all duration-300 ${
+            className={`relative h-full w-full origin-left overflow-hidden rounded-full transition-transform duration-200 ${
               active
                 ? isCalmTheme
                   ? 'bg-gradient-to-r from-teal-400 via-[#FAF50A] to-emerald-400'
                   : 'bg-gradient-to-r from-[#FAF50A] via-[#F59E0B] to-[#10B981]'
                 : 'bg-gradient-to-r from-[#F59E0B] to-[#FAF50A]'
             }`}
-            style={{ width: `${barWidthPct}%` }}
+            style={{ transform: `scaleX(${barWidthPct / 100})` }}
           >
             {(active || isAlmostReady) && (
               <div className="animate-fever-shimmer absolute inset-y-0 -left-1/2 w-1/2 skew-x-[-24deg] bg-gradient-to-r from-transparent via-white/60 to-transparent" />
@@ -149,14 +149,14 @@ export default function FeverProgressBar({
 
       <div className="relative h-3.5 w-full overflow-hidden rounded-full bg-slate-800 p-0.5">
         <div
-          className={`relative h-full overflow-hidden rounded-full transition-all duration-300 ${
+          className={`relative h-full w-full origin-left overflow-hidden rounded-full transition-transform duration-200 ${
             active
               ? isCalmTheme
                 ? 'bg-gradient-to-r from-teal-400 via-[#FAF50A] to-emerald-400'
                 : 'bg-gradient-to-r from-[#FAF50A] via-[#F59E0B] to-[#10B981]'
               : 'bg-gradient-to-r from-[#F59E0B] to-[#FAF50A]'
           }`}
-          style={{ width: `${barWidthPct}%` }}
+          style={{ transform: `scaleX(${barWidthPct / 100})` }}
         >
           {(active || isAlmostReady) && (
             <div className="animate-fever-shimmer absolute inset-y-0 -left-1/2 w-1/2 skew-x-[-24deg] bg-gradient-to-r from-transparent via-white/65 to-transparent" />

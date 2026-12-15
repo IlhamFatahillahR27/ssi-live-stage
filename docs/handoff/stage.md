@@ -2,6 +2,49 @@
 
 ## Selesai
 
+### Tahap 4 bagian B — Stress Test, Optimasi Performa, & Kesiapan Produksi
+
+Selesai dan berhenti di **Titik Sinkron Tahap 4** (branch `SSI-tahap4-stress-test-dan-siaran-perdana`).
+
+#### 1. Batas Antrean, Pembersihan Sumber Daya, & Optimasi Render
+- **`client/src/utils/audioManager.js`:**
+  - Membatasi SFX aktif bersamaan (`MAX_ACTIVE_SFX = 8`) dengan *channel cooldown* berprioritas (`bigSpender`/`giftVip`/`feverStart` tetap menembus cooldown tip kecil) dan pemotongan langsung (`fadeMs = 0`) saat terjadi banjir pada channel yang sama.
+  - Melepas listener Howl (`end`, `stop`, `playerror`) secara eksplisit di `cleanupPlaybackEntry` agar array listener internal Howler tidak bocor saat SFX dipotong lebih awal; menambah batas durasi aman bawaan (`10 dtk`) untuk SFX non-loop.
+  - Melacak & membersihkan timer jeda antar kalimat TTS (`ttsNextTimer`), menyembunyikan panggilan berulang `speechSynthesis.getVoices()` lewat cache suara, memperbaiki urutan `unlock()` (`preloadAllSfx()` dulu lalu `Howler.ctx.resume().catch()` + `speechSynthesis.resume()` agar andal di halaman HTTPS), serta menambahkan `resetTransient()`, `dispose()`, dan `getMetrics()`.
+- **`client/src/components/stage/useStageDirector.js`:**
+  - Membatasi antrean Spotlight (`MAX_SPOTLIGHT_QUEUE = 8`, menggabungkan user yang sama di antrean, memprioritaskan Big Spender, mempercepat durasi saat antrean padat), antrean pejalan kaki (`MAX_SIDEWALK_WALKERS = 4`, cooldown spawn `450ms`), `MAX_HIGHLIGHT_QUEUE = 6`, `MAX_TREATED_ENTRIES = 24`, dan `MAX_DELAYED_TTS_TIMERS = 6`.
+  - Membatalkan timer milik item yang tergusur batas kapasitas (`bgWalkersRef`, `sidewalkWalkersRef`, `treatedTimersRef`) sehingga tidak ada timer yatim saat banjir komentar.
+  - Cooldown konfeti `1800ms` (mencegah dobel tembak pada `spotlight` + `batch_treat`), *batching* pembaruan state toast kanan lewat `requestAnimationFrame` (`toastSyncRafRef`), dan *debounce* `pulseKey` animasi koin tip (`450ms`).
+- **`client/src/pages/StageView.jsx` & Komponen Stage:**
+  - *Coalescing* `state:update` pada `requestAnimationFrame` + `stabilizeStageState` (mempertahankan referensi objek slice `setup`, `lanes.regular`, `lanes.vvip`, `fever` yang tidak berubah) dan menghilangkan `setLastEffect` di luar mode `?mock=1`.
+  - Memindahkan animasi posisi kendaraan & pejalan kaki dari `left`/`top` ke `transform` GPU (`x`/`y`), memindahkan `canvas-confetti` ke `OffscreenCanvas` Web Worker (`useWorker: true`, buffer `540×640`), mengganti animasi CSS `box-shadow` (`nfcPulse`, `feverPulse`) & progress bar (`width`) menjadi GPU `transform`/`opacity`, menghapus filter `backdrop-blur` & `drop-shadow` mahal pada elemen bergerak, membungkus komponen stage utama dengan `React.memo`, serta menambah cache terbatas (`300` entri, TTL `2 mnt`) untuk URL avatar gagal di `CharacterAvatar.jsx` agar gambar tidak dimuat ulang tiap render.
+- **Pemulihan Socket Putus & Tersambung Lagi (`StageView.jsx`, `useStageDirector.js`):**
+  - Mendengarkan `connect`, `disconnect`, dan `connect_error` serta melepas seluruh listener & `cancelAnimationFrame` saat unmount.
+  - Saat putus, `resetTransient()` menghentikan seluruh audio sesaat, loop fever, antrean TTS/toast/spotlight, konfeti, dan timer tanpa mengosongkan layar stage.
+  - Saat tersambung lagi, `forceNextStateCommit` memastikan snapshot `state:update` baru langsung memulihkan visual & status audio (`muted`, `ttsEnabled`, `theme`, `fever.active`) sebagai baseline bersih tanpa effect ganda atau SFX transisi palsu.
+- **Overlay Diagnostik Opsional (`/stage?debug=1`, `client/src/components/stage/DebugOverlay.jsx`):**
+  - Menampilkan FPS nyata (dan minimum pasca pemanasan), `performance.memory.usedJSHeapSize`, status socket, jumlah effect/timer aktif, antrean Spotlight/Toast/TTS, SFX aktif, total `state:update`/`stage:effect`, dan jumlah reconnect.
+- **Kesiapan Subdomain HTTPS & Produksi (`npm start`):**
+  - Terverifikasi 0 URL hard-code (`localhost`/`127.0.0.1`/origin eksternal) di seluruh file Track B, socket menggunakan `io({ auth: { role: ROLES.STAGE } })` ke origin yang sama, seluruh path aset root-relatif (`/assets/...`), dan tombol **"Klik sekali untuk aktifkan suara siaran"** berfungsi di build produksi (`client/dist`).
+
+#### 2. Hasil Pengukuran Chrome (Produksi `client/dist`, tanpa `?mock=1`)
+
+Lingkungan uji: Google Chrome (jendela terlihat, Intel UHD Graphics D3D11), URL `http://localhost:3001/stage?debug=1` disajikan langsung oleh server produksi (`npm start` / `client/dist`), audio telah diaktifkan via klik tombol unlock.
+
+| Pengujian | Beban | FPS (avg / median / max) | JS Heap Chrome (awal → puncak → pasca-GC) | DOM Nodes / Event Listeners (awal → akhir) | Error / Putus |
+| --- | --- | --- | --- | --- | --- |
+| **Burst** (`node scripts/loadtest.js burst`) | 3.400 event (300 komentar, 100 gift, 2.000 like, 1.000 campuran 0ms) | **45,2 fps** avg (max 60 fps; banjir komentar 49–59 fps, like/fever 45–60 fps) | `3,3 MB` → `9,7 MB` → `6,0 MB` (masih menguras sisa 2 spotlight) | `428 → 485` node / `174 → 181` listener | 0 error, 0 aset 404, 0 putus |
+| **Soak 30 menit** (`node scripts/loadtest.js soak --minutes 30 --rate 8`) | 11.073 event (`9.173` `state:update`, `6.919` `stage:effect`) selama 30 mnt | **44,3 fps** avg, **48 fps** median, max **60 fps** (pasca-selesai 58 fps) | `3,3 MB` → `18,5 MB` → `7,6 MB` (stabil datar `7,6–16,8 MB` dari menit 1 sampai 29; menit 1: `8,6 MB`, menit 16: `7,9 MB`, menit 28: `7,6 MB`, menit 29: `7,9 MB`) | `428 → 1.049` node (6 kendaraan aktif tersisa) / `174 → 190` listener | 0 error, 0 aset 404, 0 putus (`LULUS`, heap server `-5,2%`) |
+| **Socket Putus & Restart Server** | Aktifkan kendaraan + gift 120 + follow + fever → matikan server → nyalakan ulang server | 60 fps sebelum/sesudah | `6,2 MB` → `7,4 MB` | Timer/effect/SFX/TTS turun ke `0/0/0/0` saat putus | 0 error, `reconnects=1`, pulih otomatis, +1 event pasca-pulih menghasilkan tepat `1` effect |
+
+**Cara menguji:**
+1. `npm start` (membuild `client/dist` dan menyajikan dari server port `3001`).
+2. Buka `http://localhost:3001/stage?debug=1` (tanpa `?mock=1`) di Chrome, klik tombol **🔊 Klik sekali untuk aktifkan suara siaran**.
+3. Dari terminal lain, jalankan `node scripts/loadtest.js burst` lalu `node scripts/loadtest.js soak --minutes 30 --rate 8`.
+4. Untuk uji pemulihan koneksi: hentikan server (`Ctrl+C`) lalu jalankan lagi `npm start --prefix server` sementara tab `/stage?debug=1` tetap terbuka — layar tetap tampil, audio/timer bersih saat putus, dan state langsung pulih begitu tersambung kembali.
+
+---
+
 ### Tahap 3 bagian B — Visual Event dan Tema Lain
 
 Selesai dan berhenti di **Titik Sinkron 3**.

@@ -1,12 +1,37 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import CartoonHead from './CartoonHead.jsx';
 import { getAvatarColor, getInitials } from './vehicleConfig.js';
+
+// Cache terbatas untuk URL avatar yang gagal (404/timeout) agar tidak memicu request ulang setiap mount/render.
+const FAILED_AVATAR_CACHE = new Map();
+const MAX_FAILED_AVATAR_CACHE = 300;
+const FAILED_AVATAR_TTL_MS = 120_000;
+
+function hasFailedRecently(url) {
+  if (!url) return false;
+  const failedAt = FAILED_AVATAR_CACHE.get(url);
+  if (!failedAt) return false;
+  if (Date.now() - failedAt > FAILED_AVATAR_TTL_MS) {
+    FAILED_AVATAR_CACHE.delete(url);
+    return false;
+  }
+  return true;
+}
+
+function markAvatarFailed(url) {
+  if (!url) return;
+  if (FAILED_AVATAR_CACHE.size >= MAX_FAILED_AVATAR_CACHE) {
+    const oldestKey = FAILED_AVATAR_CACHE.keys().next().value;
+    if (oldestKey) FAILED_AVATAR_CACHE.delete(oldestKey);
+  }
+  FAILED_AVATAR_CACHE.set(url, Date.now());
+}
 
 /**
  * Avatar bulat penonton dengan fallback otomatis ke inisial berwarna
  * jika avatarUrl kosong (mis. NPC) atau gagal dimuat.
  */
-export default function CharacterAvatar({
+function CharacterAvatar({
   username = '',
   avatarUrl = '',
   size = 44,
@@ -16,10 +41,10 @@ export default function CharacterAvatar({
   labelPosition = 'top',
   className = '',
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [imgFailed, setImgFailed] = useState(() => hasFailedRecently(avatarUrl));
 
   useEffect(() => {
-    setImgFailed(false);
+    setImgFailed(hasFailedRecently(avatarUrl));
   }, [avatarUrl]);
 
   const showImage = Boolean(avatarUrl) && !imgFailed;
@@ -89,8 +114,12 @@ export default function CharacterAvatar({
                 src={avatarUrl}
                 alt={username}
                 className="h-full w-full object-cover"
+                decoding="async"
                 draggable={false}
-                onError={() => setImgFailed(true)}
+                onError={() => {
+                  markAvatarFailed(avatarUrl);
+                  setImgFailed(true);
+                }}
               />
             ) : (
               <span
@@ -131,3 +160,5 @@ export default function CharacterAvatar({
     </div>
   );
 }
+
+export default memo(CharacterAvatar);

@@ -10,10 +10,32 @@ export const TTS_PRIORITY = {
 
 const MAX_TTS_QUEUE = 6;
 const BUSY_DROP_COMMENT_THRESHOLD = 3;
+const MAX_ACTIVE_SFX = 8;
+const FALLBACK_MAX_SFX_MS = 10000;
 const STALE_AGE_MS = {
   [TTS_PRIORITY.VVIP]: 18000,
   [TTS_PRIORITY.FOLLOW]: 10000,
   [TTS_PRIORITY.COMMENT]: 5500,
+};
+
+const CHANNEL_COOLDOWN_MS = {
+  gift: 180,
+  social: 220,
+  'pay-regular': 140,
+  'gate-regular': 120,
+  'gate-vvip': 120,
+  'vehicle-regular': 140,
+  'vehicle-vvip': 140,
+  'fever-stinger': 400,
+};
+
+const SFX_PRIORITY = {
+  bigSpender: 3,
+  feverStart: 3,
+  giftVip: 2,
+  giftSmall: 1,
+  follow: 2,
+  share: 1,
 };
 
 // Volume seimbang agar SFX renyah & tidak menutupi TTS maupun terasa ricuh.
@@ -160,6 +182,7 @@ export function createAudioManager() {
   // Melacak suara yang sedang aktif agar bisa dihentikan halus saat event selesai / digantikan.
   const activeChannelEntries = new Map();
   const activePlaybackEntries = new Set();
+  const lastChannelPlayAt = new Map();
 
   let unlocked = false;
   let muted = false;
@@ -169,10 +192,12 @@ export function createAudioManager() {
   let ttsQueue = [];
   let isSpeaking = false;
   let activeWatchdog = null;
+  let ttsNextTimer = null;
   let cachedVoice = null;
   let voiceListenerAttached = false;
 
-  function resolveIndonesianVoice() {
+  function resolveIndonesianVoice(forceRefresh = false) {
+    if (!forceRefresh && cachedVoice) return cachedVoice;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       return null;
     }
@@ -185,15 +210,17 @@ export function createAudioManager() {
     return cachedVoice;
   }
 
+  const handleVoicesChanged = () => {
+    resolveIndonesianVoice(true);
+  };
+
   function ensureVoiceListener() {
     if (voiceListenerAttached || typeof window === 'undefined' || !('speechSynthesis' in window)) {
       return;
     }
     voiceListenerAttached = true;
     resolveIndonesianVoice();
-    window.speechSynthesis.addEventListener?.('voiceschanged', () => {
-      resolveIndonesianVoice();
-    });
+    window.speechSynthesis.addEventListener?.('voiceschanged', handleVoicesChanged);
   }
 
   function getOrCreateSound(key) {
@@ -230,8 +257,26 @@ export function createAudioManager() {
   function cleanupPlaybackEntry(entry) {
     if (!entry || entry.stopped) return;
     entry.stopped = true;
-    if (entry.durationTimer) clearTimeout(entry.durationTimer);
-    if (entry.fadeTimer) clearTimeout(entry.fadeTimer);
+    if (entry.durationTimer) {
+      clearTimeout(entry.durationTimer);
+      entry.durationTimer = null;
+    }
+    if (entry.fadeTimer) {
+      clearTimeout(entry.fadeTimer);
+      entry.fadeTimer = null;
+    }
+    // Lepas listener Howl secara eksplisit agar array _onend/_onstop/_onplayerror tidak membengkak
+    // saat SFX dipotong lebih awal lewat stop() di tengah banjir event.
+    try {
+      if (entry.onEnd) entry.howl.off('end', entry.onEnd, entry.id);
+      if (entry.onStop) entry.howl.off('stop', entry.onStop, entry.id);
+      if (entry.onPlayError) entry.howl.off('playerror', entry.onPlayError, entry.id);
+    } catch {
+      // Abaikan jika Howl sudah di-unload
+    }
+    entry.onEnd = null;
+    entry.onStop = null;
+    entry.onPlayError = null;
     activePlaybackEntries.delete(entry);
     if (entry.channel && activeChannelEntries.get(entry.channel) === entry) {
       activeChannelEntries.delete(entry.channel);
@@ -285,6 +330,18 @@ export function createAudioManager() {
       clearTimeout(activeWatchdog);
       activeWatchdog = null;
     }
+  }
+
+  function clearTtsNextTimer() {
+    if (ttsNextTimer !== null) {
+      clearTimeout(ttsNextTimer);
+      ttsNextTimer = null;
+    }
+  }
+
+  function clearAllTtsTimers() {
+    clearWatchdog();
+    clearTtsNextTimer();
   }
 
   function pruneStaleQueue(now = Date.now()) {
@@ -359,7 +416,9 @@ export function createAudioManager() {
           applyTtsDucking(false);
         }
         // Jeda singkat 120ms agar kalimat terdengar alami dan tidak saling menabrak.
-        setTimeout(() => {
+        clearTtsNextTimer();
+        ttsNextTimer = setTimeout(() => {
+          ttsNextTimer = null;
           pumpTts();
           if (!isSpeaking) {
             applyTtsDucking(false);
@@ -439,14 +498,59 @@ export function createAudioManager() {
     return true;
   }
 
+  function evictExcessActiveSfx() {
+    let nonLoopCount = 0;
+    let oldestNonLoop = null;
+    for (const entry of activePlaybackEntries) {
+      if (entry.stopped || entry.loop) continue;
+      nonLoopCount += 1;
+      if (!oldestNonLoop) oldestNonLoop = entry;
+    }
+    if (nonLoopCount >= MAX_ACTIVE_SFX && oldestNonLoop) {
+      fadeOutAndStopEntry(oldestNonLoop, 0);
+    }
+  }
+
   function playSfxInternal(key, options = {}) {
     if (muted || !unlocked) return null;
     const howl = getOrCreateSound(key);
     if (!howl) return null;
 
+    const isLoop = Boolean(options.loop);
     const channel = options.channel || null;
+    const now = Date.now();
+
+    // Pembatasan frekuensi (throttle) saat banjir event agar AudioNode & timer tidak menumpuk.
+    if (!isLoop) {
+      const bucket = channel || `key:${key}`;
+      const cooldownMs = channel ? (CHANNEL_COOLDOWN_MS[channel] ?? 120) : 120;
+      const incomingPriority = SFX_PRIORITY[key] ?? 1;
+      const prevPlay = lastChannelPlayAt.get(bucket);
+      if (
+        prevPlay &&
+        now - prevPlay.at < cooldownMs &&
+        incomingPriority <= prevPlay.priority
+      ) {
+        return null;
+      }
+      lastChannelPlayAt.set(bucket, { at: now, priority: incomingPriority });
+      if (lastChannelPlayAt.size > 32) {
+        const oldestKey = lastChannelPlayAt.keys().next().value;
+        if (oldestKey) lastChannelPlayAt.delete(oldestKey);
+      }
+    }
+
     if (channel) {
-      stopChannel(channel, options.replaceFadeMs ?? 90);
+      const current = activeChannelEntries.get(channel);
+      // Jika sedang banjir pada channel yang sama, hentikan langsung tanpa fade berlapis.
+      const rapidReplace =
+        current &&
+        (now - current.startedAt < 250 || activePlaybackEntries.size >= MAX_ACTIVE_SFX);
+      stopChannel(channel, rapidReplace ? 0 : (options.replaceFadeMs ?? 90));
+    }
+
+    if (!isLoop) {
+      evictExcessActiveSfx();
     }
 
     try {
@@ -458,7 +562,6 @@ export function createAudioManager() {
         0,
         Math.min(1, baseVol * getThemeVolumeMultiplier(currentTheme, key)),
       );
-      const isLoop = Boolean(options.loop);
       const id = howl.play();
       howl.loop(isLoop, id);
 
@@ -481,8 +584,12 @@ export function createAudioManager() {
         baseVolume: baseVol,
         volume: targetVol,
         loop: isLoop,
+        startedAt: now,
         durationTimer: null,
         fadeTimer: null,
+        onEnd: null,
+        onStop: null,
+        onPlayError: null,
         stopped: false,
       };
 
@@ -491,14 +598,17 @@ export function createAudioManager() {
         activeChannelEntries.set(channel, entry);
       }
 
+      const onFinished = () => {
+        cleanupPlaybackEntry(entry);
+      };
+      entry.onStop = onFinished;
+      entry.onPlayError = onFinished;
+      howl.once('stop', onFinished, id);
+      howl.once('playerror', onFinished, id);
+
       if (!isLoop) {
-        howl.once(
-          'end',
-          () => {
-            cleanupPlaybackEntry(entry);
-          },
-          id,
-        );
+        entry.onEnd = onFinished;
+        howl.once('end', onFinished, id);
       }
 
       const maxDurationMs =
@@ -506,7 +616,7 @@ export function createAudioManager() {
           ? options.maxDurationMs
           : isLoop
             ? null
-            : SFX_MAX_DURATION_MS[key];
+            : (SFX_MAX_DURATION_MS[key] ?? FALLBACK_MAX_SFX_MS);
 
       if (typeof maxDurationMs === 'number' && maxDurationMs > 0) {
         const fadeOutMs = Math.min(
@@ -552,16 +662,25 @@ export function createAudioManager() {
       unlocked = true;
       ensureVoiceListener();
 
+      Howler.mute(muted);
+      preloadAllSfx();
+
+      // Resume AudioContext setelah preloadAllSfx agar Howler.ctx pasti sudah terbentuk (termasuk di HTTPS).
       try {
         if (Howler.ctx && Howler.ctx.state === 'suspended') {
-          Howler.ctx.resume();
+          Howler.ctx.resume?.()?.catch?.(() => {});
         }
       } catch {
         // Abaikan jika AudioContext belum diinisialisasi
       }
 
-      Howler.mute(muted);
-      preloadAllSfx();
+      try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          window.speechSynthesis.resume?.();
+        }
+      } catch {
+        // Abaikan jika speechSynthesis tidak perlu resume
+      }
 
       if (!muted) {
         syncFeverLoopPlayback();
@@ -592,7 +711,7 @@ export function createAudioManager() {
 
       if (!ttsEnabled) {
         ttsQueue = [];
-        clearWatchdog();
+        clearAllTtsTimers();
         isSpeaking = false;
         applyTtsDucking(false);
         try {
@@ -658,9 +777,9 @@ export function createAudioManager() {
 
       if (muted) {
         ttsQueue = [];
-        clearWatchdog();
+        clearAllTtsTimers();
         isSpeaking = false;
-        activePlaybackEntries.forEach((entry) => fadeOutAndStopEntry(entry, 0));
+        Array.from(activePlaybackEntries).forEach((entry) => fadeOutAndStopEntry(entry, 0));
         try {
           if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
             window.speechSynthesis.cancel();
@@ -739,20 +858,17 @@ export function createAudioManager() {
     },
 
     /**
-     * Menghentikan semua audio & mengosongkan antrean TTS (saat unmount).
+     * Membersihkan seluruh suara sesaat & antrean TTS tanpa melepas status unlock maupun cache SFX.
+     * Dipakai saat socket terputus / tersambung ulang agar tidak ada audio tertinggal atau ganda.
      */
-    stopAll() {
+    resetTransient() {
       feverLoopDesired = false;
       ttsQueue = [];
-      clearWatchdog();
+      clearAllTtsTimers();
       isSpeaking = false;
-      activePlaybackEntries.forEach((entry) => fadeOutAndStopEntry(entry, 0));
+      lastChannelPlayAt.clear();
+      Array.from(activePlaybackEntries).forEach((entry) => fadeOutAndStopEntry(entry, 0));
       activeChannelEntries.clear();
-      try {
-        Howler.stop();
-      } catch {
-        // Abaikan
-      }
       try {
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
           window.speechSynthesis.cancel();
@@ -762,9 +878,53 @@ export function createAudioManager() {
       }
     },
 
+    /**
+     * Menghentikan semua audio & mengosongkan antrean TTS (saat unmount).
+     */
+    stopAll() {
+      this.resetTransient();
+      try {
+        Howler.stop();
+      } catch {
+        // Abaikan
+      }
+    },
+
+    /**
+     * Melepas seluruh node Howl & listener voiceschanged jika instance tidak lagi dipakai.
+     */
+    dispose() {
+      this.stopAll();
+      sounds.forEach((howl) => {
+        try {
+          howl.unload();
+        } catch {
+          // Abaikan
+        }
+      });
+      sounds.clear();
+      if (voiceListenerAttached && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.removeEventListener?.('voiceschanged', handleVoicesChanged);
+        voiceListenerAttached = false;
+      }
+    },
+
     getQueueLength() {
       pruneStaleQueue();
       return ttsQueue.length;
+    },
+
+    getMetrics() {
+      pruneStaleQueue();
+      return {
+        ttsQueueLength: ttsQueue.length,
+        isSpeaking,
+        activeSfxCount: activePlaybackEntries.size,
+        loadedSfxCount: sounds.size,
+        unlocked,
+        muted,
+        ttsEnabled,
+      };
     },
   };
 }

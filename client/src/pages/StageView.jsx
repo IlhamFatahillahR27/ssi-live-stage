@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useSearchParams } from 'react-router';
 import { io } from 'socket.io-client';
 import { CONNECTION, EVENTS, PHASES, ROLES, THEMES } from '@shared/events.js';
 import { DEFAULT_SETUP, PARIS } from '@shared/products.js';
 import ChatWalkerLayer from '../components/stage/ChatWalkerLayer.jsx';
+import DebugOverlay from '../components/stage/DebugOverlay.jsx';
 import EffectOverlay from '../components/stage/EffectOverlay.jsx';
 import FeverOverlay from '../components/stage/FeverOverlay.jsx';
 import GateStation from '../components/stage/GateStation.jsx';
@@ -22,12 +23,14 @@ import VvipOverlay from '../components/stage/VvipOverlay.jsx';
 import { createMockStageSocket } from '../mocks/mockStageServer.js';
 import { audioManager } from '../utils/audioManager.js';
 
+const EMPTY_LANE = { visible: [], waiting: 0 };
+
 const EMPTY_STAGE_STATE = {
   setup: { ...DEFAULT_SETUP },
   connection: CONNECTION.DISCONNECTED,
   lanes: {
-    regular: { visible: [], waiting: 0 },
-    vvip: { visible: [], waiting: 0 },
+    regular: EMPTY_LANE,
+    vvip: EMPTY_LANE,
   },
   fever: { active: false, likes: 0, target: PARIS.rules.likeTarget, endsAt: null },
   muted: false,
@@ -36,9 +39,82 @@ const EMPTY_STAGE_STATE = {
   chatTtsEnabled: false,
 };
 
+function isSameLane(a, b) {
+  if (a === b) return true;
+  if (!a || !b || a.waiting !== b.waiting) return false;
+  const av = a.visible || [];
+  const bv = b.visible || [];
+  if (av.length !== bv.length) return false;
+  for (let i = 0; i < av.length; i += 1) {
+    const x = av[i];
+    const y = bv[i];
+    if (
+      x.id !== y.id ||
+      x.phase !== y.phase ||
+      x.paid !== y.paid ||
+      x.vehicle !== y.vehicle ||
+      x.color !== y.color ||
+      x.username !== y.username ||
+      x.avatarUrl !== y.avatarUrl ||
+      x.isNpc !== y.isNpc
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Pertahankan referensi objek slice yang tidak berubah (setup, regular, vvip, fever)
+ * agar React.memo menghindari re-render tidak perlu saat banjir event (mis. ribuan like).
+ */
+function stabilizeStageState(prev, next) {
+  if (!prev || !next) return next;
+
+  const sameSetup =
+    prev.setup?.username === next.setup?.username &&
+    prev.setup?.theme === next.setup?.theme &&
+    prev.setup?.gateMode === next.setup?.gateMode;
+
+  const sameRegular = isSameLane(prev.lanes?.regular, next.lanes?.regular);
+  const sameVvip = isSameLane(prev.lanes?.vvip, next.lanes?.vvip);
+
+  const sameFever =
+    prev.fever?.active === next.fever?.active &&
+    prev.fever?.likes === next.fever?.likes &&
+    prev.fever?.target === next.fever?.target &&
+    prev.fever?.endsAt === next.fever?.endsAt;
+
+  const sameTop =
+    prev.connection === next.connection &&
+    prev.muted === next.muted &&
+    prev.npcEnabled === next.npcEnabled &&
+    prev.ttsEnabled === next.ttsEnabled &&
+    prev.chatTtsEnabled === next.chatTtsEnabled &&
+    prev.chatCooldownSec === next.chatCooldownSec;
+
+  if (sameSetup && sameRegular && sameVvip && sameFever && sameTop) {
+    return prev;
+  }
+
+  return {
+    ...next,
+    setup: sameSetup ? prev.setup : next.setup,
+    lanes:
+      sameRegular && sameVvip
+        ? prev.lanes
+        : {
+            regular: sameRegular ? prev.lanes.regular : next.lanes?.regular || EMPTY_LANE,
+            vvip: sameVvip ? prev.lanes.vvip : next.lanes?.vvip || EMPTY_LANE,
+          },
+    fever: sameFever ? prev.fever : next.fever,
+  };
+}
+
 export default function StageView() {
   const [searchParams] = useSearchParams();
   const isMockMode = searchParams.get('mock') === '1';
+  const isDebugMode = searchParams.get('debug') === '1';
   const mockPreset = searchParams.get('preset') || 'default';
   const panelMode = searchParams.get('panel') === 'header' ? 'header' : 'game';
 
@@ -48,6 +124,13 @@ export default function StageView() {
   const [audioUnlocked, setAudioUnlocked] = useState(() => audioManager.isUnlocked());
   const [mockControls, setMockControls] = useState(null);
   const [idleSceneReady, setIdleSceneReady] = useState(true);
+  const [socketStatus, setSocketStatus] = useState(isMockMode ? 'mock' : 'connecting');
+
+  const socketStatsRef = useRef({
+    stateUpdates: 0,
+    effectsReceived: 0,
+    reconnects: 0,
+  });
 
   const {
     activeSpotlight,
@@ -62,6 +145,8 @@ export default function StageView() {
     backgroundWalkers,
     sidewalkWalkers,
     handleStageEffect,
+    resetTransient,
+    getDebugMetrics,
   } = useStageDirector({
     stageState,
     enabled: panelMode === 'game',
@@ -70,6 +155,8 @@ export default function StageView() {
   // Simpan referensi callback terbaru agar koneksi socket tidak di-reset saat render.
   const handleStageEffectRef = useRef(handleStageEffect);
   handleStageEffectRef.current = handleStageEffect;
+  const resetTransientRef = useRef(resetTransient);
+  resetTransientRef.current = resetTransient;
 
   useEffect(() => {
     const socket = isMockMode
@@ -77,30 +164,110 @@ export default function StageView() {
       : io({ auth: { role: ROLES.STAGE } });
 
     setMockControls(socket.isMock ? socket.controls : null);
+    setSocketStatus(isMockMode ? 'mock' : 'connecting');
+
+    let pendingState = null;
+    let stateRafId = null;
+    let hasConnectedBefore = false;
+    let forceNextStateCommit = false;
+
+    const flushPendingState = () => {
+      stateRafId = null;
+      if (!pendingState) return;
+      const next = pendingState;
+      const forceCommit = forceNextStateCommit;
+      pendingState = null;
+      forceNextStateCommit = false;
+      setStageState((prev) => (forceCommit ? { ...next } : stabilizeStageState(prev, next)));
+    };
 
     const handleStateUpdate = (nextState) => {
-      if (nextState) {
-        setStageState(nextState);
+      if (!nextState) return;
+      socketStatsRef.current.stateUpdates += 1;
+      pendingState = nextState;
+      // Gabungkan beberapa state:update yang tiba dalam satu frame animasi (~16ms)
+      // agar ribuan event beruntun tidak memicu re-render React berulang di satu frame.
+      if (stateRafId === null) {
+        stateRafId = requestAnimationFrame(flushPendingState);
       }
     };
 
     const onStageEffect = (effect) => {
-      if (effect) {
+      if (!effect) return;
+      socketStatsRef.current.effectsReceived += 1;
+      if (isMockMode) {
         setLastEffect(effect);
-        handleStageEffectRef.current(effect);
       }
+      handleStageEffectRef.current(effect);
+    };
+
+    const cancelPendingState = () => {
+      if (stateRafId !== null) {
+        cancelAnimationFrame(stateRafId);
+        stateRafId = null;
+      }
+      pendingState = null;
+    };
+
+    const handleConnect = () => {
+      if (hasConnectedBefore) {
+        socketStatsRef.current.reconnects += 1;
+        // Pulihkan bersih saat tersambung kembali: buang antrean/audio lama sebelum state baru tiba.
+        cancelPendingState();
+        forceNextStateCommit = true;
+        resetTransientRef.current();
+      }
+      hasConnectedBefore = true;
+      setSocketStatus('connected');
+    };
+
+    const handleDisconnect = () => {
+      setSocketStatus('reconnecting');
+      // Hentikan audio & effect sesaat agar tidak tertinggal saat server restart / jaringan putus.
+      // Stage tetap tampil (tidak blank) dan pulih otomatis dari state:update begitu tersambung lagi.
+      cancelPendingState();
+      resetTransientRef.current();
+    };
+
+    const handleConnectError = () => {
+      setSocketStatus('reconnecting');
     };
 
     socket.on(EVENTS.STATE_UPDATE, handleStateUpdate);
     socket.on(EVENTS.STAGE_EFFECT, onStageEffect);
+    if (!isMockMode) {
+      socket.on('connect', handleConnect);
+      socket.on('disconnect', handleDisconnect);
+      socket.on('connect_error', handleConnectError);
+    }
 
     return () => {
+      if (stateRafId !== null) {
+        cancelAnimationFrame(stateRafId);
+        stateRafId = null;
+      }
+      pendingState = null;
       socket.off(EVENTS.STATE_UPDATE, handleStateUpdate);
       socket.off(EVENTS.STAGE_EFFECT, onStageEffect);
+      if (!isMockMode) {
+        socket.off('connect', handleConnect);
+        socket.off('disconnect', handleDisconnect);
+        socket.off('connect_error', handleConnectError);
+      }
       socket.disconnect();
       setMockControls(null);
     };
   }, [isMockMode, mockPreset]);
+
+  const getCombinedDebugMetrics = useCallback(() => {
+    const directorMetrics = getDebugMetrics();
+    return {
+      ...directorMetrics,
+      stateUpdates: socketStatsRef.current.stateUpdates,
+      effectsReceived: socketStatsRef.current.effectsReceived,
+      reconnects: socketStatsRef.current.reconnects,
+    };
+  }, [getDebugMetrics]);
 
   const activeTheme = stageState?.setup?.theme || DEFAULT_SETUP.theme;
   const themeConfig = PARIS.themes[activeTheme] || PARIS.themes.ruko;
@@ -150,8 +317,8 @@ export default function StageView() {
   }
 
   // ==================== PANEL GAME 2/3 TINGGI TIKTOK (1080×1280) ====================
-  const regularLane = stageState.lanes?.regular || { visible: [], waiting: 0 };
-  const vvipLane = stageState.lanes?.vvip || { visible: [], waiting: 0 };
+  const regularLane = stageState.lanes?.regular || EMPTY_LANE;
+  const vvipLane = stageState.lanes?.vvip || EMPTY_LANE;
   const frontRegular = regularLane.visible?.[0] || null;
   const isRegularBarrierOpen = frontRegular?.phase === PHASES.EXITING;
   const hasActiveSpotlight = Boolean(activeSpotlight);
@@ -212,7 +379,7 @@ export default function StageView() {
 
                 {/* Ajakan ringkas di area jalan bawah saat parkiran sedang lengang */}
                 <div className="pointer-events-none absolute inset-x-0 bottom-[74px] flex justify-center">
-                  <div className="flex items-center gap-3 rounded-full border-2 border-[#FAF50A]/75 bg-[#121820]/88 px-6 py-2 shadow-[0_12px_28px_rgba(0,0,0,0.6)] backdrop-blur-sm">
+                  <div className="flex items-center gap-3 rounded-full border-2 border-[#FAF50A]/75 bg-[#121820]/94 px-6 py-2 shadow-[0_12px_28px_rgba(0,0,0,0.6)]">
                     <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#FAF50A]" />
                     <span className="text-[16px] font-black tracking-wide text-white">
                       Ketik <span className="text-[#FAF50A]">1</span> Motor •{' '}
@@ -439,7 +606,7 @@ export default function StageView() {
           <button
             type="button"
             onClick={handleUnlockAudio}
-            className="absolute bottom-4 right-5 z-[65] flex items-center gap-2 rounded-full border-2 border-[#FAF50A]/85 bg-[#141A22]/95 px-5 py-2 text-[15px] font-extrabold text-[#FAF50A] shadow-xl backdrop-blur-sm transition hover:bg-[#232D3A]"
+            className="absolute bottom-4 right-5 z-[65] flex items-center gap-2 rounded-full border-2 border-[#FAF50A]/85 bg-[#141A22]/96 px-5 py-2 text-[15px] font-extrabold text-[#FAF50A] shadow-xl transition hover:bg-[#232D3A]"
           >
             <span>🔊 Klik sekali untuk aktifkan suara siaran</span>
           </button>
@@ -453,6 +620,14 @@ export default function StageView() {
           state={stageState}
           lastEffect={lastEffect}
           panelMode="game"
+        />
+      )}
+
+      {/* Overlay diagnostik opsional /stage?debug=1 (FPS, heap, antrean TTS/SFX, effect aktif) */}
+      {isDebugMode && (
+        <DebugOverlay
+          socketStatus={socketStatus}
+          getMetrics={getCombinedDebugMetrics}
         />
       )}
     </>

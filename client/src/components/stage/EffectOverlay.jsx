@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'framer-motion';
 import { THEMES } from '@shared/events.js';
@@ -43,7 +43,7 @@ function getAnnouncementThemeStyle(theme) {
  * - Sambutan Follow (member baru PARIS) & notifikasi Share singkat.
  * - Banner Pengumuman (PA) sinkron dengan pembacaan TTS.
  */
-export default function EffectOverlay({
+function EffectOverlay({
   rightToasts = [],
   pendingToastCount = 0,
   announcementBanner = null,
@@ -53,61 +53,92 @@ export default function EffectOverlay({
   isFever = false,
   theme = THEMES.RUKO,
 }) {
-  const confettiCanvasRef = useRef(null);
+  const confettiHostRef = useRef(null);
   const confettiInstanceRef = useRef(null);
 
   useEffect(() => {
-    const canvas = confettiCanvasRef.current;
-    if (!canvas) return undefined;
+    const host = confettiHostRef.current;
+    if (!host) return undefined;
 
-    confettiInstanceRef.current = confetti.create(canvas, {
-      resize: false,
-      useWorker: false,
-    });
+    // Buat elemen canvas baru tiap mount agar `useWorker: true` (OffscreenCanvas) aman
+    // terhadap StrictMode & melepas seluruh gambar konfeti ke Web Worker (0ms main thread).
+    const canvas = document.createElement('canvas');
+    canvas.width = STAGE_WIDTH / 2;
+    canvas.height = STAGE_HEIGHT / 2;
+    canvas.className = 'pointer-events-none absolute inset-0 h-full w-full';
+    host.appendChild(canvas);
+
+    const supportsOffscreen =
+      typeof window !== 'undefined' &&
+      typeof Worker !== 'undefined' &&
+      typeof canvas.transferControlToOffscreen === 'function';
+
+    let instance = null;
+    try {
+      instance = confetti.create(canvas, {
+        resize: false,
+        useWorker: supportsOffscreen,
+      });
+    } catch {
+      instance = confetti.create(canvas, {
+        resize: false,
+        useWorker: false,
+      });
+    }
+    confettiInstanceRef.current = instance;
 
     return () => {
-      confettiInstanceRef.current?.reset();
+      try {
+        confettiInstanceRef.current?.reset();
+      } catch {
+        // Abaikan jika worker sudah dihentikan
+      }
       confettiInstanceRef.current = null;
+      canvas.remove();
     };
   }, []);
 
   useEffect(() => {
-    if (confettiSignal <= 0 || !confettiInstanceRef.current) return undefined;
-
     const shoot = confettiInstanceRef.current;
+    if (!shoot) return undefined;
+    if (confettiSignal <= 0) {
+      shoot.reset();
+      return undefined;
+    }
+
     const timers = [];
 
     shoot({
-      particleCount: 65,
+      particleCount: 45,
       angle: 60,
       spread: 68,
-      startVelocity: 58,
+      startVelocity: 56,
       origin: { x: 0.1, y: 0.36 },
       colors: CONFETTI_COLORS,
-      ticks: 240,
-      scalar: 1.2,
+      ticks: 185,
+      scalar: 1.15,
     });
     shoot({
-      particleCount: 65,
+      particleCount: 45,
       angle: 120,
       spread: 68,
-      startVelocity: 58,
+      startVelocity: 56,
       origin: { x: 0.9, y: 0.36 },
       colors: CONFETTI_COLORS,
-      ticks: 240,
-      scalar: 1.2,
+      ticks: 185,
+      scalar: 1.15,
     });
 
     timers.push(
       setTimeout(() => {
         shoot({
-          particleCount: 90,
-          spread: 105,
-          startVelocity: 48,
+          particleCount: 65,
+          spread: 100,
+          startVelocity: 46,
           origin: { x: 0.5, y: 0.18 },
           colors: CONFETTI_COLORS,
-          ticks: 260,
-          scalar: 1.25,
+          ticks: 195,
+          scalar: 1.2,
         });
       }, 320),
     );
@@ -115,26 +146,26 @@ export default function EffectOverlay({
     timers.push(
       setTimeout(() => {
         shoot({
-          particleCount: 50,
+          particleCount: 35,
           angle: 68,
           spread: 58,
-          startVelocity: 52,
+          startVelocity: 50,
           origin: { x: 0.18, y: 0.52 },
           colors: CONFETTI_COLORS,
-          ticks: 210,
-          scalar: 1.15,
+          ticks: 170,
+          scalar: 1.1,
         });
         shoot({
-          particleCount: 50,
+          particleCount: 35,
           angle: 112,
           spread: 58,
-          startVelocity: 52,
+          startVelocity: 50,
           origin: { x: 0.82, y: 0.52 },
           colors: CONFETTI_COLORS,
-          ticks: 210,
-          scalar: 1.15,
+          ticks: 170,
+          scalar: 1.1,
         });
-      }, 780),
+      }, 760),
     );
 
     return () => {
@@ -160,11 +191,9 @@ export default function EffectOverlay({
 
   return (
     <div className="pointer-events-none absolute inset-0 z-[58] overflow-hidden select-none">
-      {/* Kanvas Konfeti Internal 1080×1280 agar selalu masuk tangkapan layar */}
-      <canvas
-        ref={confettiCanvasRef}
-        width={STAGE_WIDTH}
-        height={STAGE_HEIGHT}
+      {/* Host Kanvas Konfeti Internal 540×640 (di-render di Web Worker OffscreenCanvas) */}
+      <div
+        ref={confettiHostRef}
         className="pointer-events-none absolute inset-0 h-full w-full"
       />
 
@@ -253,18 +282,16 @@ export default function EffectOverlay({
         style={{ top: rightStackTop }}
         data-social-toast-container="true"
       >
-        <AnimatePresence mode="popLayout" initial={false}>
+        <AnimatePresence initial={false}>
           {visibleRightToasts.map((item) => {
             if (item.kind === 'tip') {
               return (
                 <motion.div
                   key={item.id}
-                  layout="position"
                   initial={{ opacity: 0, y: 18, scale: 0.94 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -20, scale: 0.92, transition: { duration: 0.12, ease: 'easeIn' } }}
                   transition={{
-                    layout: { duration: 0.16, ease: [0.22, 1, 0.36, 1] },
                     duration: 0.18,
                     ease: [0.22, 1, 0.36, 1],
                   }}
@@ -326,12 +353,10 @@ export default function EffectOverlay({
               return (
                 <motion.div
                   key={item.id}
-                  layout="position"
                   initial={{ opacity: 0, y: 18, scale: 0.94 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -20, scale: 0.92, transition: { duration: 0.12, ease: 'easeIn' } }}
                   transition={{
-                    layout: { duration: 0.16, ease: [0.22, 1, 0.36, 1] },
                     duration: 0.18,
                     ease: [0.22, 1, 0.36, 1],
                   }}
@@ -370,12 +395,10 @@ export default function EffectOverlay({
             return (
               <motion.div
                 key={item.id}
-                layout="position"
                 initial={{ opacity: 0, y: 16, scale: 0.94 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -18, scale: 0.92, transition: { duration: 0.12, ease: 'easeIn' } }}
                 transition={{
-                  layout: { duration: 0.16, ease: [0.22, 1, 0.36, 1] },
                   duration: 0.16,
                   ease: [0.22, 1, 0.36, 1],
                 }}
@@ -429,3 +452,5 @@ export default function EffectOverlay({
     </div>
   );
 }
+
+export default memo(EffectOverlay);

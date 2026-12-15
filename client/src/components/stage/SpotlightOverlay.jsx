@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import CharacterAvatar from './CharacterAvatar.jsx';
 
@@ -7,7 +8,7 @@ import CharacterAvatar from './CharacterAvatar.jsx';
  * - Hilang otomatis sesuai durasi `PARIS.rules.spotlightMs` (±5 detik).
  * - Mendukung antrean beberapa gift bersamaan (`pendingCount`).
  */
-export default function SpotlightOverlay({
+function SpotlightOverlay({
   spotlight,
   pendingCount = 0,
 }) {
@@ -36,11 +37,7 @@ export default function SpotlightOverlay({
             <div className="relative z-10 flex items-center gap-4">
               {/* Avatar Besar VVIP */}
               <div className="relative shrink-0">
-                <motion.div
-                  animate={{ scale: [1, 1.08, 1] }}
-                  transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute -inset-1.5 rounded-full bg-gradient-to-tr from-[#F59E0B] via-[#FAF50A] to-[#10B981] opacity-75 blur-[5px]"
-                />
+                <div className="animate-pulse absolute -inset-1.5 rounded-full bg-gradient-to-tr from-[#F59E0B] via-[#FAF50A] to-[#10B981] opacity-70" />
                 <div className="relative">
                   <CharacterAvatar
                     username={spotlight.username}
@@ -105,3 +102,5 @@ export default function SpotlightOverlay({
     </div>
   );
 }
+
+export default memo(SpotlightOverlay);

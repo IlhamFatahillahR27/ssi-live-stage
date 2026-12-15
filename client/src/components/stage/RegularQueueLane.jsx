@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { PHASES, VEHICLES } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
@@ -34,7 +35,7 @@ function getFrontSlotX(phase) {
  * Kendaraan paling depan tampil solid & jelas di depan loket, sedangkan kendaraan antrean
  * di belakangnya meluncur turun dari atas ke bawah dengan efek perspektif dan transparansi bertahap.
  */
-export default function RegularQueueLane({
+function RegularQueueLane({
   regularLane,
   treatedEntryIds,
   isFever = false,
@@ -73,20 +74,20 @@ export default function RegularQueueLane({
           return (
             <motion.div
               key={entry.id}
-              className="absolute"
+              className="absolute left-0 top-0 will-change-transform"
               initial={{
-                left: isFront ? 250 : 190,
-                top: isFront ? 760 : 436,
+                x: isFront ? 250 : 190,
+                y: isFront ? 760 : 436,
                 opacity: 0,
               }}
               animate={{
-                left: centerX,
-                top: slot.top,
+                x: centerX,
+                y: slot.top,
                 opacity: targetOpacity,
               }}
               exit={{
-                left: isFront || isExiting ? 1380 : centerX - 120,
-                top: isFront || isExiting ? slot.top : slot.top - 40,
+                x: isFront || isExiting ? 1380 : centerX - 120,
+                y: isFront || isExiting ? slot.top : slot.top - 40,
                 opacity: 0,
                 transition: {
                   duration: (isFront || isExiting ? 0.52 : 0.28) * speedFactor,
@@ -94,11 +95,11 @@ export default function RegularQueueLane({
                 },
               }}
               transition={{
-                left: {
+                x: {
                   duration: (isExiting ? 0.72 : isFront ? 0.6 : 0.52) * speedFactor,
                   ease: isExiting ? [0.42, 0, 0.85, 0.5] : [0.22, 1, 0.36, 1],
                 },
-                top: {
+                y: {
                   duration: 0.58 * speedFactor,
                   ease: [0.22, 1, 0.36, 1],
                 },
@@ -145,3 +146,5 @@ export default function RegularQueueLane({
     </section>
   );
 }
+
+export default memo(RegularQueueLane);

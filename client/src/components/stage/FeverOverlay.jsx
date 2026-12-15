@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import FeverProgressBar from './FeverProgressBar.jsx';
 
@@ -7,7 +8,7 @@ import FeverProgressBar from './FeverProgressBar.jsx';
  * - Pada tema Rumah Sakit (`isCalmTheme`): nuansa kilat dibuat lebih sejuk & tidak menyilaukan.
  * - Saat belum aktif & ada progres like: menampilkan pill progres compact di pojok kiri bawah.
  */
-export default function FeverOverlay({
+function FeverOverlay({
   fever,
   isCalmTheme = false,
   isMuted = false,
@@ -34,7 +35,7 @@ export default function FeverOverlay({
           >
             {/* Bingkai neon berdenyut di sekeliling kanvas tanpa menutupi jalan */}
             <div
-              className={`absolute inset-0 border-[6px] ${
+              className={`absolute inset-0 border-[6px] will-change-opacity ${
                 isCalmTheme
                   ? 'border-teal-300/65 shadow-[inset_0_0_52px_rgba(45,212,191,0.28)]'
                   : 'animate-fever-border border-[#FAF50A]/80 shadow-[inset_0_0_72px_rgba(250,245,10,0.34)]'
@@ -120,3 +121,5 @@ export default function FeverOverlay({
     </div>
   );
 }
+
+export default memo(FeverOverlay);
