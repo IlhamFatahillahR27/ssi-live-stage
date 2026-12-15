@@ -282,6 +282,7 @@ Isi `[TEMA]`:
 
 ## 12. Yang Disiapkan Pengguna
 
-- [ ] File SFX 7.2 (13 file) sebelum Tahap 2, 7.3 (3 file) sebelum Tahap 6. Catat sumber dan lisensinya di `audio/README.md`.
+- [x] File SFX 7.2 (13 file) sebelum Tahap 2, 7.3 (3 file) sebelum Tahap 6. Semua 16 file sudah ada.
+- [ ] Catat sumber dan lisensi SFX di `audio/README.md`.
 - [ ] URL landing page SSI.
 - [ ] Konfirmasi daftar ikon menu setelah `menu.md` final.

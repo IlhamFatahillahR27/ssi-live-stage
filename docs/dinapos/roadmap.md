@@ -65,7 +65,7 @@ Track yang selesai lebih dulu menunggu di titik sinkron, tidak melompat ke tahap
 | Setujui draf teks TTS Dinapos (dibuat Claude di Tahap 0) | Tahap 2 | Belum |
 | URL landing page SSI (`landingPageUrl` masih kosong di PARIS) | Tahap 4 | Belum |
 | Logo Dinapos | Tahap 1 | Ada di `client/public/assets/logos/dinapos.png` |
-| File SFX Dinapos (daftar di `aset.md`) | Tahap 2 | Belum |
+| File SFX Dinapos (daftar di `aset.md`) | Tahap 2 | Ada: 16 file di `client/public/assets/audio/sfx/dinapos/` (13 Dinapos + 3 Minimarket). Sumber dan lisensi belum dicatat di `audio/README.md` |
 | Username akun uji dan akun siaran | Sinkron 2 | Belum |
 | Teks pengumuman Dinapos (agy menulis draf, 8 per tema) | Tahap 3 | Belum |
 | Setup TikTok LIVE Studio dan gladi | Tahap 4 | Dari PARIS, dipakai ulang |
