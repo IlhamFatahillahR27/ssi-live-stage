@@ -261,11 +261,11 @@ export default function ChatWalkerLayer({
                 }}
                 exit={{ opacity: 0, transition: { duration: 0.25 } }}
                 transition={{
-                  left: { duration: 11 + (idx % 2) * 1.5, ease: 'linear' },
+                  left: { duration: 10.5 + (idx % 3) * 1.4, ease: 'linear' },
                   opacity: { duration: 0.4 },
                 }}
                 className="absolute"
-                style={{ top: 326 + (idx % 2) * 8 }}
+                style={{ top: 322 + (idx % 3) * 7 }}
                 data-sidewalk-chat-walker="true"
               >
                 <div className="flex flex-col items-center">
@@ -330,40 +330,53 @@ export default function ChatWalkerLayer({
           ))}
       </AnimatePresence>
 
-      {/* Pejalan kaki latar dari komentar sebelumnya (transparan + blur ringan di trotoar) */}
+      {/* Pejalan kaki komentar susulan (B, C, D saat A sedang highlight) & pejalan kaki latar */}
       <AnimatePresence>
         {isStorefront &&
           backgroundWalkers.map((walker, idx) => {
             const goingRight = walker.direction !== 'left';
+            const isActiveChat = Boolean(walker.activeChat && walker.text);
             return (
               <motion.div
                 key={walker.id}
                 initial={{
-                  left: goingRight ? -110 : 1140,
+                  left: goingRight ? -120 : 1140,
                   opacity: 0,
                 }}
                 animate={{
-                  left: goingRight ? 1140 : -110,
-                  opacity: 0.48,
+                  left: goingRight ? 1140 : -120,
+                  opacity: isActiveChat ? 0.96 : 0.48,
                 }}
                 exit={{ opacity: 0, transition: { duration: 0.25 } }}
                 transition={{
                   left: { duration: 10 + (idx % 3) * 1.4, ease: 'linear' },
-                  opacity: { duration: 0.5 },
+                  opacity: { duration: 0.45 },
                 }}
-                className="absolute z-[36] blur-[0.8px]"
-                style={{ top: 676 + (idx % 2) * 10 }}
-                data-bg-walker="true"
+                className={`absolute ${isActiveChat ? 'z-[37]' : 'z-[36] blur-[0.8px]'}`}
+                style={{ top: isActiveChat ? 612 + (idx % 3) * 12 : 676 + (idx % 2) * 10 }}
+                data-bg-walker={isActiveChat ? 'active-chat' : 'ambient'}
               >
-                <div className="animate-walker-bob">
-                  <ChibiFigure
-                    username={walker.username}
-                    avatarUrl={walker.avatarUrl}
-                    width={96}
-                    facing={goingRight ? 'right' : 'left'}
-                    bodySeed={walker.id}
-                    headMode="cartoon"
-                  />
+                <div className="flex flex-col items-center">
+                  {isActiveChat && (
+                    <div className="mb-1.5 max-w-[230px] rounded-xl border-2 border-white/50 bg-[#121923]/92 px-3 py-1 text-center shadow-lg">
+                      <div className="truncate text-[11px] font-black text-[#FAF50A]">
+                        @{walker.username}
+                      </div>
+                      <div className="truncate text-[13px] font-bold text-white">
+                        “{walker.text}”
+                      </div>
+                    </div>
+                  )}
+                  <div className="animate-walker-bob">
+                    <ChibiFigure
+                      username={walker.username}
+                      avatarUrl={walker.avatarUrl}
+                      width={isActiveChat ? 114 : 96}
+                      facing={goingRight ? 'right' : 'left'}
+                      bodySeed={walker.username || walker.id}
+                      headMode={isActiveChat ? 'avatar' : 'cartoon'}
+                    />
+                  </div>
                 </div>
               </motion.div>
             );

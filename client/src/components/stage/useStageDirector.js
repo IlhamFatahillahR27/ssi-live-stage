@@ -57,6 +57,7 @@ export function useStageDirector({ stageState, enabled = true }) {
   const spotlightGapTimerRef = useRef(null);
   const treatBannerTimerRef = useRef(null);
   const announcementTimerRef = useRef(null);
+  const primaryWalkerRef = useRef(null);
   const primaryWalkerTimerRef = useRef(null);
   const bgWalkerTimersRef = useRef(new Map());
   const sidewalkWalkerTimersRef = useRef(new Map());
@@ -117,6 +118,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       clearTimeout(primaryWalkerTimerRef.current);
       primaryWalkerTimerRef.current = null;
     }
+    primaryWalkerRef.current = null;
     bgWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
     bgWalkerTimersRef.current.clear();
     setPrimaryWalker(null);
@@ -557,13 +559,16 @@ export function useStageDirector({ stageState, enabled = true }) {
     setConfettiSignal((prev) => prev + 1);
   }, []);
 
-  const addBackgroundWalker = useCallback((walkerInfo) => {
-    const maxBg = PARIS.rules.chatWalker?.maxBackgroundWalkers || 3;
+  const addBackgroundWalker = useCallback((walkerInfo, options = {}) => {
+    const maxBg = Math.max(6, PARIS.rules.chatWalker?.maxBackgroundWalkers || 3);
     const bgId = `bgwalk-${idCounterRef.current++}`;
+    const isActiveChat = Boolean(options.activeChat && walkerInfo.text);
     const item = {
       id: bgId,
       username: walkerInfo.username || 'Penonton',
       avatarUrl: walkerInfo.avatarUrl || '',
+      text: isActiveChat ? walkerInfo.text : '',
+      activeChat: isActiveChat,
       direction: idCounterRef.current % 2 === 0 ? 'right' : 'left',
     };
 
@@ -577,7 +582,7 @@ export function useStageDirector({ stageState, enabled = true }) {
   }, []);
 
   const addSidewalkWalker = useCallback((walkerInfo) => {
-    const maxBg = PARIS.rules.chatWalker?.maxBackgroundWalkers || 3;
+    const maxSidewalk = 6;
     const swId = `swalk-${idCounterRef.current++}`;
     const item = {
       id: swId,
@@ -587,7 +592,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       direction: idCounterRef.current % 2 === 0 ? 'right' : 'left',
     };
 
-    setSidewalkWalkers((prev) => [...prev.slice(-(maxBg - 1)), item]);
+    setSidewalkWalkers((prev) => [...prev.slice(-(maxSidewalk - 1)), item]);
 
     const timer = setTimeout(() => {
       sidewalkWalkerTimersRef.current.delete(swId);
@@ -608,19 +613,24 @@ export function useStageDirector({ stageState, enabled = true }) {
       const rawText = String(effect.data?.text || '').trim();
       if (!rawText) return;
       const text = rawText.length > maxLen ? `${rawText.slice(0, maxLen - 1)}…` : rawText;
+      const username = effect.user?.username || 'Penonton';
+      const avatarUrl = effect.user?.avatarUrl || '';
 
-      // Saat ADA kendaraan di jalur: tetap muncul berjalan santai di trotoar depan bangunan,
-      // tanpa highlight besar & tanpa mengganggu TTS antrean kendaraan.
+      // 1. Saat ADA kendaraan di jalur: langsung berjalan santai di trotoar depan gedung (tanpa highlight).
       if (busy) {
-        addSidewalkWalker({
-          username: effect.user?.username || 'Penonton',
-          avatarUrl: effect.user?.avatarUrl || '',
-          text,
-        });
+        addSidewalkWalker({ username, avatarUrl, text });
         return;
       }
 
-      // Saat TIDAK ADA kendaraan sama sekali: tampil HIGHLIGHT di foreground depan gedung.
+      // 2. Saat jalur KOSONG tetapi slot highlight sedang dipakai user lain (mis. A sedang highlight,
+      //    lalu B/C/D menyusul chat): jangan tahan B/C/D — langsung tampilkan berjalan di trotoar depan gedung
+      //    dengan avatar & bubble chat mereka tanpa menimpa highlight A.
+      if (primaryWalkerRef.current) {
+        addBackgroundWalker({ username, avatarUrl, text }, { activeChat: true });
+        return;
+      }
+
+      // 3. Saat jalur KOSONG dan slot highlight tersedia: tampil HIGHLIGHT di foreground depan gedung.
       const canSpeak =
         Boolean(effect.data?.speak) &&
         currentState?.ttsEnabled !== false &&
@@ -632,27 +642,23 @@ export function useStageDirector({ stageState, enabled = true }) {
 
       const nextWalker = {
         id: `walk-${idCounterRef.current++}`,
-        username: effect.user?.username || 'Penonton',
-        avatarUrl: effect.user?.avatarUrl || '',
+        username,
+        avatarUrl,
         text,
         spoken: canSpeak,
       };
 
-      setPrimaryWalker((prev) => {
-        if (prev) addBackgroundWalker(prev);
-        return nextWalker;
-      });
+      primaryWalkerRef.current = nextWalker;
+      setPrimaryWalker(nextWalker);
 
       if (primaryWalkerTimerRef.current) clearTimeout(primaryWalkerTimerRef.current);
       primaryWalkerTimerRef.current = setTimeout(() => {
         primaryWalkerTimerRef.current = null;
-        setPrimaryWalker((prev) => {
-          if (prev?.id === nextWalker.id) {
-            addBackgroundWalker(prev);
-            return null;
-          }
-          return prev;
-        });
+        if (primaryWalkerRef.current?.id === nextWalker.id) {
+          primaryWalkerRef.current = null;
+          setPrimaryWalker(null);
+          addBackgroundWalker(nextWalker, { activeChat: false });
+        }
       }, displayMs);
     },
     [addBackgroundWalker, addSidewalkWalker],

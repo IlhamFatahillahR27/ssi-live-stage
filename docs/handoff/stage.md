@@ -55,10 +55,12 @@ Selesai dan berhenti di **Titik Sinkron 3**.
      - Begitu akumulasi mencapai **`batchMin` (100 coin)**: langsung memicu **Big Spender** (VVIP + **Spotlight** + **Traktir 1 Batch** + konfeti), lalu counter akumulasi user tersebut dikurangi 100 (`total = total % 100`, status VVIP siklus direset) sehingga sisa berlebih tetap dihitung untuk siklus berikutnya.
      - Jika sekali kirim langsung `≥ 100` coin: langsung Big Spender dan sisa berlebih tetap dihitung (`(prev + coins) % 100`).
      - Untuk Stage (Track B), `stage:effect` `spotlight` / `tip` tidak wajib mengubah skema kontrak (`data.coins` cukup mengirim nilai yang relevan — mis. total akumulasi yang tercapai saat memicu VVIP/Big Spender agar kartu Spotlight menampilkan angka ≥20 / ≥100 dengan benar!).
-3. **Kirim `chat_walker` juga saat ada kendaraan (Disetujui Pengguna):**
-   - Di `server/engine.js` (`_handleFreeChat`), saat ini komentar bebas dibuang jika `!idle` (ada kendaraan di jalur reguler/VVIP).
-   - Pengguna meminta agar **ketika ada kendaraan pun**, komentar non-`1–3` yang lolos `chatFilter.js` & `cooldownMs` tetap dikirim sebagai `stage:effect` `chat_walker` (Stage sudah menampilkannya sebagai pejalan kaki kecil di trotoar depan bangunan tanpa highlight & tanpa TTS; lalu baru di-highlight besar di foreground ketika tidak ada kendaraan sama sekali).
-   - Untuk keamanan audio, `data.speak` boleh dikirim `false` ketika `!idle` (Stage juga sudah menahan TTS `chat_walker` saat jalur terisi).
+3. **Aturan Baru `chat_walker` di Server — Cooldown Per-User 1 Menit & Tetap Kirim Saat Ada Kendaraan (Disetujui Pengguna):**
+   - Di `server/engine.js` (`_handleFreeChat`), ubah dua perilaku berikut:
+     1. **Lepas syarat `if (!idle)`:** komentar non-`1–3` yang lolos `chatFilter.js` tetap dikirim sebagai `stage:effect` `chat_walker` **meskipun ada kendaraan di jalur** (`data.speak` boleh dikirim `false` ketika `!idle`). Stage sudah membedakan tampilannya: saat ada kendaraan tampil berjalan santai di trotoar depan gedung (tanpa highlight & tanpa TTS), sedangkan saat tidak ada kendaraan sama sekali tampil **HIGHLIGHT** besar di foreground.
+     2. **Ubah cooldown global `8 detik` menjadi cooldown per-user `60 detik` (1 menit):**
+        - Satu `userId` maksimal **1 chat random per 1 menit** (`perUserCooldownMs: 60000` — usulan tambah/ubah di `PARIS.rules.chatWalker`).
+        - **Jangan tahan user lain:** jika user A baru saja chat, lalu user B, C, D menyusul dalam 1 menit yang sama, semuanya tetap dikirim ke Stage tanpa menunggu cooldown global! Stage sudah menangani tampilan serentak untuk user B, C, D di trotoar tanpa menimpa highlight A.
 4. *(Lanjutan diskusi fitur opsional setelah sinkron, jika disetujui)*:
    - Fitur pejalan kaki dari komentar non-`1–3` saat sepi (`chat_walker`), filter judol/promosi di `/control`, dan tombol toggle TTS di panel kontrol (detail di bagian Usulan perubahan kontrak).
 
