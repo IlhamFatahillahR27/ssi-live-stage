@@ -9,9 +9,9 @@ const CHIBI_VARIANTS = [
   '/assets/chibi/body-04-walk.svg',
 ];
 
-// Rasio viewBox 120×140 sesuai spesifikasi ssi-asset-generator:
-// area kepala berada di cx=60, cy=40, r=32.
-const CHIBI_VIEWBOX = { width: 120, height: 140, headCx: 60, headCy: 40, headR: 32 };
+// Koordinat viewBox 120×140: bahu chibi berada di y=68, pusat leher di x=60.
+// Kepala bulat diameter 60 (r=30) berpusat di (60, 42) sehingga dagu (y=72) menumpu pas di kerah.
+const CHIBI_VIEWBOX = { width: 120, height: 140, headCx: 60, headCy: 42, headR: 30 };
 
 function pickChibiBody(seed) {
   const str = String(seed || 'walker');
@@ -30,33 +30,39 @@ function ChibiFigure({
   bodySeed,
 }) {
   const height = Math.round((CHIBI_VIEWBOX.height / CHIBI_VIEWBOX.width) * width);
-  const headX = (CHIBI_VIEWBOX.headCx / CHIBI_VIEWBOX.width) * width;
-  const headY = (CHIBI_VIEWBOX.headCy / CHIBI_VIEWBOX.height) * height;
   const avatarSize = Math.round(((CHIBI_VIEWBOX.headR * 2) / CHIBI_VIEWBOX.width) * width);
+  // Gunakan posisi pixel eksak (tanpa double translate Tailwind + inline transform) agar kepala 100% sinkron.
+  const avatarLeft = Math.round(
+    ((CHIBI_VIEWBOX.headCx - CHIBI_VIEWBOX.headR) / CHIBI_VIEWBOX.width) * width,
+  );
+  const avatarTop = Math.round(
+    ((CHIBI_VIEWBOX.headCy - CHIBI_VIEWBOX.headR) / CHIBI_VIEWBOX.height) * height,
+  );
   const bodySrc = pickChibiBody(bodySeed || username);
 
   return (
     <div
-      className="relative select-none"
-      style={{
-        width,
-        height,
-        transform: facing === 'left' ? 'scaleX(-1)' : undefined,
-      }}
+      className="relative shrink-0 select-none"
+      style={{ width, height }}
     >
       <img
         src={bodySrc}
         alt={`Pejalan kaki ${username}`}
-        className="h-full w-full object-contain drop-shadow-[0_10px_14px_rgba(0,0,0,0.45)]"
+        className="block h-full w-full drop-shadow-[0_12px_16px_rgba(0,0,0,0.48)]"
+        style={{
+          transform: facing === 'left' ? 'scaleX(-1)' : undefined,
+        }}
         draggable={false}
       />
-      {/* Foto profil bulat tepat di slot kepala chibi (tidak ikut dibalik saat jalan ke kiri) */}
+
+      {/* Foto profil bulat tepat menumpu di leher chibi (cx=60 simetris untuk kiri maupun kanan) */}
       <div
-        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+        className="pointer-events-none absolute z-10"
         style={{
-          left: headX,
-          top: headY,
-          transform: facing === 'left' ? 'translate(-50%, -50%) scaleX(-1)' : 'translate(-50%, -50%)',
+          left: avatarLeft,
+          top: avatarTop,
+          width: avatarSize,
+          height: avatarSize,
         }}
       >
         <CharacterAvatar
@@ -71,10 +77,10 @@ function ChibiFigure({
 }
 
 /**
- * Lapisan pejalan kaki dari komentar non-`1–3` (`chat_walker`) saat jalur parkir sedang sepi.
- * - Pejalan kaki utama berjalan sambil melihat HP dengan bubble chat (maks 45 karakter).
- * - Pejalan kaki latar berjalan transparan & sedikit blur di trotoar belakang.
- * - Otomatis menghilang begitu ada kendaraan masuk ke jalur reguler atau VVIP.
+ * Lapisan pejalan kaki dari komentar non-`1–3` (`chat_walker`) saat mode Fokus Depan Gedung
+ * (ketika jalur parkir kosong, kamera menampilkan fasad penuh Ruko / Kampus / Rumah Sakit).
+ * - Pejalan kaki utama berjalan di trotoar/halaman depan sambil melihat HP dengan bubble chat.
+ * - Pejalan kaki latar berjalan transparan + blur ringan di trotoar dekat pintu gedung.
  */
 export default function ChatWalkerLayer({
   primaryWalker = null,
@@ -85,10 +91,10 @@ export default function ChatWalkerLayer({
 
   return (
     <div
-      className="pointer-events-none absolute inset-0 z-[23] overflow-hidden select-none"
+      className="pointer-events-none absolute inset-0 z-[36] overflow-hidden select-none"
       data-chat-walker-layer={isIdle && primaryWalker ? 'active' : 'idle'}
     >
-      {/* Pejalan kaki latar di trotoar belakang (transparan + blur ringan) */}
+      {/* Pejalan kaki latar di trotoar depan bangunan (y trotoar ~770px pada latar penuh 1080×1280) */}
       <AnimatePresence>
         {isIdle &&
           backgroundWalkers.map((walker, idx) => {
@@ -97,27 +103,27 @@ export default function ChatWalkerLayer({
               <motion.div
                 key={walker.id}
                 initial={{
-                  left: goingRight ? -90 : 1120,
+                  left: goingRight ? -110 : 1140,
                   opacity: 0,
                 }}
                 animate={{
-                  left: goingRight ? 1120 : -90,
-                  opacity: 0.46,
+                  left: goingRight ? 1140 : -110,
+                  opacity: 0.5,
                 }}
                 exit={{ opacity: 0, transition: { duration: 0.25 } }}
                 transition={{
-                  left: { duration: 9.5 + (idx % 3) * 1.4, ease: 'linear' },
+                  left: { duration: 10 + (idx % 3) * 1.4, ease: 'linear' },
                   opacity: { duration: 0.5 },
                 }}
                 className="absolute blur-[0.8px]"
-                style={{ top: 356 + (idx % 2) * 10 }}
+                style={{ top: 676 + (idx % 2) * 10 }}
                 data-bg-walker="true"
               >
                 <div className="animate-walker-bob">
                   <ChibiFigure
                     username={walker.username}
                     avatarUrl={walker.avatarUrl}
-                    width={78}
+                    width={96}
                     facing={goingRight ? 'right' : 'left'}
                     bodySeed={walker.id}
                   />
@@ -127,17 +133,17 @@ export default function ChatWalkerLayer({
           })}
       </AnimatePresence>
 
-      {/* Pejalan kaki utama di depan (kiri-tengah jalan kosong, tidak terhalang Pos Parkir) */}
+      {/* Pejalan kaki utama berjalan melintasi depan Ruko / Kampus / Rumah Sakit */}
       <AnimatePresence mode="wait">
         {isIdle && primaryWalker && (
           <motion.div
             key={primaryWalker.id}
-            initial={{ left: -120, opacity: 0 }}
+            initial={{ left: -140, opacity: 0 }}
             animate={{
-              left: [60, 290, 440],
+              left: [80, 370, 660],
               opacity: [0, 1, 1, 1, 0],
             }}
-            exit={{ opacity: 0, x: 40, transition: { duration: 0.25 } }}
+            exit={{ opacity: 0, y: 20, transition: { duration: 0.24 } }}
             transition={{
               left: { duration: displaySec, ease: 'easeInOut' },
               opacity: {
@@ -146,21 +152,21 @@ export default function ChatWalkerLayer({
                 ease: 'linear',
               },
             }}
-            className="absolute z-[34]"
-            style={{ top: 820 }}
+            className="absolute z-[38]"
+            style={{ top: 738 }}
             data-primary-walker="true"
           >
             <div className="relative flex flex-col items-center">
               {/* Bubble Chat Komentar Bebas (maks 45 karakter) */}
               <motion.div
-                initial={{ opacity: 0, y: 12, scale: 0.86 }}
+                initial={{ opacity: 0, y: 12, scale: 0.88 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 24, delay: 0.08 }}
-                className="relative mb-3 max-w-[340px] rounded-2xl border-[3px] border-[#FAF50A] bg-[#121923]/95 px-4 py-2.5 text-left shadow-[0_14px_30px_rgba(0,0,0,0.62)]"
+                className="relative mb-3 w-[340px] max-w-[360px] rounded-2xl border-[3px] border-[#FAF50A] bg-[#121923]/95 px-4 py-2.5 text-left shadow-[0_14px_30px_rgba(0,0,0,0.65)]"
                 data-walker-bubble="true"
               >
                 <div className="mb-1 flex items-center justify-between gap-2">
-                  <span className="truncate text-[13px] font-black text-[#FAF50A]">
+                  <span className="truncate text-[14px] font-black text-[#FAF50A]">
                     @{primaryWalker.username}
                   </span>
                   {primaryWalker.spoken && (
@@ -169,10 +175,10 @@ export default function ChatWalkerLayer({
                     </span>
                   )}
                 </div>
-                <p className="text-[17px] font-extrabold leading-snug text-white break-words">
+                <p className="text-[18px] font-extrabold leading-snug text-white break-words">
                   “{primaryWalker.text}”
                 </p>
-                {/* Ekor bubble mengarah ke pejalan kaki */}
+                {/* Ekor bubble mengarah ke kepala pejalan kaki */}
                 <div className="absolute -bottom-2.5 left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 border-b-[3px] border-r-[3px] border-[#FAF50A] bg-[#121923]" />
               </motion.div>
 
@@ -181,14 +187,14 @@ export default function ChatWalkerLayer({
                 <ChibiFigure
                   username={primaryWalker.username}
                   avatarUrl={primaryWalker.avatarUrl}
-                  width={168}
+                  width={192}
                   facing="right"
                   bodySeed={primaryWalker.username}
                 />
               </div>
 
               {/* Label nama di bawah kaki */}
-              <div className="mt-1 rounded-full border border-white/30 bg-[#141A22]/92 px-3 py-0.5 text-[14px] font-extrabold text-white shadow-md">
+              <div className="mt-1 rounded-full border border-white/30 bg-[#141A22]/92 px-3.5 py-0.5 text-[15px] font-extrabold text-white shadow-md">
                 {primaryWalker.username}
               </div>
             </div>
