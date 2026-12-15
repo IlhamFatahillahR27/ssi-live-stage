@@ -150,11 +150,44 @@ Implementasi di Track A (`npm test --prefix server`: 137 test; panel di `/contro
   - **Jeda chat bebas bisa diatur di `/control`** (dropdown "Jeda chat bebas per user": tanpa batas, 15/30 dtk, 1/2/5 menit). Kontrak baru: state `chatCooldownSec` (0–600, default 60 dari `perUserCooldownMs`) dan override `set_chat_cooldown` (`value` = detik bulat). Nilai di luar rentang diabaikan. Komentar menu `1`–`3` tidak terkena jeda ini. Stage tidak perlu berubah.
   - Uji: `node --test server/*.test.js` (tes baru di `queueManager.test.js` dan `engineEvents.test.js`).
 
+## Tahap 4 bagian A: Stress Test (berjalan)
+
+Branch: `SSI-tahap4-stress-test-dan-siaran-perdana` (dari `SSI-1291-event-fever-idle-dan-tema`).
+
+- **`scripts/loadtest.js`**: simulasi beban. Berperan sebagai panel kontrol (mengirim `control:simulate`) dan stage tiruan (menerima `state:update`/`stage:effect`), jadi beban sama dengan siaran sungguhan. Bisa mengarah ke server lokal maupun subdomain online lewat `--url`.
+  - `node scripts/loadtest.js burst [--url ...] [--stages N]`: 300 komentar, 100 gift beruntun, 2000 like, 1000 event campuran tanpa jeda. Mencetak jumlah state/effect, selang antar `state:update`, alert, dan perubahan memori server.
+  - `node scripts/loadtest.js soak --hours 4 [--rate 5] [--sample 60] [--url ...]`: event acak (like 40%, komentar 40%, follow 10%, share 5%, gift 5%) selama durasi tertentu, cetak memori server tiap sampel, lalu vonis LULUS/TIDAK LULUS (tidak ada socket putus dan heap tidak naik >25% setelah pemanasan). Exit code 1 jika tidak lulus.
+- **`GET /api/health`** kini menambah `uptimeSec` dan `memory: { rssMB, heapUsedMB }`. `ok: true` tetap ada.
+- Hasil awal di mesin pengembangan (server lokal): burst 3400 event tanpa socket putus, rss stabil 70-74 MB; soak 2 menit heap datar 22 MB.
+- Soak 4 jam: lihat bagian "Hasil" di bawah setelah selesai.
+
 ## Butuh dari track lain
 
-- **Track B (agy)**: baca `fever.active` untuk efek Palang Kilat, `isNpc` untuk tanda bot, `muted`/`ttsEnabled`/`chatTtsEnabled` dari state, dan `chat_walker` untuk pejalan kaki. NPC tidak punya effect `join`.
-- **Track B (agy)**: `git merge main` untuk mengambil kontrak baru. File Track B di folder ini masih belum di-commit (bukan dari saya).
+**Track B (agy), Tahap 4, urutan kerja:**
+
+1. `git switch SSI-tahap4-stress-test-dan-siaran-perdana` (atau `git merge` branch itu ke `track/stage`), supaya `scripts/loadtest.js` dan `/api/health` baru tersedia.
+2. **Uji 30 fps dan memori browser dengan beban sungguhan, bukan mock.** Jalankan server (`npm run dev`), buka `/stage` (tanpa `?mock=1`) di Chrome, lalu di terminal lain jalankan `node scripts/loadtest.js burst`. Pantau lewat DevTools Performance dan Memory. Ulangi dengan `soak --minutes 30 --rate 8`. Target: minimal 30 fps di puncak beban, tidak ada kenaikan memori terus-menerus (heap Chrome setelah GC kembali ke kisaran awal).
+3. **Overlay debug opsional** (`/stage?debug=1`): fps, `performance.memory.usedJSHeapSize`, jumlah effect aktif, panjang antrean TTS/SFX. Membantu operator saat gladi. Boleh dibuat atau dilewati.
+4. **Batas dan pembersihan (kemungkinan sumber lag/kebocoran saat banjir event):**
+   - Antrean TTS dan SFX diberi batas. Saat banjir, buang yang tertua atau yang prioritas rendah, jangan menumpuk tanpa batas.
+   - Effect visual (`chat_walker`, `join`, `tip`, toast follow/share) punya batas jumlah yang tampil bersamaan dan dibersihkan dari state setelah selesai.
+   - Semua `setTimeout`/`setInterval`, `requestAnimationFrame`, listener socket, dan node `Audio`/`AudioContext` dibersihkan saat komponen unmount atau effect selesai.
+   - Gambar avatar tidak dimuat ulang tiap render. Tidak ada `console.log` di jalur panas.
+5. **Perilaku saat socket putus dan tersambung lagi** (server restart, jaringan putus): stage tetap tampil dan pulih sendiri dari `state:update` yang dikirim saat tersambung. Tidak ada effect ganda atau suara tertinggal.
+6. **Siap di subdomain online (HTTPS):** socket cukup `io({ auth: { role } })` ke origin yang sama (jangan hard-code `localhost`), semua path aset relatif, dan tombol "Klik sekali untuk aktifkan suara" tetap berfungsi di halaman HTTPS. Uji lewat `npm start` (bukan Vite) karena produksi disajikan dari `client/dist`.
+7. Ringkas hasil dan angka ukur (fps, memori awal/akhir) di `docs/handoff/stage.md` dan centang barisnya di roadmap. Berhenti di titik sinkron Tahap 4.
+
+**Pengguna / lingkungan online (SSI):**
+
+- Server online menjalankan server Node di balik reverse proxy (HTTPS + WebSocket untuk `/socket.io`). TikTok LIVE Studio menangkap `/stage` lewat window capture di PC siaran, jadi beban render tetap di PC siaran.
+- Uji `node scripts/probe-tiktok.js <akun>` **dari server SSI**. IP datacenter bisa dibatasi TikTok, dan itu tidak terlihat dari uji di laptop.
+- Panel kontrol belum punya login. Lihat usulan di bawah sebelum membuka subdomain ke internet.
 
 ## Usulan perubahan kontrak
 
-- Tidak ada.
+**Pengamanan `/control` untuk server online (butuh persetujuan pengguna, belum dikerjakan):**
+
+- Masalah: peran socket ditentukan klien sendiri (`auth.role`). Siapa pun yang tahu URL subdomain bisa mengaku `control`, lalu menjalankan Clear Queue, memutus TikTok, atau membaca alert. Server sekarang hanya aman karena default `SERVER_HOST=127.0.0.1`.
+- Usulan: variabel `CONTROL_TOKEN` di `.env`. Server menolak socket `role: 'control'` yang `auth.token`-nya tidak cocok. Halaman `/control` meminta token sekali (disimpan di `localStorage`). `stage` tetap tanpa token karena hanya menerima data.
+- Dampak kontrak: `.env.example` (variabel baru `CONTROL_TOKEN`, dan `SERVER_HOST=0.0.0.0` di balik proxy) dan bentuk `auth` socket menjadi `{ role, token? }`. Track B tidak terdampak (`stage` tidak memakai token). File lain milik Track A.
+- Alternatif tanpa ubah kode: Basic Auth di reverse proxy untuk `/control`, tetapi `/socket.io` dipakai bersama stage sehingga tidak bisa dipisah dengan aman. Token lebih kuat.
