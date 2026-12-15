@@ -368,6 +368,66 @@ describe('QueueManager', () => {
     });
   });
 
+  describe('akumulasi gift per user dalam satu sesi', () => {
+    const kinds = (effects) => effects.map((effect) => effect.type);
+    const spotlightCoins = (effects) => effects.find((effect) => effect.type === 'spotlight')?.data.coins;
+
+    it('gift kecil bertahap tetap tip sampai akumulasi mencapai 20, lalu naik ke VVIP', () => {
+      for (let n = 0; n < 19; n += 1) assert.ok(!kinds(queue.gift(user(1), 1)).includes('spotlight'));
+      assert.equal(spotlightCoins(queue.gift(user(1), 1)), 20);
+    });
+
+    it('user yang antre di belakang pindah ke jalur VVIP saat akumulasi mencapai 20', () => {
+      joinMany(2);
+      queue.gift(user(2), 10);
+      assert.equal(queue.find('u2').lane.name, LANES.REGULAR);
+      assert.equal(spotlightCoins(queue.gift(user(2), 10)), 20);
+      assert.equal(queue.find('u2').lane.name, LANES.VVIP);
+    });
+
+    it('VVIP hanya sekali per siklus, gift kecil berikutnya tetap tip dan menambah akumulasi', () => {
+      queue.gift(user(1), 15);
+      assert.equal(spotlightCoins(queue.gift(user(1), 10)), 25);
+      assert.deepEqual(kinds(queue.gift(user(1), 5)), ['tip']);
+      assert.equal(queue.giftTotals.get('u1').total, 30);
+    });
+
+    it('akumulasi mencapai 100: Big Spender dengan total tercapai, sisa dibawa ke siklus berikutnya', () => {
+      joinMany(2);
+      queue.gift(user(9), 60);
+      const effects = queue.gift(user(9), 50);
+      assert.equal(spotlightCoins(effects), 110);
+      assert.ok(kinds(effects).includes('batch_treat'));
+      assert.deepEqual(queue.giftTotals.get('u9'), { total: 10, vvip: false });
+    });
+
+    it('sekali kirim 100+ langsung Big Spender dan sisa berlebih dihitung', () => {
+      queue.gift(user(1), 5);
+      const effects = queue.gift(user(1), 250);
+      assert.equal(spotlightCoins(effects), 255);
+      assert.deepEqual(queue.giftTotals.get('u1'), { total: 55, vvip: false });
+    });
+
+    it('status VVIP direset setelah Big Spender, siklus berikutnya naik VVIP lagi', () => {
+      queue.gift(user(1), 100);
+      assert.deepEqual(kinds(queue.gift(user(1), 5)), ['tip']);
+      assert.equal(spotlightCoins(queue.gift(user(1), 15)), 20);
+    });
+
+    it('satu gift 20+ selalu spotlight walau siklus sudah VVIP', () => {
+      queue.gift(user(1), 30);
+      assert.equal(spotlightCoins(queue.gift(user(1), 25)), 55);
+    });
+
+    it('akumulasi terpisah per user dan dikosongkan oleh resetGifts', () => {
+      queue.gift(user(1), 15);
+      assert.deepEqual(kinds(queue.gift(user(2), 15)), ['join', 'tip']);
+      queue.resetGifts();
+      assert.deepEqual(kinds(queue.gift(user(1), 15)), ['tip']);
+      assert.equal(queue.giftTotals.get('u1').total, 15);
+    });
+  });
+
   describe('clear dan dispose', () => {
     it('clear mengosongkan semua jalur dan menghentikan timer', () => {
       joinMany(3);

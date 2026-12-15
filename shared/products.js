@@ -21,11 +21,16 @@ export const PARIS = {
     [THEMES.RUKO]: {
       label: 'Ruko',
       background: '/assets/backgrounds/paris/ruko.webp',
-      // Draf. Dilengkapi menjadi minimal 8 variasi di Tahap 3.
+      // Minimal 8 variasi per tema, dibacakan bergilir saat idle.
       announcements: [
         'Mampir parkir di ruko kami, yuk! Ketik satu untuk motor, dua untuk mobil, tiga untuk bus.',
         'Gerbang keluar lagi lengang. Siapa mau lewat duluan?',
         'Habis belanja di ruko? Ketik angka kendaraanmu, langsung kami antar ke gerbang.',
+        'Sistem parkir PARIS siap melayani 24 jam! Ketik 1, 2, atau 3 di komentar sekarang.',
+        'Tap-tap layar untuk isi Palang Kilat! Penuh 500 like, semua palang melaju super cepat.',
+        'Mau bebas antre lewat Jalur VVIP? Kirim gift minimal 20 koin dan langsung jadi prioritas!',
+        'Bayar parkir makin praktis dengan QRIS dan E-Money di gerbang otomatis PARIS.',
+        'Ruko ramai, parkir tetap rapi dan tertib bersama PARIS dari Solusi Sistem Informasi.',
       ],
     },
     [THEMES.KAMPUS]: {
@@ -35,6 +40,11 @@ export const PARIS = {
         'Kuliah sudah selesai! Ketik satu untuk motor, dua untuk mobil, tiga untuk bus.',
         'Parkiran kampus siap melayani. Siapa yang mau pulang duluan?',
         'Jangan lupa pulang, ya. Ketik angka kendaraanmu sekarang.',
+        'Habis nongkrong di kantin atau perpustakaan? Yuk keluar bareng, ketik 1, 2, atau 3!',
+        'Ayo teman-teman mahasiswa, tap like bareng supaya Palang Kilat kampus aktif!',
+        'Lagi buru-buru kejar jadwal berikutnya? Pakai Jalur VVIP dengan gift 20 koin biar bebas antre!',
+        'Keluar parkiran kampus makin cepat tanpa antre panjang, cukup scan QRIS atau tap E-Money.',
+        'Parkiran kampus modern, rapi, dan anti macet dengan sistem parkir PARIS.',
       ],
     },
     [THEMES.RUMAH_SAKIT]: {
@@ -44,6 +54,11 @@ export const PARIS = {
         'Selamat datang. Ketik satu untuk motor, dua untuk mobil, tiga untuk bus.',
         'Semoga lekas sembuh. Gerbang keluar siap melayani dengan tenang.',
         'Silakan ketik angka kendaraan Anda untuk keluar parkir.',
+        'Mohon menjaga ketenangan area rumah sakit dan tidak membunyikan klakson.',
+        'Terima kasih telah berkunjung. Ketik angka kendaraan Anda, palang siap dibuka dengan nyaman.',
+        'Pembayaran non-tunai QRIS dan E-Money tersedia untuk mempercepat akses keluar rumah sakit.',
+        'Bantu aktifkan Palang Kilat dengan tap like agar arus keluar parkir semakin lancar.',
+        'Semoga Anda dan keluarga selalu diberi kesehatan. Hati-hati di perjalanan pulang.',
       ],
     },
   },
@@ -82,8 +97,10 @@ export const PARIS = {
     fever: { durationMs: 20000, serviceMultiplier: 0.4 },
     idle: { afterMs: 30000, npcEveryMs: 12000, announcementEveryMs: 45000 },
     spotlightMs: 5000,
-    // Pejalan kaki dari komentar bebas saat jalur sepi. Teks dipotong ke maxLength karakter.
-    chatWalker: { maxLength: 45, cooldownMs: 8000, displayMs: 6000, maxBackgroundWalkers: 3 },
+    // Pejalan kaki dari komentar bebas. Teks dipotong ke maxLength karakter. Satu user maksimal satu
+    // pejalan kaki per perUserCooldownMs; user lain tidak ditahan. cooldownMs hanya untuk alert
+    // suspicious_chat per user.
+    chatWalker: { maxLength: 45, cooldownMs: 8000, perUserCooldownMs: 60000, displayMs: 6000, maxBackgroundWalkers: 3 },
     // Alert operator jika total antrean melebihi angka ini.
     queueOverload: 50,
     usernameMaxLength: 15,

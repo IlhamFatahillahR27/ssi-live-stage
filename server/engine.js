@@ -64,7 +64,7 @@ export class Engine {
     this.chatTtsEnabled = false;
     // Blacklist sesi (userId). Tidak tampil di stage, tidak dibacakan. Hilang saat server restart.
     this.blocked = new Set();
-    this.lastWalkerAt = -Infinity;
+    this.walkerAt = new Map();
     // userId -> waktu alert suspicious_chat terakhir, supaya spam tidak membanjiri panel.
     this.flaggedAt = new Map();
     // Fever Mode "Palang Kilat". `likes` penuh (= target) selama fever aktif.
@@ -165,8 +165,11 @@ export class Engine {
       await this.tiktok.connect(''); // service mengirim alert username kosong
       return;
     }
-    // Sambungan baru = sesi siaran baru: sambutan follow dihitung dari awal.
-    if (this.tiktok.status === CONNECTION.DISCONNECTED) this.followed.clear();
+    // Sambungan baru = sesi siaran baru: sambutan follow dan akumulasi gift dihitung dari awal.
+    if (this.tiktok.status === CONNECTION.DISCONNECTED) {
+      this.followed.clear();
+      this.queue.resetGifts();
+    }
     this.eventLog?.start(this.setup.username);
     await this.tiktok.connect(this.setup.username);
     // Gagal fatal (akun tidak live, username salah): tidak ada sesi, file log ditutup.
@@ -249,12 +252,12 @@ export class Engine {
 
   /**
    * Komentar non-menu: promosi/judol/kasar diteruskan ke operator, sisanya jadi pejalan kaki
-   * hanya saat kedua jalur kosong dan jeda `cooldownMs` terlewati.
+   * (juga saat ada kendaraan, tanpa TTS), maksimal satu per user per `perUserCooldownMs`.
    */
   _handleFreeChat(event) {
     const userId = String(event.userId);
     if (this.blocked.has(userId)) return;
-    const { maxLength, cooldownMs } = this.product.rules.chatWalker;
+    const { maxLength, cooldownMs, perUserCooldownMs } = this.product.rules.chatWalker;
     const result = analyzeChat(event.value, maxLength);
     if (result.verdict === 'empty') return;
 
@@ -266,14 +269,17 @@ export class Engine {
       return;
     }
 
+    if (now - (this.walkerAt.get(userId) ?? -Infinity) < perUserCooldownMs) return;
+    this.walkerAt.delete(userId);
+    this.walkerAt.set(userId, now);
+    if (this.walkerAt.size > FLAGGED_TRACK_LIMIT) this.walkerAt.delete(this.walkerAt.keys().next().value);
+    // `speak` mati saat ada kendaraan: stage hanya membacakan pejalan kaki saat kedua jalur kosong.
     const idle = Object.values(this.queue.lanes).every((lane) => lane.entries.length === 0);
-    if (!idle || now - this.lastWalkerAt < cooldownMs) return;
-    this.lastWalkerAt = now;
     this._send([
       {
         type: EFFECTS.CHAT_WALKER,
         user: effectUser(this._cleanUser(event, { username })),
-        data: { text: result.text, speak: result.speak && this.ttsEnabled && this.chatTtsEnabled },
+        data: { text: result.text, speak: idle && result.speak && this.ttsEnabled && this.chatTtsEnabled },
       },
     ]);
   }

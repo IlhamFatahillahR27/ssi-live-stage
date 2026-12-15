@@ -36,6 +36,8 @@ Dinapos dan Medieva dikerjakan setelah v1. Arsitektur tetap modular supaya penam
 
 Nilai combo dihitung dari total coin saat combo selesai (`coin per gift × jumlah`).
 
+Coin dari satu user diakumulasi selama satu sesi live, berjenjang per siklus 100 coin: akumulasi mencapai 20 memicu VVIP (sekali per siklus), mencapai 100 memicu Big Spender lalu akumulasi menjadi `total % 100`. `spotlight.data.coins` berisi total akumulasi yang tercapai.
+
 ### 2.3 Event Global
 
 | Event | Efek |
@@ -254,7 +256,7 @@ Bentuk umum: `{ "type": "...", "user": { "username", "avatarUrl" }, "data": {} }
 | `announcement` | `{ text }` (tanpa `user`) |
 | `chat_walker` | `{ text, speak }`. `text` maksimal `rules.chatWalker.maxLength` karakter, sudah disaring. `speak: true` jika lolos filter ketat dan boleh dibacakan TTS (jika `ttsEnabled` dan `chatTtsEnabled`). |
 
-Komentar bebas (bukan `1`/`2`/`3`) hanya menjadi `chat_walker` saat kedua jalur kosong, dibatasi `rules.chatWalker.cooldownMs`. Komentar yang terdeteksi promosi/judol tidak pernah menjadi `chat_walker`; operator menerimanya lewat `alert:operator` `suspicious_chat`. User yang di-`block_user` tidak muncul di stage dan tidak dibacakan (sampai server restart).
+Komentar bebas (bukan `1`/`2`/`3`) menjadi `chat_walker` (juga saat ada kendaraan, `speak` false), dibatasi per user `rules.chatWalker.perUserCooldownMs`. Komentar yang terdeteksi promosi/judol tidak pernah menjadi `chat_walker`; operator menerimanya lewat `alert:operator` `suspicious_chat`. User yang di-`block_user` tidak muncul di stage dan tidak dibacakan (sampai server restart).
 
 ### 5.4 HTTP
 

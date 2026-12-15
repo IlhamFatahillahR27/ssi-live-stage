@@ -50,8 +50,12 @@ describe('Engine', () => {
     engine.handleEvent(tiktokEvent({ userId: 'tt-3', value: '4' }));
     engine.dispose();
 
-    assert.equal(effects.length, 1);
-    assert.equal(effects[0].data.vehicle, 'mobil');
+    // 'halo' dan '4' bukan perintah menu: tidak masuk antrean, hanya jadi pejalan kaki.
+    const joins = effects.filter((effect) => effect.type === 'join');
+    assert.equal(joins.length, 1);
+    assert.equal(joins[0].data.vehicle, 'mobil');
+    assert.deepEqual(effects.filter((effect) => effect.type === 'chat_walker').map((effect) => effect.data.text), ['halo', '4']);
+    assert.equal(engine.getState().lanes.regular.visible.length, 1);
   });
 
   it('username disaring sebelum masuk state dan effect', () => {
@@ -148,7 +152,7 @@ describe('Engine', () => {
     engine.handleTikTokEvent(tiktokEvent({ userId: 'tt-4', type: 'like', value: 5 }));
     engine.dispose();
 
-    assert.equal(effects.length, 1);
+    assert.equal(effects.filter((effect) => effect.type === 'join').length, 1);
     assert.deepEqual(logged.map((event) => event.type), ['comment', 'like']);
   });
 

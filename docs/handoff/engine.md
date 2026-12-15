@@ -132,9 +132,9 @@ Commit `4f91a5b` di `main` (sudah di-merge ke branch ini). Berubah: `shared/even
 Implementasi di Track A (`npm test --prefix server`: 137 test; panel di `/control`):
 
 - **`chat_walker`**: komentar selain `1/2/3` menjadi `{ type: 'chat_walker', user, data: { text, speak } }`.
-  - Hanya jika **kedua jalur kosong** (reguler dan VVIP), dan jeda `PARIS.rules.chatWalker.cooldownMs` (8 dtk) sejak pejalan kaki sebelumnya. Selain itu komentar dibuang, stage tidak perlu menyembunyikan apa pun.
+  - Dikirim juga saat ada kendaraan di jalur (`data.speak` selalu `false` saat itu; stage menampilkannya di trotoar tanpa TTS). Dibatasi per user: satu `userId` maksimal satu pejalan kaki per `PARIS.rules.chatWalker.perUserCooldownMs` (60 dtk). User lain tidak ditahan.
   - `text` sudah disaring dan dipotong ke `maxLength` (45). `user.avatarUrl` lewat `/api/avatar` seperti biasa.
-  - `speak: true` hanya jika teks lolos filter ketat (huruf/angka/tanda baca dasar, tanpa spam huruf, maksimal 4 angka) **dan** `ttsEnabled` **dan** `chatTtsEnabled` aktif saat effect dikirim. Stage boleh memeriksa ulang dari state.
+  - `speak: true` hanya jika teks lolos filter ketat (huruf/angka/tanda baca dasar, tanpa spam huruf, maksimal 4 angka) **dan** kedua jalur kosong **dan** `ttsEnabled` **dan** `chatTtsEnabled` aktif saat effect dikirim. Stage boleh memeriksa ulang dari state.
   - Komentar bebas tidak dihitung sebagai interaksi idle (NPC tetap muncul) dan tidak ditulis ke log event.
   - `displayMs` dan `maxBackgroundWalkers` dipakai stage; server tidak memakainya.
 - **`ttsEnabled` / `chatTtsEnabled`** di `state:update`. Default `ttsEnabled: true`, `chatTtsEnabled: false` (opt-in, karena teks bebas dibacakan ke siaran). Diubah lewat `set_tts` dan `set_chat_tts` (nilai harus boolean).
@@ -143,9 +143,14 @@ Implementasi di Track A (`npm test --prefix server`: 137 test; panel di `/contro
 - **`block_user`** (`value`: `userId`): user dikeluarkan dari antrean (jika ada, yang di belakangnya maju) dan semua event berikutnya darinya diabaikan (komentar, gift, follow, share, chat bebas). Like tetap dihitung ke fever. Blacklist hanya di memori server, hilang saat restart, maksimal 5000 user.
 - **Panel kontrol**: toggle TTS dan TTS chat bebas, kartu "Komentar Mencurigakan" (Block di Stage, Copy Username), tombol uji "Chat bebas" dan "Chat judol (uji filter)" di Simulasi.
 
+- **Tindak lanjut permintaan Track B (disetujui pengguna):**
+  - **Pengumuman:** 8 teks per tema dari `docs/handoff/stage.md` sudah masuk ke `PARIS.themes.*.announcements` (`shared/products.js`).
+  - **Akumulasi gift per user (Opsi 1)**, di `QueueManager.gift`: coin diakumulasi per `userId` selama satu sesi (reset saat `connectTikTok` memulai sesi baru, maksimal 5000 user). Akumulasi 1–19 tetap `tip`. Begitu mencapai `vvipMin` (20) sekali per siklus: VVIP + `spotlight` (+ traktir kendaraan di depannya). Satu gift ≥20 selalu `spotlight`. Mencapai `batchMin` (100): Big Spender (`spotlight` + `batch_treat`), akumulasi jadi `total % 100`, status VVIP siklus direset. `spotlight.data.coins` berisi total akumulasi yang tercapai (bukan coin gift terakhir). `tip.data.coins` tetap coin gift itu saja.
+  - **`chat_walker`**: dikirim juga saat ada kendaraan (`speak: false`), dibatasi per user `chatWalker.perUserCooldownMs` (60 dtk). User lain tidak ditahan.
+  - Uji: `node --test server/*.test.js` (tes baru di `queueManager.test.js` dan `engineEvents.test.js`).
+
 ## Butuh dari track lain
 
-- **Track B (agy)**: draf teks `announcement` minimal 8 variasi per tema (Ruko, Kampus, Rumah Sakit) di `docs/handoff/stage.md`. Saat ini tiap tema baru punya 3 teks di `shared/products.js`; rotasi tetap jalan, hanya cepat berulang. Saya memasukkannya saat sinkron.
 - **Track B (agy)**: baca `fever.active` untuk efek Palang Kilat, `isNpc` untuk tanda bot, `muted`/`ttsEnabled`/`chatTtsEnabled` dari state, dan `chat_walker` untuk pejalan kaki. NPC tidak punya effect `join`.
 - **Track B (agy)**: `git merge main` untuk mengambil kontrak baru. File Track B di folder ini masih belum di-commit (bukan dari saya).
 

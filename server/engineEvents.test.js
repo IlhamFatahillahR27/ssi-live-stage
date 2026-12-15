@@ -37,6 +37,7 @@ class FakeClock {
 }
 
 const { likeTarget, fever, idle, queueOverload, chatWalker } = PARIS.rules;
+const walkerCooldown = chatWalker.perUserCooldownMs;
 const types = (effects) => effects.map((effect) => effect.type);
 
 describe('Engine: event global, idle, dan alert', () => {
@@ -83,6 +84,29 @@ describe('Engine: event global, idle, dan alert', () => {
       await engine.connectTikTok();
       engine.handleEvent(viewer(1, 'follow'));
       assert.equal(effects.length, 2);
+    });
+
+    it('sambungan baru mengosongkan akumulasi gift', async () => {
+      engine.dispose();
+      engine = new Engine({
+        emitEffect: (effect) => effects.push(effect),
+        queueOptions: { schedule: clock.schedule, cancel: clock.cancel, now: clock.now, random: () => 0 },
+        createTikTok: () => ({ status: 'disconnected', connect: async () => {}, disconnect: async () => {} }),
+      });
+      engine.applySetup({ username: 'akun_uji' });
+      engine.handleEvent(viewer(1, 'gift', 15));
+      await engine.connectTikTok();
+      engine.handleEvent(viewer(1, 'gift', 15));
+      assert.deepEqual(types(effects), ['join', 'tip', 'tip']);
+    });
+  });
+
+  describe('teks pengumuman', () => {
+    it('setiap tema punya minimal 8 variasi unik', () => {
+      for (const theme of Object.values(PARIS.themes)) {
+        assert.ok(theme.announcements.length >= 8, theme.label);
+        assert.equal(new Set(theme.announcements).size, theme.announcements.length, theme.label);
+      }
     });
   });
 
@@ -277,35 +301,45 @@ describe('Engine: event global, idle, dan alert', () => {
       chat(1, 'Halo semuanya');
       assert.equal(walkers().at(-1).data.speak, true);
 
-      clock.advance(chatWalker.cooldownMs);
       chat(2, 'haaaaaaai'); // spam huruf: tampil, tapi tidak dibacakan
       assert.equal(walkers().at(-1).data.speak, false);
 
-      clock.advance(chatWalker.cooldownMs);
       engine.override({ action: 'set_tts', value: false });
       chat(3, 'Halo lagi');
       assert.equal(walkers().at(-1).data.speak, false);
     });
 
-    it('teks dipotong ke batas dan dibatasi cooldown', () => {
+    it('teks dipotong ke batas', () => {
       chat(1, 'ini komentar panjang sekali sampai lewat batas karakter di stage');
       assert.ok(Array.from(walkers()[0].data.text).length <= chatWalker.maxLength);
-      chat(2, 'komentar kedua terlalu cepat');
-      assert.equal(walkers().length, 1);
-      clock.advance(chatWalker.cooldownMs);
-      chat(2, 'komentar kedua sekarang boleh');
-      assert.equal(walkers().length, 2);
     });
 
-    it('tidak ada pejalan kaki saat ada kendaraan di salah satu jalur', () => {
+    it('cooldown per user: user yang sama menunggu, user lain tidak ditahan', () => {
+      chat(1, 'komentar pertama');
+      chat(2, 'user lain langsung lolos');
+      chat(3, 'user ketiga juga');
+      chat(1, 'user pertama terlalu cepat');
+      assert.deepEqual(walkers().map((w) => w.user.username), ['viewer1', 'viewer2', 'viewer3']);
+      clock.advance(walkerCooldown - 1);
+      chat(1, 'masih belum');
+      assert.equal(walkers().length, 3);
+      clock.advance(1);
+      chat(1, 'sekarang boleh');
+      assert.equal(walkers().length, 4);
+    });
+
+    it('tetap dikirim saat ada kendaraan di jalur, tanpa TTS', () => {
+      engine.override({ action: 'set_chat_tts', value: true });
       engine.handleEvent(viewer(9, 'comment', '1'));
       chat(1, 'halo semua');
-      assert.equal(walkers().length, 0);
+      assert.equal(walkers().length, 1);
+      assert.equal(walkers()[0].data.speak, false);
       engine.handleEvent(viewer(8, 'gift', PARIS.rules.coins.vvipMin));
       engine.override({ action: 'clear_queue' });
       engine.handleEvent(viewer(7, 'gift', PARIS.rules.coins.vvipMin));
       chat(2, 'halo juga');
-      assert.equal(walkers().length, 0);
+      assert.equal(walkers().length, 2);
+      assert.equal(walkers()[1].data.speak, false);
     });
 
     it('komentar bebas tidak menunda idle dan tidak dicatat sebagai interaksi', () => {
@@ -346,7 +380,6 @@ describe('Engine: event global, idle, dan alert', () => {
     it('lewat tombol simulasi dan event TikTok asli sama-sama disaring', () => {
       engine.simulate({ kind: 'comment', value: 'halo dari simulasi' });
       assert.equal(walkers().length, 1);
-      clock.advance(chatWalker.cooldownMs);
       engine.handleTikTokEvent({ type: 'comment', userId: 't1', username: 'asli', avatarUrl: '', value: 'daftar slot88' });
       assert.equal(alerts.length, 1);
     });
