@@ -19,12 +19,15 @@ const HOST = process.env.SERVER_HOST || '127.0.0.1';
 const DIST = path('../client/dist');
 const LOG_DIR = process.env.EVENT_LOG_DIR || path('../logs');
 
+const toMB = (bytes) => Math.round((bytes / 1024 / 1024) * 10) / 10;
+
 const app = express();
 const httpServer = createServer(app);
 const io = new Server(httpServer);
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true });
+  const { rss, heapUsed } = process.memoryUsage();
+  res.json({ ok: true, uptimeSec: Math.round(process.uptime()), memory: { rssMB: toMB(rss), heapUsedMB: toMB(heapUsed) } });
 });
 
 const engine = new Engine({ ...createBroadcaster(io), eventLog: new EventLog(LOG_DIR) });
