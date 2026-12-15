@@ -243,7 +243,7 @@ export default function ChatWalkerLayer({
           ))}
       </AnimatePresence>
 
-      {/* Pejalan kaki komentar non-1..3 saat ADA kendaraan: berjalan santai di trotoar depan gedung (tanpa highlight) */}
+      {/* Pejalan kaki komentar non-1..3 saat ADA kendaraan: berjalan di trotoar depan gedung dengan bubble chat (tanpa highlight & tanpa TTS) */}
       <AnimatePresence>
         {!isStorefront &&
           sidewalkWalkers.map((walker, idx) => {
@@ -252,12 +252,12 @@ export default function ChatWalkerLayer({
               <motion.div
                 key={walker.id}
                 initial={{
-                  left: goingRight ? -90 : 1120,
+                  left: goingRight ? -110 : 1130,
                   opacity: 0,
                 }}
                 animate={{
-                  left: goingRight ? 1120 : -90,
-                  opacity: 0.9,
+                  left: goingRight ? 1130 : -110,
+                  opacity: 0.95,
                 }}
                 exit={{ opacity: 0, transition: { duration: 0.25 } }}
                 transition={{
@@ -265,21 +265,26 @@ export default function ChatWalkerLayer({
                   opacity: { duration: 0.4 },
                 }}
                 className="absolute"
-                style={{ top: 322 + (idx % 3) * 7 }}
+                style={{ top: 326 + (idx % 3) * 6 }}
                 data-sidewalk-chat-walker="true"
               >
                 <div className="flex flex-col items-center">
-                  {/* Bubble teks mungil & kalem di trotoar (tidak mencolok / bukan highlight) */}
+                  {/* Bubble chat penonton di trotoar (terbaca jelas tapi lebih kalem dari highlight) */}
                   {walker.text && (
-                    <div className="mb-1 max-w-[190px] truncate rounded-full border border-white/30 bg-[#121923]/85 px-2.5 py-0.5 text-[11px] font-bold text-slate-100 shadow">
-                      {walker.text}
+                    <div className="mb-1 max-w-[220px] rounded-xl border border-[#FAF50A]/60 bg-[#121923]/92 px-2.5 py-1 text-center shadow-md">
+                      <div className="truncate text-[10px] font-black text-[#FAF50A]">
+                        @{walker.username}
+                      </div>
+                      <div className="truncate text-[12px] font-bold text-white">
+                        “{walker.text}”
+                      </div>
                     </div>
                   )}
                   <div className="animate-walker-bob">
                     <ChibiFigure
                       username={walker.username}
                       avatarUrl={walker.avatarUrl}
-                      width={74}
+                      width={76}
                       facing={goingRight ? 'right' : 'left'}
                       bodySeed={walker.username}
                       headMode="avatar"

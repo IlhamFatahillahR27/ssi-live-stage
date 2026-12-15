@@ -58,6 +58,7 @@ export function useStageDirector({ stageState, enabled = true }) {
   const treatBannerTimerRef = useRef(null);
   const announcementTimerRef = useRef(null);
   const primaryWalkerRef = useRef(null);
+  const highlightQueueRef = useRef([]);
   const primaryWalkerTimerRef = useRef(null);
   const bgWalkerTimersRef = useRef(new Map());
   const sidewalkWalkerTimersRef = useRef(new Map());
@@ -119,6 +120,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       primaryWalkerTimerRef.current = null;
     }
     primaryWalkerRef.current = null;
+    highlightQueueRef.current = [];
     bgWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
     bgWalkerTimersRef.current.clear();
     setPrimaryWalker(null);
@@ -134,6 +136,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       if (treatBannerTimerRef.current) clearTimeout(treatBannerTimerRef.current);
       if (announcementTimerRef.current) clearTimeout(announcementTimerRef.current);
       if (primaryWalkerTimerRef.current) clearTimeout(primaryWalkerTimerRef.current);
+      highlightQueueRef.current = [];
       bgWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
       bgWalkerTimersRef.current.clear();
       sidewalkWalkerTimersRef.current.forEach((timer) => clearTimeout(timer));
@@ -559,6 +562,16 @@ export function useStageDirector({ stageState, enabled = true }) {
     setConfettiSignal((prev) => prev + 1);
   }, []);
 
+  const removeBackgroundWalker = useCallback((bgId) => {
+    if (!bgId) return;
+    const timer = bgWalkerTimersRef.current.get(bgId);
+    if (timer) {
+      clearTimeout(timer);
+      bgWalkerTimersRef.current.delete(bgId);
+    }
+    setBackgroundWalkers((prev) => prev.filter((w) => w.id !== bgId));
+  }, []);
+
   const addBackgroundWalker = useCallback((walkerInfo, options = {}) => {
     const maxBg = Math.max(6, PARIS.rules.chatWalker?.maxBackgroundWalkers || 3);
     const bgId = `bgwalk-${idCounterRef.current++}`;
@@ -579,6 +592,7 @@ export function useStageDirector({ stageState, enabled = true }) {
       setBackgroundWalkers((prev) => prev.filter((w) => w.id !== bgId));
     }, 10500);
     bgWalkerTimersRef.current.set(bgId, timer);
+    return bgId;
   }, []);
 
   const addSidewalkWalker = useCallback((walkerInfo) => {
@@ -601,50 +615,46 @@ export function useStageDirector({ stageState, enabled = true }) {
     sidewalkWalkerTimersRef.current.set(swId, timer);
   }, []);
 
-  const triggerChatWalker = useCallback(
-    (effect) => {
+  const showHighlightWalkerRef = useRef(null);
+
+  const showHighlightWalker = useCallback(
+    (candidate) => {
       const currentState = stageStateRef.current;
       const busy =
         (currentState?.lanes?.regular?.visible?.length || 0) > 0 ||
         (currentState?.lanes?.vvip?.visible?.length || 0) > 0;
+      if (busy || !candidate) {
+        primaryWalkerRef.current = null;
+        highlightQueueRef.current = [];
+        setPrimaryWalker(null);
+        return;
+      }
 
-      const maxLen = PARIS.rules.chatWalker?.maxLength || 45;
+      // Jika kandidat ini masih tampil di trotoar, angkat dari trotoar agar tidak kembar.
+      if (candidate.bgWalkerId) {
+        removeBackgroundWalker(candidate.bgWalkerId);
+      }
+
       const displayMs = PARIS.rules.chatWalker?.displayMs || 6000;
-      const rawText = String(effect.data?.text || '').trim();
-      if (!rawText) return;
-      const text = rawText.length > maxLen ? `${rawText.slice(0, maxLen - 1)}…` : rawText;
-      const username = effect.user?.username || 'Penonton';
-      const avatarUrl = effect.user?.avatarUrl || '';
-
-      // 1. Saat ADA kendaraan di jalur: langsung berjalan santai di trotoar depan gedung (tanpa highlight).
-      if (busy) {
-        addSidewalkWalker({ username, avatarUrl, text });
-        return;
-      }
-
-      // 2. Saat jalur KOSONG tetapi slot highlight sedang dipakai user lain (mis. A sedang highlight,
-      //    lalu B/C/D menyusul chat): jangan tahan B/C/D — langsung tampilkan berjalan di trotoar depan gedung
-      //    dengan avatar & bubble chat mereka tanpa menimpa highlight A.
-      if (primaryWalkerRef.current) {
-        addBackgroundWalker({ username, avatarUrl, text }, { activeChat: true });
-        return;
-      }
-
-      // 3. Saat jalur KOSONG dan slot highlight tersedia: tampil HIGHLIGHT di foreground depan gedung.
+      // Hanya walker yang di-HIGHLIGHT yang dibacakan TTS (trotoar tidak pernah dibacakan).
       const canSpeak =
-        Boolean(effect.data?.speak) &&
+        Boolean(candidate.speakAllowed) &&
         currentState?.ttsEnabled !== false &&
         Boolean(currentState?.chatTtsEnabled);
 
       if (canSpeak) {
-        audioManager.speakEffect({ ...effect, data: { ...effect.data, text } });
+        audioManager.speakEffect({
+          type: EFFECTS.CHAT_WALKER,
+          user: { username: candidate.username, avatarUrl: candidate.avatarUrl },
+          data: { text: candidate.text, speak: true },
+        });
       }
 
       const nextWalker = {
         id: `walk-${idCounterRef.current++}`,
-        username,
-        avatarUrl,
-        text,
+        username: candidate.username,
+        avatarUrl: candidate.avatarUrl,
+        text: candidate.text,
         spoken: canSpeak,
       };
 
@@ -654,14 +664,67 @@ export function useStageDirector({ stageState, enabled = true }) {
       if (primaryWalkerTimerRef.current) clearTimeout(primaryWalkerTimerRef.current);
       primaryWalkerTimerRef.current = setTimeout(() => {
         primaryWalkerTimerRef.current = null;
-        if (primaryWalkerRef.current?.id === nextWalker.id) {
-          primaryWalkerRef.current = null;
+        if (primaryWalkerRef.current?.id !== nextWalker.id) return;
+
+        primaryWalkerRef.current = null;
+        addBackgroundWalker(nextWalker, { activeChat: false });
+
+        // Berkelanjutan: jika masih kosong dan ada chat lain di antrean highlight, langsung tampilkan berikutnya!
+        const nextQueued = highlightQueueRef.current.shift();
+        if (nextQueued) {
+          showHighlightWalkerRef.current?.(nextQueued);
+        } else {
           setPrimaryWalker(null);
-          addBackgroundWalker(nextWalker, { activeChat: false });
         }
       }, displayMs);
     },
-    [addBackgroundWalker, addSidewalkWalker],
+    [addBackgroundWalker, removeBackgroundWalker],
+  );
+  showHighlightWalkerRef.current = showHighlightWalker;
+
+  const triggerChatWalker = useCallback(
+    (effect) => {
+      const currentState = stageStateRef.current;
+      const busy =
+        (currentState?.lanes?.regular?.visible?.length || 0) > 0 ||
+        (currentState?.lanes?.vvip?.visible?.length || 0) > 0;
+
+      const maxLen = PARIS.rules.chatWalker?.maxLength || 45;
+      const rawText = String(effect.data?.text || '').trim();
+      if (!rawText) return;
+      const text = rawText.length > maxLen ? `${rawText.slice(0, maxLen - 1)}…` : rawText;
+      const username = effect.user?.username || 'Penonton';
+      const avatarUrl = effect.user?.avatarUrl || '';
+      const speakAllowed = Boolean(effect.data?.speak);
+
+      // 1. Saat ADA kendaraan di jalur: langsung berjalan di trotoar depan gedung dengan bubble chat
+      //    (tanpa highlight & TIDAK dibacakan TTS).
+      if (busy) {
+        addSidewalkWalker({ username, avatarUrl, text });
+        return;
+      }
+
+      // 2. Saat jalur KOSONG dan slot highlight sedang dipakai user lain:
+      //    langsung tampilkan di trotoar (tanpa TTS), SEKALIGUS masukkan ke antrean highlight berkelanjutan.
+      if (primaryWalkerRef.current) {
+        const bgWalkerId = addBackgroundWalker({ username, avatarUrl, text }, { activeChat: true });
+        if (highlightQueueRef.current.length >= 8) {
+          highlightQueueRef.current.shift();
+        }
+        highlightQueueRef.current.push({
+          username,
+          avatarUrl,
+          text,
+          speakAllowed,
+          bgWalkerId,
+        });
+        return;
+      }
+
+      // 3. Saat jalur KOSONG dan slot highlight tersedia: langsung tampil HIGHLIGHT (+ TTS jika aktif).
+      showHighlightWalker({ username, avatarUrl, text, speakAllowed, bgWalkerId: null });
+    },
+    [addBackgroundWalker, addSidewalkWalker, showHighlightWalker],
   );
 
   /**
