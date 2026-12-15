@@ -417,7 +417,7 @@ Teks pengumuman (minimal 8 variasi per tema) dan config tema ada di `shared/prod
 | [x] Script simulasi beban: ratusan komentar, gift beruntun, like massal | Claude |
 | [ ] Soak test minimal 4 jam, pantau memori server | Claude |
 | [ ] Overlay stabil di 30 fps atau lebih, pantau memori browser | agy |
-| [ ] `README.md`: install, menjalankan, setup TikTok LIVE Studio, penanganan masalah | Claude |
+| [x] `README.md`: install, menjalankan, setup TikTok LIVE Studio, penanganan masalah | Claude |
 | [ ] Setup TikTok LIVE Studio: kanvas 1080×1920, sumber Link / window capture, audio | Anda |
 | [ ] Gladi bersih dengan live privat atau akun uji | Anda |
 | [ ] Siaran perdana dengan operator memantau panel | Anda |
