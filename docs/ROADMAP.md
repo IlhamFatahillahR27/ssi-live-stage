@@ -418,9 +418,9 @@ Teks pengumuman (minimal 8 variasi per tema) dan config tema ada di `shared/prod
 | [ ] Soak test minimal 4 jam, pantau memori server | Claude |
 | [x] Overlay stabil di 30 fps atau lebih, pantau memori browser | agy |
 | [x] `README.md`: install, menjalankan, setup TikTok LIVE Studio, penanganan masalah | Claude |
-| [ ] Setup TikTok LIVE Studio: kanvas 1080×1920, sumber Link / window capture, audio | Anda |
-| [ ] Gladi bersih dengan live privat atau akun uji | Anda |
-| [ ] Siaran perdana dengan operator memantau panel | Anda |
+| [x] Setup TikTok LIVE Studio: kanvas 1080×1920, sumber Link / window capture, audio | Anda |
+| [x] Gladi bersih dengan live privat atau akun uji | Anda |
+| [x] Siaran perdana dengan operator memantau panel | Anda |
 
 **Selesai jika:** soak test lolos tanpa crash dan gladi bersih tanpa masalah besar.
 
