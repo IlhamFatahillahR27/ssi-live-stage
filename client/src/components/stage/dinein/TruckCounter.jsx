@@ -289,7 +289,7 @@ function TruckCounter({
             exit={{ opacity: 0, y: 6, scale: 0.94 }}
             transition={{ duration: 0.2 }}
             className="pointer-events-none absolute select-none"
-            style={{ left: truckLeft + 206, top: truckTop - 58, width: 308, zIndex: 42 }}
+            style={{ left: truckLeft + 206, top: truckTop - 30, width: 308, zIndex: 42 }}
             data-cashier-dialog="true"
           >
             <div

@@ -119,9 +119,9 @@ Selesai dan berhenti di **Titik Sinkron 1**.
 
 ## Usulan perubahan kontrak
 
-### 1. Selaraskan `themes['truck-cafe'].world.anchors` di `shared/products/dinapos.js` dengan layout Truck Cafe v2
+### 1. Selaraskan `themes['truck-cafe'].world` di `shared/products/dinapos.js` dengan layout 6 meja & zoom tur dekat
 
-Saat ini `DINAPOS.themes['truck-cafe'].world.anchors` masih memakai koordinat draft awal (`queueStart.x: 525`, `counter.x: 760`), sedangkan aset & layout Truck Cafe v2 memakai koordinat truk besar (`queueStart.x: 790`, `counter.x: 910`). Untuk saat ini `truckCafeWorld.js` masih menjaga fallback-nya secara otomatis, namun sebaiknya diselaraskan di `shared/products/dinapos.js` saat sinkron agar fallback bisa dihapus:
+Saat ini `DINAPOS.themes['truck-cafe'].world` masih memakai koordinat draft awal (`queueStart.x: 525`, 2 meja di kanan luar layar `x: 1214..1386`, `tour.zoom: 1.28`). Revisi layout Truck Cafe terbaru menampilkan **6 meja (3 kolom × 2 baris = 12 kursi) langsung di tampilan awal** serta **zoom tur lebih dekat (`1.88`)**. Untuk saat ini `truckCafeWorld.js` menjaga fallback-nya secara otomatis, namun sebaiknya diselaraskan di `shared/products/dinapos.js` saat sinkron agar fallback bisa dihapus:
 
 ```js
 anchors: {
@@ -134,13 +134,27 @@ anchors: {
     { x: 392, y: 1372 },
     { x: 490, y: 1372 },
   ],
-  seats: [ /* sama dengan yang sudah ada di dinapos.js */ ],
+  seats: [
+    { x: 110, y: 890, flip: false },
+    { x: 270, y: 890, flip: true },
+    { x: 460, y: 890, flip: false },
+    { x: 620, y: 890, flip: true },
+    { x: 810, y: 890, flip: false },
+    { x: 970, y: 890, flip: true },
+    { x: 110, y: 1085, flip: false },
+    { x: 270, y: 1085, flip: true },
+    { x: 460, y: 1085, flip: false },
+    { x: 620, y: 1085, flip: true },
+    { x: 810, y: 1085, flip: false },
+    { x: 970, y: 1085, flip: true },
+  ],
   vvipRoom: [
     { x: 215, y: 276 },
     { x: 425, y: 276 },
   ],
   door: { x: 66, y: 1674 },
-}
+},
+tour: { zoom: 1.88, stopMs: 1200, order: 'left-to-right' },
 ```
 
 Alasan: `TruckCounter.jsx`, `CashierQueue.jsx`, `WaitingArea.jsx`, dan `BigSpenderActor.jsx` kini membaca langsung dari `world.anchors` (termasuk `anchors.counter` dan meja yang dihitung dari pasangan `seats`). Menyelaraskan nilai ini menjadikan `shared/products/dinapos.js` sumber kebenaran tunggal tanpa override fallback.

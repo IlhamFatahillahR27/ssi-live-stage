@@ -61,8 +61,11 @@ function DineInScene({
   const isBigSpenderCheering = sequence?.type === 'big_spender' && sequence.phase === 'cheering';
 
   const seats = dining?.seats || [];
-  const capacity = dining?.settings?.capacity || seats.length || 8;
-  const activeTables = useMemo(() => buildTablesFromWorld(world, capacity), [world, capacity]);
+  const seatAnchorsCount = world.anchors?.seats?.length || 12;
+  const activeTables = useMemo(
+    () => buildTablesFromWorld(world, seatAnchorsCount),
+    [world, seatAnchorsCount],
+  );
 
   // Susun daftar meja pemberhentian tur dari `activeBatchTour.entryIds` (kiri ke kanan, sesuai spec.md 7).
   const tourStopsRef = useRef([]);
@@ -130,27 +133,30 @@ function DineInScene({
       ? tourStops[tourStopIdx]
       : null;
 
-  // Hitung transform kamera GPU (`restView` saat diam, zoom & geser saat tur batch).
+  // Hitung transform kamera GPU (`restView` saat diam, zoom-in dekat & terfokus saat tur batch).
   const restCam = world.restView || { x: 0, y: 540, scale: 1 };
   const cameraTransform = useMemo(() => {
     if (currentTourStop) {
-      const zoom = world.tour?.zoom || 1.28;
+      const zoom = world.tour?.zoom || 1.88;
       return computeClampedCameraTransform(
         world,
         currentTourStop.table.x,
-        currentTourStop.table.y - 24,
+        currentTourStop.table.y - 18,
         zoom,
         540,
-        520,
+        560,
       );
     }
     return {
       tx: -restCam.x * (restCam.scale || 1),
       ty: -restCam.y * (restCam.scale || 1),
       scale: restCam.scale || 1,
+      focusVx: 540,
+      focusVy: 560,
     };
   }, [currentTourStop, world, restCam.x, restCam.y, restCam.scale]);
 
+  const isTourZoomed = Boolean(currentTourStop);
   const cameraMode = currentTourStop ? `tour:${currentTourStop.table.id}` : 'rest';
 
   return (
@@ -205,37 +211,43 @@ function DineInScene({
           highlightedSeatedBubble={highlightedSeatedBubble}
         />
 
-        {/* Area Tunggu Kursi (4 titik dekat truk) */}
-        <WaitingArea
-          waitingArea={dining?.waitingArea}
-          world={world}
-          treatedEntryIds={treatedEntryIds}
-          sequence={sequence}
-          isBigSpenderCheering={isBigSpenderCheering}
-          chatBubbles={chatBubbles}
-        />
+        {/* Area Tunggu, Truk, & Antrean diredupkan halus saat tur zoom-in agar sorotan terfokus ke meja */}
+        <div
+          className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+          style={{ opacity: isTourZoomed ? 0.34 : 1 }}
+        >
+          {/* Area Tunggu Kursi (4 titik dekat truk) */}
+          <WaitingArea
+            waitingArea={dining?.waitingArea}
+            world={world}
+            treatedEntryIds={treatedEntryIds}
+            sequence={sequence}
+            isBigSpenderCheering={isBigSpenderCheering}
+            chatBubbles={chatBubbles}
+          />
 
-        {/* Truk Kopi & Kasir Truck Cafe (dengan animasi Tap/Scan, Handover, & Tip) */}
-        <TruckCounter
-          frontEntry={frontRegular}
-          sequence={sequence}
-          isBigSpenderCheering={isBigSpenderCheering}
-          counterTipBurst={counterTipBurst}
-          world={world}
-          product={product}
-        />
+          {/* Truk Kopi & Kasir Truck Cafe (dengan animasi Tap/Scan, Handover, & Tip) */}
+          <TruckCounter
+            frontEntry={frontRegular}
+            sequence={sequence}
+            isBigSpenderCheering={isBigSpenderCheering}
+            counterTipBurst={counterTipBurst}
+            world={world}
+            product={product}
+          />
 
-        {/* Antrean Kasir & Pintu Masuk (animasi maju, salip, takeaway keluar) */}
-        <CashierQueue
-          regularLane={regularLane}
-          world={world}
-          maxVisible={product?.rules?.maxVisible?.regular || 6}
-          treatedEntryIds={treatedEntryIds}
-          sequence={sequence}
-          isBigSpenderCheering={isBigSpenderCheering}
-          overtakePulse={overtakePulse}
-          chatBubbles={chatBubbles}
-        />
+          {/* Antrean Kasir & Pintu Masuk (animasi maju, salip, takeaway keluar) */}
+          <CashierQueue
+            regularLane={regularLane}
+            world={world}
+            maxVisible={product?.rules?.maxVisible?.regular || 6}
+            treatedEntryIds={treatedEntryIds}
+            sequence={sequence}
+            isBigSpenderCheering={isBigSpenderCheering}
+            overtakePulse={overtakePulse}
+            chatBubbles={chatBubbles}
+          />
+        </div>
 
         {/* Aktor Sementara Big Spender berjalan di DEPAN antrean ke kasir */}
         <BigSpenderActor
@@ -244,6 +256,16 @@ function DineInScene({
           world={world}
         />
       </div>
+
+      {/* Vignette fokus lembut berbasis radial-gradient (GPU opacity only, tanpa blur) saat tur kamera */}
+      <div
+        className="pointer-events-none absolute inset-0 z-[38] transition-opacity duration-500"
+        style={{
+          opacity: isTourZoomed ? 1 : 0,
+          background: `radial-gradient(circle 280px at ${cameraTransform.focusVx}px ${cameraTransform.focusVy}px, rgba(0,0,0,0) 48%, rgba(10,24,15,0.46) 100%)`,
+        }}
+        data-tour-focus-vignette={isTourZoomed ? 'active' : 'idle'}
+      />
 
       {/* Overlay Ruang VVIP PiP (muncul hanya saat ada tamu VVIP) */}
       <VvipRoomOverlay

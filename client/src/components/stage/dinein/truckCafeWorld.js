@@ -29,25 +29,26 @@ export const TRUCK_CAFE_WORLD_FALLBACK = {
       { x: 392, y: 1372 },
       { x: 490, y: 1372 },
     ],
+    // 6 meja (3 kolom × 2 baris = 12 kursi) tampil langsung di tampilan awal (0..1080).
     seats: [
-      // Meja 0 (belakang kiri, x=270, y=925) — terlihat di restView
-      { x: 184, y: 925, flip: false },
-      { x: 356, y: 925, flip: true },
-      // Meja 1 (belakang tengah, x=775, y=925) — terlihat di restView
-      { x: 689, y: 925, flip: false },
-      { x: 861, y: 925, flip: true },
-      // Meja 2 (depan kiri, x=270, y=1135) — terlihat di restView
-      { x: 184, y: 1135, flip: false },
-      { x: 356, y: 1135, flip: true },
-      // Meja 3 (depan tengah, x=775, y=1135) — terlihat di restView
-      { x: 689, y: 1135, flip: false },
-      { x: 861, y: 1135, flip: true },
-      // Meja 4 (belakang kanan, x=1300, y=925) — terlihat saat tur kamera
-      { x: 1214, y: 925, flip: false },
-      { x: 1386, y: 925, flip: true },
-      // Meja 5 (depan kanan, x=1300, y=1135) — terlihat saat tur kamera
-      { x: 1214, y: 1135, flip: false },
-      { x: 1386, y: 1135, flip: true },
+      // Meja 0 (baris belakang kiri, x=190, y=890)
+      { x: 110, y: 890, flip: false },
+      { x: 270, y: 890, flip: true },
+      // Meja 1 (baris belakang tengah, x=540, y=890)
+      { x: 460, y: 890, flip: false },
+      { x: 620, y: 890, flip: true },
+      // Meja 2 (baris belakang kanan, x=890, y=890)
+      { x: 810, y: 890, flip: false },
+      { x: 970, y: 890, flip: true },
+      // Meja 3 (baris depan kiri, x=190, y=1085)
+      { x: 110, y: 1085, flip: false },
+      { x: 270, y: 1085, flip: true },
+      // Meja 4 (baris depan tengah, x=540, y=1085)
+      { x: 460, y: 1085, flip: false },
+      { x: 620, y: 1085, flip: true },
+      // Meja 5 (baris depan kanan, x=890, y=1085)
+      { x: 810, y: 1085, flip: false },
+      { x: 970, y: 1085, flip: true },
     ],
     // Koordinat dalam PiP `vvip-room-truck-cafe.webp` (640×480)
     vvipRoom: [
@@ -56,16 +57,16 @@ export const TRUCK_CAFE_WORLD_FALLBACK = {
     ],
     door: { x: 66, y: 1674 },
   },
-  tour: { zoom: 1.28, stopMs: 1000, order: 'left-to-right' },
+  tour: { zoom: 1.88, stopMs: 1200, order: 'left-to-right' },
 };
 
 /**
  * Menghitung daftar meja makan dari titik tengah tiap pasang kursi (`world.anchors.seats`)
  * sehingga jika koordinat kursi berubah di `shared/products/dinapos.js`, posisi meja ikut bergeser otomatis.
  */
-export function buildTablesFromWorld(world, capacity = 12) {
+export function buildTablesFromWorld(world, maxTableSeats = 12) {
   const seats = world?.anchors?.seats || TRUCK_CAFE_WORLD_FALLBACK.anchors.seats;
-  const maxSeats = Math.min(seats.length, Math.max(2, capacity));
+  const maxSeats = Math.min(seats.length, Math.max(2, maxTableSeats));
   const tables = [];
 
   for (let i = 0; i < maxSeats; i += 2) {
@@ -73,9 +74,9 @@ export function buildTablesFromWorld(world, capacity = 12) {
     const right = seats[i + 1];
     if (!left) continue;
     const tableIdx = Math.floor(i / 2);
-    const x = right ? Math.round((left.x + right.x) / 2) : left.x + 86;
+    const x = right ? Math.round((left.x + right.x) / 2) : left.x + 80;
     const y = right ? Math.round((left.y + right.y) / 2) : left.y;
-    const isBackRow = y < 1020;
+    const isBackRow = y < 990;
 
     tables.push({
       id: `t${tableIdx}`,
@@ -93,8 +94,16 @@ export function buildTablesFromWorld(world, capacity = 12) {
 /**
  * Menghitung transform kamera GPU (`translate3d` + `scale`) agar titik fokus dunia `(focusX, focusY)`
  * berada pada target viewport `(viewportX, viewportY)` tanpa pernah memperlihatkan tepi kosong dunia.
+ * Mengembalikan pula posisi akhir titik fokus di layar viewport (`focusVx`, `focusVy`) untuk vignette sorotan.
  */
-export function computeClampedCameraTransform(world, focusX, focusY, scale = 1, viewportX = null, viewportY = null) {
+export function computeClampedCameraTransform(
+  world,
+  focusX,
+  focusY,
+  scale = 1,
+  viewportX = null,
+  viewportY = null,
+) {
   const worldW = world?.size?.width || 1620;
   const worldH = world?.size?.height || 1920;
   const vpW = world?.viewport?.width || STAGE_WIDTH;
@@ -110,33 +119,46 @@ export function computeClampedCameraTransform(world, focusX, focusY, scale = 1, 
   const minTx = Math.min(0, vpW - worldW * safeScale);
   const minTy = Math.min(0, vpH - worldH * safeScale);
 
+  const tx = Math.round(Math.max(minTx, Math.min(0, rawTx)));
+  const ty = Math.round(Math.max(minTy, Math.min(0, rawTy)));
+
   return {
-    tx: Math.round(Math.max(minTx, Math.min(0, rawTx))),
-    ty: Math.round(Math.max(minTy, Math.min(0, rawTy))),
+    tx,
+    ty,
     scale: safeScale,
+    focusVx: Math.round(focusX * safeScale + tx),
+    focusVy: Math.round(focusY * safeScale + ty),
   };
 }
 
 /**
  * Mengambil konfigurasi world dari `themeConfig.world`.
- * Selama revisi layout Truck Cafe v2 menunggu sinkron kontrak ke `shared/products/dinapos.js`,
- * anchor antrean/truk/gerbang memakai koordinat revisi v2 (`queueStart.x >= 760`).
+ * Selama revisi layout Truck Cafe v3 (6 meja tampil langsung + zoom tur dekat) menunggu sinkron
+ * kontrak ke `shared/products/dinapos.js`, gunakan fallback anchor & zoom terbaru secara otomatis.
  */
 export function resolveThemeWorld(themeConfig) {
   const cfg = themeConfig?.world;
   if (cfg && cfg.size && cfg.anchors && cfg.restView) {
     const isOldTruckLayout = (cfg.anchors.queueStart?.x || 0) < 760;
-    if (!isOldTruckLayout) return cfg;
+    const hasOffscreenSeats = (cfg.anchors.seats || []).some((s) => (s?.x || 0) > 1050);
+    const isWeakZoom = (cfg.tour?.zoom || 1) < 1.6;
+    if (!isOldTruckLayout && !hasOffscreenSeats && !isWeakZoom) return cfg;
     return {
       ...cfg,
       anchors: {
         ...cfg.anchors,
-        counter: TRUCK_CAFE_WORLD_FALLBACK.anchors.counter,
-        queueStart: TRUCK_CAFE_WORLD_FALLBACK.anchors.queueStart,
-        queueDirection: TRUCK_CAFE_WORLD_FALLBACK.anchors.queueDirection,
-        waitingArea: TRUCK_CAFE_WORLD_FALLBACK.anchors.waitingArea,
-        door: TRUCK_CAFE_WORLD_FALLBACK.anchors.door,
+        ...(isOldTruckLayout
+          ? {
+              counter: TRUCK_CAFE_WORLD_FALLBACK.anchors.counter,
+              queueStart: TRUCK_CAFE_WORLD_FALLBACK.anchors.queueStart,
+              queueDirection: TRUCK_CAFE_WORLD_FALLBACK.anchors.queueDirection,
+              waitingArea: TRUCK_CAFE_WORLD_FALLBACK.anchors.waitingArea,
+              door: TRUCK_CAFE_WORLD_FALLBACK.anchors.door,
+            }
+          : {}),
+        ...(hasOffscreenSeats ? { seats: TRUCK_CAFE_WORLD_FALLBACK.anchors.seats } : {}),
       },
+      tour: isWeakZoom ? { ...cfg.tour, ...TRUCK_CAFE_WORLD_FALLBACK.tour } : cfg.tour,
     };
   }
   return TRUCK_CAFE_WORLD_FALLBACK;

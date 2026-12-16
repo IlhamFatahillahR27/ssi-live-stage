@@ -176,8 +176,8 @@ Aset dibuat dengan skill `ssi-asset-generator` (palet Dinapos hijau `#0E9347`, o
 
 #### Titik Sinkron 2
 
-- [ ] Satu siklus dine-in penuh (antre, bayar, duduk, disajikan, makan, bubar, meja bersih) dan satu siklus takeaway berjalan dengan suara.
-- [ ] Big Spender, VVIP, dan tur batch berjalan dari tombol simulasi.
+- [x] Satu siklus dine-in penuh (antre, bayar, duduk, disajikan, makan, bubar, meja bersih) dan satu siklus takeaway berjalan dengan suara.
+- [x] Big Spender, VVIP, dan tur batch berjalan dari tombol simulasi.
 - [ ] Uji live 30 menit dengan akun asli, semua jenis event masuk (pengguna).
 - [ ] Koneksi pulih sendiri setelah internet diputus, dan stage pulih di tengah `sequence`.
 

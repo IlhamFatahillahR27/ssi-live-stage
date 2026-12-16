@@ -12,12 +12,12 @@ const BATCH_PHASE_LABEL = {
   cleaning: 'Bersihkan Meja',
 };
 
-const WAITER_HOME = { x: 528, y: 928 };
+const WAITER_HOME = { x: 365, y: 928 };
 
 function DishOnTable({ order, side, isEating }) {
   if (!order) return null;
   const isDrink = order.category === 'Minuman';
-  const leftOffset = side === 'left' ? 30 : 102;
+  const leftOffset = side === 'left' ? 24 : 94;
 
   return (
     <motion.div
@@ -218,9 +218,13 @@ function DiningSeatsArea({
   const seatAnchors = world.anchors.seats || [];
   const door = world.anchors.door || { x: 66, y: 1674 };
 
-  const activeTables = useMemo(
-    () => buildTablesFromWorld(world, capacity),
-    [world, capacity],
+  const isTourActive = Boolean(focusedTableId);
+
+  // Tampilkan seluruh 6 meja (12 titik kursi) langsung di tampilan awal; kursi di luar `capacity`
+  // tetap tampil rapi sebagai meja siap pakai bila operator menaikkan kapasitas kursi.
+  const allTables = useMemo(
+    () => buildTablesFromWorld(world, seatAnchors.length || 12),
+    [world, seatAnchors.length],
   );
 
   const isDispersing = batch.phase === 'dispersing';
@@ -239,12 +243,12 @@ function DiningSeatsArea({
   // Siklus gerak pramusaji antar meja kotor selama fase `cleaning`.
   const dirtyTableIndices = useMemo(() => {
     const indices = [];
-    activeTables.forEach((t, idx) => {
+    allTables.forEach((t, idx) => {
       const hasDirty = t.seatIndices.some((si) => seats[si]?.state === 'dirty');
       if (hasDirty) indices.push(idx);
     });
     return indices;
-  }, [activeTables, seats]);
+  }, [allTables, seats]);
 
   useEffect(() => {
     if (!isCleaning || dirtyTableIndices.length <= 1) {
@@ -263,7 +267,7 @@ function DiningSeatsArea({
       return { pose: 'cheer', x: 528, y: 980, flip: false, carryingOrder: null, cleaningTableId: null };
     }
     if (isCleaning && dirtyTableIndices.length > 0) {
-      const targetTable = activeTables[dirtyTableIndices[cleanTableCycle % dirtyTableIndices.length]];
+      const targetTable = allTables[dirtyTableIndices[cleanTableCycle % dirtyTableIndices.length]];
       if (targetTable) {
         return {
           pose: 'clean',
@@ -300,7 +304,7 @@ function DiningSeatsArea({
       carryingOrder: null,
       cleaningTableId: null,
     };
-  }, [isCheering, isCleaning, dirtyTableIndices, activeTables, cleanTableCycle, seats, seatAnchors]);
+  }, [isCheering, isCleaning, dirtyTableIndices, allTables, cleanTableCycle, seats, seatAnchors]);
 
   const occupiedCount = seats.filter((s) => s.state === 'occupied' && s.entry).length;
   const remainingSec =
@@ -308,10 +312,12 @@ function DiningSeatsArea({
 
   return (
     <div className="pointer-events-none absolute inset-0" data-dining-seats-area="true">
-      {/* Lencana info Batch di tepi kanan-atas teras makan */}
+      {/* Lencana info Batch di garis pagar atas-tengah teras makan (bebas dari 3 payung & Happy Hour) */}
       <div
-        className="absolute z-[24] flex items-center gap-2 rounded-full border-2 border-[#5C3D2E] bg-[#FFFBF2]/94 px-3.5 py-1 text-[12px] font-black text-[#3B251B] shadow-md"
-        style={{ left: 734, top: 720 }}
+        className={`absolute z-[24] flex -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#5C3D2E] bg-[#FFFBF2]/94 px-3.5 py-1 text-[12px] font-black text-[#3B251B] shadow-md transition-opacity duration-400 ${
+          isTourActive ? 'opacity-25' : 'opacity-100'
+        }`}
+        style={{ left: 540, top: 660 }}
         data-batch-phase={batch.phase}
       >
         <span className="rounded-full bg-[#0E9347] px-2 py-0.5 text-[10px] font-black uppercase text-white">
@@ -330,8 +336,10 @@ function DiningSeatsArea({
       <motion.div
         animate={{ x: waiterState.x, y: waiterState.y }}
         transition={{ type: 'spring', stiffness: 150, damping: 20 }}
-        className="absolute left-0 top-0 will-change-transform"
-        style={{ width: 92, height: 118, zIndex: 23 }}
+        className={`absolute left-0 top-0 transition-opacity duration-400 will-change-transform ${
+          isTourActive ? 'opacity-35' : 'opacity-100'
+        }`}
+        style={{ width: 86, height: 110, zIndex: 23 }}
         data-dining-waiter={waiterState.pose}
       >
         <div className="relative h-full w-full" style={{ transform: 'translate(-50%, -100%)' }}>
@@ -375,16 +383,20 @@ function DiningSeatsArea({
         </div>
       </motion.div>
 
-      {/* Meja, Payung, Kursi, Pelanggan Duduk, Makanan, & Label Tur Meja */}
-      {activeTables.map((table, tableIdx) => {
+      {/* Seluruh 6 Meja (3 kolom × 2 baris), Payung, Kursi, Pelanggan Duduk, Makanan, & Label Tur Meja */}
+      {allTables.map((table, tableIdx) => {
         const leftIdx = table.seatIndices[0];
         const rightIdx = table.seatIndices[1];
-        const leftSeat = leftIdx !== undefined && leftIdx < capacity ? seats[leftIdx] : null;
-        const rightSeat = rightIdx !== undefined && rightIdx < capacity ? seats[rightIdx] : null;
+        const leftActive = leftIdx !== undefined && leftIdx < capacity;
+        const rightActive = rightIdx !== undefined && rightIdx < capacity;
+        const isTableInCapacity = leftActive || rightActive;
+        const leftSeat = leftActive ? seats[leftIdx] : null;
+        const rightSeat = rightActive ? seats[rightIdx] : null;
         const leftAnchor = leftIdx !== undefined ? seatAnchors[leftIdx] : null;
         const rightAnchor = rightIdx !== undefined ? seatAnchors[rightIdx] : null;
-        const rowZ = table.y > 1000 ? 15 : 10;
         const isTourFocused = focusedTableId === table.id;
+        const isDimmedByTour = isTourActive && !isTourFocused;
+        const rowZ = isTourFocused ? 34 : table.y > 990 ? 15 : 10;
         const isWaiterCleaningHere = waiterState.cleaningTableId === table.id;
 
         const tourGuests = isTourFocused
@@ -392,16 +404,25 @@ function DiningSeatsArea({
           : [];
 
         return (
-          <div key={table.id} data-dining-table={table.id} data-tour-focused={isTourFocused ? 'true' : 'false'}>
-            {/* Cincin sorotan emas saat kamera tur batch berhenti di meja ini */}
+          <div
+            key={table.id}
+            data-dining-table={table.id}
+            data-table-active={isTableInCapacity ? 'true' : 'false'}
+            data-tour-focused={isTourFocused ? 'true' : 'false'}
+            className="transition-opacity duration-500"
+            style={{
+              opacity: isDimmedByTour ? 0.34 : isTableInCapacity ? 1 : 0.76,
+            }}
+          >
+            {/* Cincin sorotan emas saat kamera tur batch zoom-in ke meja ini */}
             {isTourFocused && (
               <div
-                className="animate-tour-ring pointer-events-none absolute rounded-full border-[4px] border-[#FDE047] bg-[#FDE047]/14 shadow-[0_0_28px_rgba(253,224,71,0.55)]"
+                className="animate-tour-ring pointer-events-none absolute rounded-full border-[4px] border-[#FDE047] bg-[#FDE047]/18 shadow-[0_0_32px_rgba(253,224,71,0.68)]"
                 style={{
-                  left: table.x - 148,
-                  top: table.y - 118,
-                  width: 296,
-                  height: 168,
+                  left: table.x - 138,
+                  top: table.y - 114,
+                  width: 276,
+                  height: 160,
                   zIndex: rowZ - 1,
                 }}
               />
@@ -414,10 +435,10 @@ function DiningSeatsArea({
                 alt=""
                 className="absolute opacity-95"
                 style={{
-                  left: table.x - 102,
-                  top: table.y - 196,
-                  width: 204,
-                  height: 186,
+                  left: table.x - 94,
+                  top: table.y - 182,
+                  width: 188,
+                  height: 172,
                   zIndex: rowZ - 2,
                 }}
                 decoding="async"
@@ -426,17 +447,17 @@ function DiningSeatsArea({
             )}
 
             {/* Kursi Kiri + Pelanggan Kiri */}
-            {leftAnchor && leftIdx < capacity && (
+            {leftAnchor && (
               <>
                 <img
                   src={`/assets/props/dinapos/truck-cafe/chair-${tableIdx % 2 === 0 ? 'a' : 'b'}.svg`}
                   alt=""
                   className="absolute"
                   style={{
-                    left: leftAnchor.x - 36,
-                    top: leftAnchor.y - 78,
-                    width: 72,
-                    height: 88,
+                    left: leftAnchor.x - 33,
+                    top: leftAnchor.y - 74,
+                    width: 66,
+                    height: 82,
                     zIndex: rowZ,
                   }}
                   decoding="async"
@@ -464,17 +485,17 @@ function DiningSeatsArea({
             )}
 
             {/* Kursi Kanan + Pelanggan Kanan */}
-            {rightAnchor && rightIdx < capacity && (
+            {rightAnchor && (
               <>
                 <img
                   src={`/assets/props/dinapos/truck-cafe/chair-${tableIdx % 2 === 0 ? 'a' : 'b'}.svg`}
                   alt=""
                   className="absolute"
                   style={{
-                    left: rightAnchor.x - 36,
-                    top: rightAnchor.y - 78,
-                    width: 72,
-                    height: 88,
+                    left: rightAnchor.x - 33,
+                    top: rightAnchor.y - 74,
+                    width: 66,
+                    height: 82,
                     transform: 'scaleX(-1)',
                     zIndex: rowZ,
                   }}
@@ -506,10 +527,10 @@ function DiningSeatsArea({
             <div
               className="absolute"
               style={{
-                left: table.x - 88,
-                top: table.y - 72,
-                width: 176,
-                height: 112,
+                left: table.x - 82,
+                top: table.y - 68,
+                width: 164,
+                height: 104,
                 zIndex: rowZ + 2,
               }}
             >
@@ -560,19 +581,19 @@ function DiningSeatsArea({
               )}
             </div>
 
-            {/* Kartu Label Nama & Pesanan saat Tur Kamera Batch berhenti di meja ini */}
+            {/* Kartu Label Nama & Pesanan saat Tur Kamera Batch zoom-in ke meja ini */}
             <AnimatePresence>
               {isTourFocused && tourGuests.length > 0 && (
                 <motion.div
                   key={`tour-card-${table.id}`}
-                  initial={{ opacity: 0, y: 12, scale: 0.88 }}
+                  initial={{ opacity: 0, y: 10, scale: 0.86 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -10, scale: 0.9 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.9 }}
                   transition={{ type: 'spring', stiffness: 380, damping: 24 }}
-                  className="pointer-events-none absolute z-[38] flex items-center gap-2 rounded-2xl border-[3px] border-[#FDE047] bg-[#093B1F]/96 px-3 py-2 shadow-[0_14px_30px_rgba(0,0,0,0.62)]"
+                  className="pointer-events-none absolute z-[38] flex items-center gap-2 rounded-2xl border-[2.5px] border-[#FDE047] bg-[#093B1F]/98 px-2.5 py-1.5 shadow-[0_14px_28px_rgba(0,0,0,0.68)]"
                   style={{
                     left: table.x,
-                    top: table.y + 48,
+                    top: table.y + 42,
                     transform: 'translate(-50%, 0)',
                   }}
                   data-tour-table-label={table.id}
