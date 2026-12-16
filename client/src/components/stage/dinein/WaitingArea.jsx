@@ -20,7 +20,7 @@ function WaitingArea({ waitingArea, world, treatedEntryIds, sequence = null }) {
       {/* Label papan kecil Area Tunggu di sepanjang pembatas batu */}
       <div
         className="absolute z-[22] flex items-center gap-1.5 rounded-full border-2 border-[#5C3D2E] bg-[#FFFBF2]/95 px-3 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#096B33] shadow-sm"
-        style={{ left: firstSpot.x - 42, top: firstSpot.y - 152 }}
+        style={{ left: firstSpot.x - 42, top: firstSpot.y - 148 }}
       >
         <span>🪑</span>
         <span>Area Tunggu ({visible.length}/{spots.length})</span>

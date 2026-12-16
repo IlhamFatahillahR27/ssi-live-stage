@@ -8,25 +8,26 @@ import { STAGE_HEIGHT, STAGE_WIDTH } from '../StageCanvas.jsx';
  * - y 0..705    : langit sore, pepohonan, lampu hias, pagar kayu
  * - y 705..1255 : teras kayu area makan outdoor (6 meja × 2 kursi = 12 kursi)
  * - y 1255..1320: pembatas batu antara teras makan dan halaman plaza
- * - y 1320..1920: halaman plaza paving untuk area tunggu, truk kopi, dan antrean kasir
+ * - y 1320..1920: halaman plaza paving untuk area tunggu, truk kopi besar, gerbang masuk, dan antrean kasir
  *
  * Posisi kamera diam (`restView`): potongan 1080×1280 pada skala 1 dari (x: 0, y: 540),
- * menampilkan truk + kasir, antrean 6 pelanggan, area tunggu 4 titik, dan sebagian area makan
- * (4 meja / 8 kursi kiri-tengah; 2 meja kanan tampil saat tur kamera atau kapasitas > 8).
+ * menampilkan truk besar + kasir + bubble ucapan kasir, antrean 6 pelanggan besar di depan truk,
+ * gerbang masuk kiri, area tunggu 4 titik, dan sebagian area makan (4 meja / 8 kursi kiri-tengah;
+ * 2 meja kanan tampil saat tur kamera atau kapasitas > 8).
  */
 export const TRUCK_CAFE_WORLD_FALLBACK = {
   size: { width: 1620, height: 1920 },
   viewport: { width: STAGE_WIDTH, height: STAGE_HEIGHT },
   restView: { x: 0, y: 540, scale: 1 },
   anchors: {
-    counter: { x: 760, y: 1450 },
-    queueStart: { x: 525, y: 1555 },
-    queueDirection: { dx: -78, dy: 4 },
+    counter: { x: 910, y: 1410 },
+    queueStart: { x: 790, y: 1676 },
+    queueDirection: { dx: -119, dy: 0 },
     waitingArea: [
-      { x: 152, y: 1392 },
-      { x: 248, y: 1392 },
-      { x: 344, y: 1392 },
-      { x: 440, y: 1392 },
+      { x: 196, y: 1372 },
+      { x: 294, y: 1372 },
+      { x: 392, y: 1372 },
+      { x: 490, y: 1372 },
     ],
     seats: [
       // Meja 0 (belakang kiri, x=270, y=925) — terlihat di restView
@@ -53,7 +54,7 @@ export const TRUCK_CAFE_WORLD_FALLBACK = {
       { x: 215, y: 276 },
       { x: 425, y: 276 },
     ],
-    door: { x: 48, y: 1572 },
+    door: { x: 66, y: 1674 },
   },
   tour: { zoom: 1.28, stopMs: 1000, order: 'left-to-right' },
 };
@@ -69,13 +70,26 @@ export const TRUCK_CAFE_TABLES = [
 ];
 
 /**
- * Mengambil konfigurasi world dari `themeConfig.world` bila sudah diisi kontrak,
- * atau memakai fallback Truck Cafe Track B.
+ * Mengambil konfigurasi world dari `themeConfig.world`.
+ * Selama revisi layout Truck Cafe v2 menunggu sinkron kontrak ke `shared/products/dinapos.js`,
+ * anchor antrean/truk/gerbang memakai koordinat revisi v2 (`queueStart.x >= 680`).
  */
 export function resolveThemeWorld(themeConfig) {
   const cfg = themeConfig?.world;
   if (cfg && cfg.size && cfg.anchors && cfg.restView) {
-    return cfg;
+    const isOldTruckLayout = (cfg.anchors.queueStart?.x || 0) < 760;
+    if (!isOldTruckLayout) return cfg;
+    return {
+      ...cfg,
+      anchors: {
+        ...cfg.anchors,
+        counter: TRUCK_CAFE_WORLD_FALLBACK.anchors.counter,
+        queueStart: TRUCK_CAFE_WORLD_FALLBACK.anchors.queueStart,
+        queueDirection: TRUCK_CAFE_WORLD_FALLBACK.anchors.queueDirection,
+        waitingArea: TRUCK_CAFE_WORLD_FALLBACK.anchors.waitingArea,
+        door: TRUCK_CAFE_WORLD_FALLBACK.anchors.door,
+      },
+    };
   }
   return TRUCK_CAFE_WORLD_FALLBACK;
 }

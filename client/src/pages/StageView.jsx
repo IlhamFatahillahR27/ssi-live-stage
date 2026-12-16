@@ -405,7 +405,7 @@ export default function StageView() {
           isCalmTheme={isCalmTheme}
           isMuted={isMuted || isTtsDisabled}
           hasActiveSpotlight={hasActiveSpotlight}
-          compactBottomOffset={isDinapos ? (isMuted || isTtsDisabled ? 196 : 156) : null}
+          compactPosition={isDinapos ? 'top-right' : 'bottom-left'}
         />
 
         {/* Kartu Spotlight VVIP Melayang di Area Atas */}
@@ -432,7 +432,7 @@ export default function StageView() {
         {(isMuted || isTtsDisabled) && (
           <div
             className="pointer-events-none absolute left-5 z-[60] flex items-center gap-2 rounded-full border-2 border-red-400/80 bg-[#141A22]/92 px-4 py-1.5 text-[14px] font-black text-red-300 shadow-lg"
-            style={{ bottom: isDinapos ? 156 : 16 }}
+            style={{ bottom: isDinapos ? 128 : 16 }}
             data-audio-muted={isMuted ? 'true' : 'false'}
             data-tts-disabled={isTtsDisabled ? 'true' : 'false'}
           >
@@ -451,7 +451,7 @@ export default function StageView() {
                 ? 'border-[#FF9100]/90 bg-[#093B1F]/96 text-[#FFBA52] hover:bg-[#0E562C]'
                 : 'border-[#FAF50A]/85 bg-[#141A22]/96 text-[#FAF50A] hover:bg-[#232D3A]'
             }`}
-            style={{ bottom: isDinapos ? 156 : 16 }}
+            style={{ bottom: isDinapos ? 128 : 16 }}
           >
             <span>🔊 Klik sekali untuk aktifkan suara siaran</span>
           </button>

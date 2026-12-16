@@ -145,9 +145,9 @@ Aset dibuat dengan skill `ssi-asset-generator` (palet Dinapos hijau `#0E9347`, o
 #### Titik Sinkron 1
 
 - [x] Simulasi di `/control` memunculkan antrean, takeaway, kursi, dan ruang VVIP yang benar di `/stage`.
-- [ ] Aturan spec bagian 3–5 berlaku untuk dine-in (kecuali Big Spender): menu permanen, kursi bergulir, batch bubar, salip, VVIP.
-- [ ] State pulih setelah refresh.
-- [ ] PARIS tidak berubah (tes, golden, visual).
+- [x] Aturan spec bagian 3–5 berlaku untuk dine-in (kecuali Big Spender): menu permanen, kursi bergulir, batch bubar, salip, VVIP.
+- [x] State pulih setelah refresh.
+- [x] PARIS tidak berubah (tes, golden, visual).
 
 ---
 

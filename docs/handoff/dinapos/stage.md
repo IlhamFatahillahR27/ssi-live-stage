@@ -73,14 +73,14 @@ world: {
   viewport: { width: 1080, height: 1280 },
   restView: { x: 0, y: 540, scale: 1 },
   anchors: {
-    counter: { x: 760, y: 1450 },
-    queueStart: { x: 525, y: 1555 },
-    queueDirection: { dx: -78, dy: 4 },
+    counter: { x: 910, y: 1410 },
+    queueStart: { x: 790, y: 1676 },
+    queueDirection: { dx: -119, dy: 0 },
     waitingArea: [
-      { x: 152, y: 1392 },
-      { x: 248, y: 1392 },
-      { x: 344, y: 1392 },
-      { x: 440, y: 1392 },
+      { x: 196, y: 1372 },
+      { x: 294, y: 1372 },
+      { x: 392, y: 1372 },
+      { x: 490, y: 1372 },
     ],
     seats: [
       { x: 184, y: 925, flip: false },
@@ -100,7 +100,7 @@ world: {
       { x: 215, y: 276 },
       { x: 425, y: 276 },
     ],
-    door: { x: 48, y: 1572 },
+    door: { x: 66, y: 1674 },
   },
   tour: { zoom: 1.28, stopMs: 1000, order: 'left-to-right' },
 }

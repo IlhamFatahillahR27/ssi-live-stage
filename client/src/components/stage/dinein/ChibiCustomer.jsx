@@ -52,6 +52,7 @@ function ChibiCustomer({
   const order = entry.order || null;
   const isTakeaway = order?.mode === ORDER_MODES.TAKEAWAY;
   const isPaid = Boolean(entry.paid || justTreated);
+  const isLarge = width >= 120;
 
   return (
     <div
@@ -63,19 +64,21 @@ function ChibiCustomer({
       {/* Label Username & BOT badge di atas kepala */}
       <div className="pointer-events-none mb-0.5 flex flex-col items-center gap-0.5">
         {showPaidBadge && isPaid && !isVvip && (
-          <span className="rounded-full border border-[#FFFBF2] bg-gradient-to-r from-[#0E9347] to-[#FF9100] px-2 py-0.5 text-[9.5px] font-black uppercase tracking-wider text-white shadow">
+          <span className="rounded-full border border-[#FFFBF2] bg-gradient-to-r from-[#0E9347] to-[#FF9100] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow">
             {justTreated ? 'DITRAKTIR!' : 'LUNAS'}
           </span>
         )}
         <div
-          className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-extrabold leading-tight shadow-md ${
+          className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 font-extrabold leading-tight shadow-md ${
+            isLarge ? 'text-[12.5px]' : 'text-[11px]'
+          } ${
             isVvip
               ? 'border border-[#FDE047] bg-[#1C1606]/95 text-[#FDE047]'
               : entry.isNpc
                 ? 'border border-sky-300/80 bg-[#0D2130]/92 text-sky-100'
                 : 'border border-[#5C3D2E]/80 bg-[#FFFBF2]/95 text-[#3B251B]'
           }`}
-          style={{ maxWidth: 104 }}
+          style={{ maxWidth: isLarge ? 124 : 104 }}
         >
           <span className="truncate">{entry.username}</span>
           {entry.isNpc && (
@@ -119,7 +122,9 @@ function ChibiCustomer({
         {/* Mini bubble pesanan di samping bahu (saat antre / tunggu) */}
         {showOrderPill && order && (
           <div
-            className={`pointer-events-none absolute -right-2 top-0 z-20 flex items-center gap-1 rounded-full border-2 px-1.5 py-0.5 shadow-md ${
+            className={`pointer-events-none absolute z-20 flex items-center gap-1 rounded-full border-2 shadow-md ${
+              width >= 180 ? 'right-2 top-1 px-2 py-0.5' : isLarge ? '-right-1 top-1 px-2 py-0.5' : '-right-2 top-0 px-1.5 py-0.5'
+            } ${
               isTakeaway
                 ? 'border-[#5C3D2E] bg-[#FF9100] text-[#FFFBF2]'
                 : 'border-[#5C3D2E] bg-[#FFFBF2] text-[#3B251B]'
@@ -128,7 +133,7 @@ function ChibiCustomer({
             <img
               src={`/assets/props/dinapos/menu/${order.asset}.svg`}
               alt={order.name}
-              className="h-4 w-4 shrink-0 object-contain"
+              className={`${isLarge ? 'h-5 w-5' : 'h-4 w-4'} shrink-0 object-contain`}
               decoding="async"
               draggable={false}
               onError={(e) => {
@@ -136,7 +141,9 @@ function ChibiCustomer({
               }}
             />
             {isTakeaway && (
-              <span className="text-[8.5px] font-black uppercase tracking-tight">BKS</span>
+              <span className={`${isLarge ? 'text-[10px]' : 'text-[8.5px]'} font-black uppercase tracking-tight`}>
+                BKS
+              </span>
             )}
           </div>
         )}
