@@ -1,0 +1,92 @@
+{
+  "setup": { "username": "akun_uji", "product": "dinapos", "theme": "truck-cafe", "gateMode": null },
+  "flow": "dinein",
+  "menu": {
+    "visible": [
+      { "no": 1, "name": "Burger", "category": "Makanan", "asset": "burger" },
+      { "no": 3, "name": "Nasi Goreng", "category": "Makanan", "asset": "nasi-goreng" },
+      { "no": 5, "name": "Pisang Goreng", "category": "Snack", "asset": "pisang-goreng" },
+      { "no": 8, "name": "Matcha", "category": "Minuman", "asset": "matcha" },
+      { "no": 13, "name": "STMJ", "category": "Minuman", "asset": "stmj" }
+    ],
+    "total": 16,
+    "everySec": 180,
+    "rotatesAt": 1796900120000
+  },
+  "dining": {
+    "settings": { "capacity": 8, "eatSec": 15, "idleStaySec": 60, "tourEverySec": 40 },
+    "seats": [
+      {
+        "index": 0,
+        "state": "occupied",
+        "entry": { "id": "e11", "userId": "u11", "username": "putri", "avatarUrl": "/api/avatar?u=u11", "phase": "seated", "paid": true, "isNpc": false, "order": { "no": 3, "name": "Nasi Goreng", "category": "Makanan", "asset": "nasi-goreng", "mode": "dinein" }, "look": 5, "served": true }
+      },
+      {
+        "index": 1,
+        "state": "occupied",
+        "entry": { "id": "e12", "userId": "u12", "username": "bayu", "avatarUrl": "/api/avatar?u=u12", "phase": "seated", "paid": true, "isNpc": false, "order": { "no": 8, "name": "Matcha", "category": "Minuman", "asset": "matcha", "mode": "dinein" }, "look": 6, "served": true }
+      },
+      {
+        "index": 2,
+        "state": "occupied",
+        "entry": { "id": "e13", "userId": "u13", "username": "citra", "avatarUrl": "/api/avatar?u=u13", "phase": "seated", "paid": true, "isNpc": false, "order": { "no": 5, "name": "Pisang Goreng", "category": "Snack", "asset": "pisang-goreng", "mode": "dinein" }, "look": 1, "served": true }
+      },
+      {
+        "index": 3,
+        "state": "occupied",
+        "entry": { "id": "e14", "userId": "u14", "username": "eko", "avatarUrl": "/api/avatar?u=u14", "phase": "seated", "paid": true, "isNpc": false, "order": { "no": 13, "name": "STMJ", "category": "Minuman", "asset": "stmj", "mode": "dinein" }, "look": 2, "served": true }
+      },
+      {
+        "index": 4,
+        "state": "occupied",
+        "entry": { "id": "e15", "userId": "u15", "username": "tika", "avatarUrl": "/api/avatar?u=u15", "phase": "seated", "paid": true, "isNpc": false, "order": { "no": 1, "name": "Burger", "category": "Makanan", "asset": "burger", "mode": "dinein" }, "look": 3, "served": true }
+      },
+      {
+        "index": 5,
+        "state": "occupied",
+        "entry": { "id": "e16", "userId": "u16", "username": "hendra", "avatarUrl": "/api/avatar?u=u16", "phase": "seated", "paid": true, "isNpc": false, "order": { "no": 9, "name": "Coklat", "category": "Minuman", "asset": "coklat", "mode": "dinein" }, "look": 4, "served": true }
+      },
+      {
+        "index": 6,
+        "state": "occupied",
+        "entry": { "id": "e17", "userId": "u17", "username": "nisa", "avatarUrl": "/api/avatar?u=u17", "phase": "seated", "paid": true, "isNpc": false, "order": { "no": 4, "name": "Sate", "category": "Makanan", "asset": "sate", "mode": "dinein" }, "look": 5, "served": true }
+      },
+      {
+        "index": 7,
+        "state": "occupied",
+        "entry": { "id": "e27", "userId": "u27", "username": "wati", "avatarUrl": "/api/avatar?u=u27", "phase": "seated", "paid": true, "isNpc": false, "order": { "no": 12, "name": "Teh", "category": "Minuman", "asset": "teh", "mode": "dinein" }, "look": 3, "served": true }
+      }
+    ],
+    "waitingArea": {
+      "visible": [
+        { "id": "e18", "userId": "u18", "username": "dimas", "avatarUrl": "/api/avatar?u=u18", "phase": "waiting_seat", "paid": true, "isNpc": false, "order": { "no": 10, "name": "Americano", "category": "Minuman", "asset": "americano", "mode": "dinein" }, "look": 6, "served": false },
+        { "id": "e19", "userId": "u19", "username": "maya", "avatarUrl": "/api/avatar?u=u19", "phase": "waiting_seat", "paid": true, "isNpc": false, "order": { "no": 7, "name": "Ice Cream", "category": "Snack", "asset": "ice-cream", "mode": "dinein" }, "look": 1, "served": false },
+        { "id": "e20", "userId": "u20", "username": "fajar", "avatarUrl": "/api/avatar?u=u20", "phase": "waiting_seat", "paid": true, "isNpc": false, "order": { "no": 2, "name": "Ayam Geprek", "category": "Makanan", "asset": "ayam-geprek", "mode": "dinein" }, "look": 2, "served": false }
+      ],
+      "waiting": 0
+    },
+    "batch": { "number": 12, "phase": "eating", "endsAt": 1796900015000 }
+  },
+  "sequence": null,
+  "connection": "connected",
+  "lanes": {
+    "regular": {
+      "visible": [
+        { "id": "e21", "userId": "u21", "username": "budi", "avatarUrl": "/api/avatar?u=u21", "phase": "paying", "paid": false, "isNpc": false, "order": { "no": 3, "name": "Nasi Goreng", "category": "Makanan", "asset": "nasi-goreng", "mode": "dinein" }, "look": 3, "served": false },
+        { "id": "e22", "userId": "u22", "username": "siti_aminah", "avatarUrl": "/api/avatar?u=u22", "phase": "queued", "paid": false, "isNpc": false, "order": { "no": 13, "name": "STMJ", "category": "Minuman", "asset": "stmj", "mode": "takeaway" }, "look": 4, "served": false },
+        { "id": "e23", "userId": "u23", "username": "andi", "avatarUrl": "/api/avatar?u=u23", "phase": "queued", "paid": false, "isNpc": false, "order": { "no": 8, "name": "Matcha", "category": "Minuman", "asset": "matcha", "mode": "dinein" }, "look": 5, "served": false },
+        { "id": "e24", "userId": "npc-24", "username": "Kak Ayu", "avatarUrl": "", "phase": "queued", "paid": false, "isNpc": true, "order": { "no": 1, "name": "Burger", "category": "Makanan", "asset": "burger", "mode": "dinein" }, "look": 6, "served": false },
+        { "id": "e25", "userId": "u25", "username": "namayangpanjang", "avatarUrl": "/api/avatar?u=u25", "phase": "queued", "paid": false, "isNpc": false, "order": { "no": 16, "name": "French Fries", "category": "Snack", "asset": "french-fries", "mode": "takeaway" }, "look": 1, "served": false },
+        { "id": "e26", "userId": "u26", "username": "rina", "avatarUrl": "/api/avatar?u=u26", "phase": "queued", "paid": true, "isNpc": false, "order": { "no": 5, "name": "Pisang Goreng", "category": "Snack", "asset": "pisang-goreng", "mode": "dinein" }, "look": 2, "served": false }
+      ],
+      "waiting": 0
+    },
+    "vvip": { "visible": [], "waiting": 0 }
+  },
+  "fever": { "active": false, "likes": 320, "target": 500, "endsAt": null },
+  "muted": false,
+  "npcEnabled": true,
+  "ttsEnabled": true,
+  "chatTtsEnabled": false,
+  "chatCooldownSec": 60
+}

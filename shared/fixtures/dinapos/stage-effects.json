@@ -1,0 +1,57 @@
+{
+  "join": {
+    "type": "join",
+    "user": { "username": "budi", "avatarUrl": "/api/avatar?u=u21" },
+    "data": {
+      "order": { "no": 3, "name": "Nasi Goreng", "category": "Makanan", "asset": "nasi-goreng", "mode": "dinein" }
+    }
+  },
+  "tip": { "type": "tip", "user": { "username": "andi", "avatarUrl": "/api/avatar?u=u23" }, "data": { "coins": 5 } },
+  "overtake": {
+    "type": "overtake",
+    "user": { "username": "andi", "avatarUrl": "/api/avatar?u=u23" },
+    "data": { "entryId": "e23", "positions": 2 }
+  },
+  "spotlight": {
+    "type": "spotlight",
+    "user": { "username": "sultan", "avatarUrl": "/api/avatar?u=u7" },
+    "data": { "coins": 100 }
+  },
+  "batch_treat": {
+    "type": "batch_treat",
+    "user": { "username": "sultan", "avatarUrl": "/api/avatar?u=u7" },
+    "data": {
+      "entryIds": ["e21", "e22", "e23", "e24", "e25", "e26"],
+      "seatedEntryIds": ["e11", "e12", "e13", "e14", "e15"],
+      "dialog": "Semuanya aku traktir hari ini",
+      "walkMs": 5000,
+      "cheerMs": 3000
+    }
+  },
+  "batch_tour": {
+    "type": "batch_tour",
+    "data": {
+      "entryIds": ["e11", "e12", "e13", "e14", "e15"],
+      "summary": "Batch ini ada 5 pelanggan, ada putri, bayu, dan lainnya.",
+      "stopMs": 1000
+    }
+  },
+  "batch_end": { "type": "batch_end", "data": { "entryIds": ["e11", "e12", "e13", "e14", "e15"], "reason": "full" } },
+  "menu_rotate": {
+    "type": "menu_rotate",
+    "data": {
+      "visible": [
+        { "no": 2, "name": "Ayam Geprek", "category": "Makanan", "asset": "ayam-geprek" },
+        { "no": 4, "name": "Sate", "category": "Makanan", "asset": "sate" },
+        { "no": 7, "name": "Ice Cream", "category": "Snack", "asset": "ice-cream" },
+        { "no": 10, "name": "Americano", "category": "Minuman", "asset": "americano" },
+        { "no": 11, "name": "Latte Art", "category": "Minuman", "asset": "latte-art" }
+      ]
+    }
+  },
+  "chat_bubble": {
+    "type": "chat_bubble",
+    "user": { "username": "putri", "avatarUrl": "/api/avatar?u=u11" },
+    "data": { "entryId": "e11", "text": "Enak banget di sini!", "speak": false }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "setup": { "username": "akun_uji", "product": "dinapos", "theme": "minimarket", "gateMode": null },
+  "flow": "lane",
+  "menu": {
+    "visible": [
+      { "no": 1, "name": "Mie Instan", "category": "Sembako", "asset": "mie-instan" },
+      { "no": 3, "name": "Beras", "category": "Sembako", "asset": "beras" },
+      { "no": 5, "name": "Roti Tawar", "category": "Snack", "asset": "roti-tawar" },
+      { "no": 8, "name": "Susu Kotak", "category": "Minuman", "asset": "susu-kotak" },
+      { "no": 9, "name": "Air Mineral", "category": "Minuman", "asset": "air-mineral" }
+    ],
+    "total": 10,
+    "everySec": 180,
+    "rotatesAt": 1796900120000
+  },
+  "dining": null,
+  "sequence": null,
+  "connection": "connected",
+  "lanes": {
+    "regular": {
+      "visible": [
+        { "id": "e1", "userId": "u1", "username": "budi", "avatarUrl": "/api/avatar?u=u1", "phase": "paying", "paid": false, "isNpc": false, "order": { "no": 1, "name": "Mie Instan", "category": "Sembako", "asset": "mie-instan", "mode": "takeaway" }, "look": 1, "served": false },
+        { "id": "e2", "userId": "u2", "username": "siti_aminah", "avatarUrl": "/api/avatar?u=u2", "phase": "queued", "paid": true, "isNpc": false, "order": { "no": 4, "name": "Minyak Goreng", "category": "Sembako", "asset": "minyak-goreng", "mode": "takeaway" }, "look": 2, "served": false },
+        { "id": "e3", "userId": "u3", "username": "andi", "avatarUrl": "/api/avatar?u=u3", "phase": "queued", "paid": false, "isNpc": false, "order": { "no": 8, "name": "Susu Kotak", "category": "Minuman", "asset": "susu-kotak", "mode": "takeaway" }, "look": 3, "served": false },
+        { "id": "e4", "userId": "npc-4", "username": "Kak Ayu", "avatarUrl": "", "phase": "queued", "paid": false, "isNpc": true, "order": { "no": 6, "name": "Keripik Kentang", "category": "Snack", "asset": "keripik-kentang", "mode": "takeaway" }, "look": 4, "served": false },
+        { "id": "e5", "userId": "u5", "username": "namayangpanjang", "avatarUrl": "/api/avatar?u=u5", "phase": "queued", "paid": false, "isNpc": false, "order": { "no": 10, "name": "Teh Botol", "category": "Minuman", "asset": "teh-botol", "mode": "takeaway" }, "look": 5, "served": false },
+        { "id": "e6", "userId": "u6", "username": "rina", "avatarUrl": "/api/avatar?u=u6", "phase": "queued", "paid": false, "isNpc": false, "order": { "no": 2, "name": "Telur", "category": "Sembako", "asset": "telur", "mode": "takeaway" }, "look": 6, "served": false }
+      ],
+      "waiting": 3
+    },
+    "vvip": {
+      "visible": [
+        { "id": "e7", "userId": "u7", "username": "sultan", "avatarUrl": "/api/avatar?u=u7", "phase": "at_gate", "paid": true, "isNpc": false, "order": { "no": 3, "name": "Beras", "category": "Sembako", "asset": "beras", "mode": "takeaway" }, "look": 1, "served": false }
+      ],
+      "waiting": 0
+    }
+  },
+  "fever": { "active": false, "likes": 320, "target": 500, "endsAt": null },
+  "muted": false,
+  "npcEnabled": true,
+  "ttsEnabled": true,
+  "chatTtsEnabled": false,
+  "chatCooldownSec": 60
+}
