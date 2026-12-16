@@ -115,12 +115,11 @@ export class Engine {
     const extended = this.product.id !== DEFAULT_PRODUCT_ID;
     return {
       setup: extended ? { ...this.setup, product: this.product.id } : { ...this.setup },
-      // `sequence` diisi mulai Tahap 2 (Big Spender).
       ...(extended && {
         flow: getFlow(this.product, this.setup.theme),
         menu: this.menu?.snapshot() ?? null,
         dining: this.queue.diningSnapshot?.() ?? null,
-        sequence: null,
+        sequence: this.queue.sequenceSnapshot?.() ?? null,
       }),
       connection: this.connection,
       lanes: this.queue.snapshot(),
@@ -159,6 +158,7 @@ export class Engine {
 
     if (changed || getFlow(this.product, next.theme) !== previousFlow) this._replaceQueue();
     this._syncMenu();
+    this._logSetup();
     this.emitState(this.getState());
   }
 
@@ -196,9 +196,11 @@ export class Engine {
         if (this.menu?.setIntervalSec(payload.value)) this.emitState(this.getState());
         break;
       case OVERRIDE_ACTIONS.ROTATE_MENU:
-        this.menu?.rotate(); // onRotate memancarkan state
+        this.menu?.rotate(); // onRotate memancarkan state dan effect
         break;
-      // `tour_now` ditangani mulai Tahap 2.
+      case OVERRIDE_ACTIONS.TOUR_NOW:
+        this.queue.tour?.();
+        break;
       default:
         break;
     }
@@ -228,6 +230,7 @@ export class Engine {
       this.queue.resetGifts();
     }
     this.eventLog?.start(this.setup.username);
+    this._logSetup();
     await this.tiktok.connect(this.setup.username);
     // Gagal fatal (akun tidak live, username salah): tidak ada sesi, file log ditutup.
     if (this.tiktok.status === CONNECTION.DISCONNECTED) this.eventLog?.stop();
@@ -312,6 +315,8 @@ export class Engine {
         this.emitState(this.getState());
         this._checkOverload();
       },
+      onEffects: (effects) => this._send(effects),
+      getTourSummary: (context) => this._tourSummary(context),
       ...this.queueOptions,
     });
   }
@@ -341,7 +346,10 @@ export class Engine {
       slots: themes[theme].menuSlots,
       everyMs: everyMs ?? rules.menu.everyMs,
       everySecRange: rules.menu.everySecRange,
-      onRotate: () => this.emitState(this.getState()),
+      onRotate: () => {
+        this.emitState(this.getState());
+        this._send([{ type: EFFECTS.MENU_ROTATE, data: { visible: this.menu.visible() } }]);
+      },
       schedule: this.schedule,
       cancel: this.cancel,
       now: this.now,
@@ -366,6 +374,7 @@ export class Engine {
   /**
    * Komentar non-menu: promosi/judol/kasar diteruskan ke operator, sisanya jadi pejalan kaki
    * (juga saat ada kendaraan, tanpa TTS), maksimal satu per user per `perUserCooldownMs`.
+   * Di Dinapos, pengirim yang avatarnya sudah di layar mendapat bubble di atas avatarnya.
    */
   _handleFreeChat(event) {
     const userId = String(event.userId);
@@ -387,14 +396,16 @@ export class Engine {
     this.walkerAt.delete(userId);
     this.walkerAt.set(userId, now);
     if (this.walkerAt.size > FLAGGED_TRACK_LIMIT) this.walkerAt.delete(this.walkerAt.keys().next().value);
-    // `speak` mati saat ada kendaraan: stage hanya membacakan pejalan kaki saat kedua jalur kosong.
-    const idle = this.queue.size === 0;
+    // Pengirim Big Spender sedang digambar stage sebagai aktor sementara, jangan digandakan.
+    if (this.queue.sequence?.userId === userId) return;
+    const user = effectUser(this._cleanUser(event, { username }));
+    const speak = result.speak && this.ttsEnabled && this.chatTtsEnabled;
+    const entry = this.queue.onScreenEntry?.(userId);
+    // Pejalan kaki hanya dibacakan saat antrean kosong. Untuk bubble, stage memilih yang di-highlight.
     this._send([
-      {
-        type: EFFECTS.CHAT_WALKER,
-        user: effectUser(this._cleanUser(event, { username })),
-        data: { text: result.text, speak: idle && result.speak && this.ttsEnabled && this.chatTtsEnabled },
-      },
+      entry
+        ? { type: EFFECTS.CHAT_BUBBLE, user, data: { entryId: entry.id, text: result.text, speak } }
+        : { type: EFFECTS.CHAT_WALKER, user, data: { text: result.text, speak: speak && this.queue.size === 0 } },
     ]);
   }
 
@@ -526,6 +537,19 @@ export class Engine {
   _stopTimer(name) {
     if (this.timers[name] !== null) this.cancel(this.timers[name]);
     this.timers[name] = null;
+  }
+
+  /** Baris pertama log sesi: replay harus memakai produk dan tema yang sama. PARIS tidak perlu. */
+  _logSetup() {
+    if (this.product.id === DEFAULT_PRODUCT_ID) return;
+    this.eventLog?.write({ type: 'setup', product: this.product.id, theme: this.setup.theme });
+  }
+
+  /** Kalimat rangkuman tur dari template TTS tema (atau produk). */
+  _tourSummary({ count, names }) {
+    const theme = this.product.themes[this.setup.theme];
+    const template = theme.tts?.batch_tour ?? this.product.tts.batch_tour;
+    return template.replace('{count}', String(count)).replace('{names}', () => names);
   }
 
   _menuCommand(text) {

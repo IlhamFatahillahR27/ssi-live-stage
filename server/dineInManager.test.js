@@ -44,7 +44,10 @@ const types = (effects) => effects.map((effect) => effect.type);
 
 function create(options = {}) {
   const clock = new FakeClock();
+  const emitted = [];
   const dinein = new DineInManager({
+    onEffects: (effects) => emitted.push(...effects),
+    getTourSummary: ({ count, names }) => `${count}: ${names}`,
     getMenu: () => MENU,
     schedule: clock.schedule,
     cancel: clock.cancel,
@@ -68,7 +71,8 @@ function create(options = {}) {
       clock.advance(100);
     }
   };
-  return { dinein, clock, join, joinMany, cashier, room, dining, occupants, phaseOf, until };
+  const emittedOf = (type) => emitted.filter((effect) => effect.type === type);
+  return { dinein, clock, emitted, emittedOf, join, joinMany, cashier, room, dining, occupants, phaseOf, until };
 }
 
 describe('DineInManager: kasir dan kursi', () => {
@@ -340,13 +344,204 @@ describe('DineInManager: gift', () => {
     assert.notEqual(t.phaseOf('v3'), PHASES.QUEUED);
   });
 
-  it('akumulasi berjenjang sama dengan PARIS; 100 coin sementara menjadi VVIP', () => {
+  it('akumulasi berjenjang sama dengan PARIS: mencapai 100 coin memicu Big Spender', () => {
     const t = create();
     assert.deepEqual(types(t.dinein.gift(user('a'), 10)), [EFFECTS.JOIN, EFFECTS.TIP]);
     t.dinein.clear();
-    const spotlight = t.dinein.gift(user('a'), 90).at(-1);
-    assert.deepEqual([spotlight.type, spotlight.data.coins], [EFFECTS.SPOTLIGHT, 100]);
+    const effects = t.dinein.gift(user('a'), 90);
+    assert.deepEqual(types(effects), [EFFECTS.SPOTLIGHT, EFFECTS.BATCH_TREAT]);
+    assert.equal(effects[0].data.coins, 100);
     assert.deepEqual(t.dinein.ledger.totals.get('a'), { total: 0, vvip: false });
+  });
+});
+
+describe('DineInManager: Big Spender', () => {
+  const { walkMs, cheerMs } = DINAPOS.rules.bigSpender;
+  const sequence = (t) => t.dinein.sequenceSnapshot();
+
+  /** 3 orang sudah duduk, lalu 2 antre di kasir. */
+  const busy = () => {
+    const t = create();
+    t.joinMany(3, 's');
+    t.until(() => t.occupants().length === 3 && t.occupants().every((entry) => entry.served));
+    t.join('q1');
+    t.join('q2', 'takeaway');
+    return t;
+  };
+
+  it('walking, cheering, lalu meja bubar dan pengirim masuk ruang VVIP', () => {
+    const t = busy();
+    const [spotlight, treat] = t.dinein.gift(user('sultan'), 100);
+    const idOf = (id) => t.dinein.find(id).entry.id;
+    assert.equal(spotlight.data.coins, 100);
+    assert.deepEqual(treat.data, {
+      entryIds: [idOf('q1'), idOf('q2')],
+      seatedEntryIds: [idOf('s1'), idOf('s2'), idOf('s3')],
+      dialog: 'Semuanya aku traktir hari ini',
+      walkMs,
+      cheerMs,
+    });
+    assert.deepEqual(sequence(t), { type: 'big_spender', userId: 'sultan', phase: 'walking', endsAt: t.clock.time + walkMs });
+    assert.equal(t.dinein.find('sultan'), null);
+    assert.deepEqual(t.join('sultan'), []);
+
+    t.clock.advance(walkMs - 1);
+    assert.equal(t.phaseOf('q1'), PHASES.AT_GATE); // kasir tidak maju
+    assert.equal(t.dinein.find('q1').entry.paid, false);
+    t.clock.advance(1);
+    assert.equal(sequence(t).phase, 'cheering');
+    assert.ok(['q1', 'q2', 's1'].every((id) => t.dinein.find(id).entry.paid));
+    assert.equal(t.room().visible.length, 0);
+    assert.deepEqual(t.emittedOf(EFFECTS.BATCH_END), []);
+
+    t.clock.advance(cheerMs);
+    assert.equal(sequence(t), null);
+    assert.equal(t.dining().batch.phase, 'dispersing');
+    assert.equal(t.emittedOf(EFFECTS.BATCH_END)[0].data.reason, 'big_spender');
+    assert.equal(t.emittedOf(EFFECTS.BATCH_END)[0].data.entryIds.length, 3);
+    assert.equal(t.room().visible[0].userId, 'sultan');
+    assert.equal(t.room().visible[0].phase, PHASES.TO_SEAT);
+    t.clock.advance(1500);
+    assert.equal(t.phaseOf('q1'), PHASES.WAITING_SEAT); // lunas, tanpa bayar
+  });
+
+  it('pengirim yang antre pindah ke VVIP dengan pesanannya setelah urutan', () => {
+    const t = busy();
+    const { id } = t.dinein.find('q2').entry;
+    const treat = t.dinein.gift(user('q2'), 100)[1];
+    assert.equal(treat.data.entryIds.includes(id), false);
+    assert.equal(t.dinein.find('q2'), null);
+    t.clock.advance(walkMs + cheerMs);
+    assert.equal(t.room().visible[0].id, id);
+    assert.equal(t.room().visible[0].order.mode, 'takeaway');
+  });
+
+  it('pengirim yang sudah duduk tidak dipindah', () => {
+    const t = busy();
+    t.dinein.gift(user('s1'), 100);
+    t.clock.advance(walkMs + cheerMs);
+    assert.equal(t.room().visible.length, 0);
+    assert.equal(t.phaseOf('s1'), PHASES.EXITING);
+  });
+
+  it('meja yang sedang makan tidak bubar sendiri selama urutan', () => {
+    const t = create();
+    t.dinein.applySettings({ eatSec: 5 });
+    t.joinMany(8);
+    t.until(() => t.dining().batch.phase === 'eating');
+    t.clock.advance(7000); // sisa waktu makan (ditambah tur) lebih pendek dari urutan
+    t.dinein.gift(user('sultan'), 100);
+    assert.equal(t.dining().batch.endsAt, t.clock.time + walkMs + cheerMs);
+    t.clock.advance(walkMs + cheerMs - 1);
+    assert.equal(t.dining().batch.phase, 'eating');
+    t.clock.advance(1);
+    assert.equal(t.dining().batch.phase, 'dispersing');
+  });
+
+  it('gift selama urutan diakumulasi, efeknya berurutan setelah selesai', () => {
+    const t = busy();
+    t.dinein.gift(user('sultan'), 100);
+    assert.deepEqual(t.dinein.gift(user('q1'), 3), []);
+    assert.deepEqual(t.dinein.gift(user('juragan'), 100), []);
+    assert.deepEqual(t.dinein.gift(user('q1'), 2), []);
+    assert.equal(t.dinein.ledger.totals.get('q1').total, 5);
+
+    t.clock.advance(walkMs + cheerMs);
+    assert.equal(sequence(t).userId, 'juragan');
+    assert.deepEqual(types(t.emitted.filter((e) => e.type !== EFFECTS.BATCH_END && e.type !== EFFECTS.BATCH_TOUR)), [
+      EFFECTS.TIP,
+      EFFECTS.SPOTLIGHT,
+      EFFECTS.BATCH_TREAT,
+    ]);
+    t.clock.advance(walkMs + cheerMs);
+    assert.equal(sequence(t), null);
+    assert.equal(t.emitted.at(-1).type, EFFECTS.TIP);
+  });
+
+  it('clear menghentikan urutan dan membuang gift yang ditahan', () => {
+    const t = busy();
+    t.dinein.gift(user('sultan'), 100);
+    t.dinein.gift(user('juragan'), 100);
+    t.dinein.clear();
+    assert.equal(sequence(t), null);
+    assert.equal(t.clock.timers.size, 0);
+    assert.equal(t.dinein.size, 0);
+    assert.equal(t.emittedOf(EFFECTS.BATCH_END)[0].data.reason, 'clear');
+  });
+
+  it('pengirim diblokir: urutan batal dan layanan lanjut', () => {
+    const t = busy();
+    t.dinein.gift(user('sultan'), 100);
+    assert.equal(t.dinein.remove('sultan'), true);
+    assert.equal(sequence(t), null);
+    t.until(() => t.phaseOf('q1') === PHASES.SEATED);
+    assert.equal(t.dinein.find('sultan'), null);
+  });
+});
+
+describe('DineInManager: tur spotlight dan batch_end', () => {
+  const tours = (t) => t.emittedOf(EFFECTS.BATCH_TOUR);
+  const seat = (t, count) => {
+    t.joinMany(count);
+    t.until(() => t.occupants().filter((entry) => entry.phase === PHASES.SEATED).length === count);
+  };
+
+  it('berkala selama ada minimal 3 penghuni', () => {
+    const t = create();
+    t.dinein.applySettings({ idleStaySec: 180 });
+    seat(t, 2);
+    t.clock.advance(50000);
+    assert.equal(tours(t).length, 0);
+    t.join('c');
+    t.until(() => t.phaseOf('c') === PHASES.SEATED);
+    t.clock.advance(39999);
+    assert.equal(tours(t).length, 0);
+    t.clock.advance(1);
+    assert.deepEqual(tours(t)[0].data, {
+      entryIds: t.occupants().map((entry) => entry.id),
+      summary: '3: u1, u2',
+      stopMs: 1000,
+    });
+    t.clock.advance(40000);
+    assert.equal(tours(t).length, 2);
+  });
+
+  it('batch penuh mendapat minimal satu tur sebelum bubar, dan tidak bubar di tengah tur', () => {
+    const t = create();
+    t.dinein.applySettings({ eatSec: 5 });
+    t.joinMany(8);
+    t.until(() => t.dining().batch.phase === 'eating');
+    assert.equal(tours(t).length, 1);
+    assert.equal(tours(t)[0].data.entryIds.length, 8);
+    t.clock.advance(7999);
+    assert.equal(t.dining().batch.phase, 'eating');
+    t.clock.advance(1);
+    assert.equal(t.dining().batch.phase, 'dispersing');
+    assert.equal(t.emittedOf(EFFECTS.BATCH_END)[0].data.reason, 'full');
+  });
+
+  it('batas santai mengirim batch_end idle', () => {
+    const t = create();
+    seat(t, 2);
+    t.until(() => t.dining().batch.phase === 'dispersing');
+    assert.equal(t.emittedOf(EFFECTS.BATCH_END)[0].data.reason, 'idle');
+  });
+
+  it('tour_now butuh 3 penghuni, tidak menumpuk, dan tidak jalan saat Big Spender', () => {
+    const t = create();
+    seat(t, 2);
+    assert.equal(t.dinein.tour(), false);
+    t.join('c');
+    t.until(() => t.phaseOf('c') === PHASES.SEATED);
+    assert.equal(t.dinein.tour(), true);
+    assert.equal(t.dinein.tour(), false);
+    t.clock.advance(3000);
+    assert.equal(t.dinein.tour(), true);
+    t.clock.advance(3000);
+    t.dinein.gift(user('sultan'), 100);
+    assert.equal(t.dinein.tour(), false);
+    t.clock.advance(100000);
+    assert.equal(tours(t).length, 2);
   });
 });
 
@@ -551,6 +746,87 @@ describe('Engine: Dinapos dine-in', () => {
     t.engine.dispose();
     assert.deepEqual(t.alerts.map((alert) => alert.code), [ALERT_CODES.QUEUE_OVERLOAD]);
     assert.match(t.alerts[0].message, /pelanggan/);
+  });
+
+  it('sequence ada di state sepanjang Big Spender; state dikirim sebelum effect', () => {
+    const t = createEngine();
+    const log = [];
+    t.engine.emitState = (state) => log.push(['state', state.sequence?.phase ?? null]);
+    t.engine.emitEffect = (effect) => log.push(['effect', effect.type]);
+    t.engine.simulate({ kind: 'gift', value: { coins: 100 } });
+    assert.deepEqual(log, [['state', 'walking'], ['effect', 'spotlight'], ['effect', 'batch_treat']]);
+    t.clock.advance(6000);
+    // Stage yang di-refresh di tengah urutan mendapat keadaan yang sama dari getState().
+    assert.equal(t.engine.getState().sequence.phase, 'cheering');
+    assert.equal(t.engine.getState().lanes.vvip.visible.length, 0);
+    t.clock.advance(2000);
+    assert.equal(t.engine.getState().sequence, null);
+    assert.equal(t.engine.getState().lanes.vvip.visible.length, 1);
+    t.engine.dispose();
+  });
+
+  it('tour_now dan tur berkala mengirim rangkuman dari template TTS tema', () => {
+    const t = createEngine();
+    for (let i = 1; i <= 3; i += 1) t.comment(`u${i}`, '1');
+    t.clock.advance(12000);
+    t.override('tour_now');
+    const tour = t.effects.find((effect) => effect.type === EFFECTS.BATCH_TOUR);
+    assert.equal(tour.data.summary, 'Batch ini ada 3 pelanggan, ada u1, u2, dan lainnya.');
+    t.engine.dispose();
+  });
+
+  it('rotasi menu mengirim menu_rotate dengan menu yang baru', () => {
+    const t = createEngine();
+    t.override('rotate_menu');
+    assert.deepEqual(t.effects, [{ type: EFFECTS.MENU_ROTATE, data: { visible: t.states.at(-1).menu.visible } }]);
+    t.engine.dispose();
+  });
+
+  it('komentar bebas: bubble jika avatarnya di layar, pejalan kaki jika tidak', () => {
+    const t = createEngine();
+    for (let i = 1; i <= 8; i += 1) t.comment(`u${i}`, '1');
+    t.effects.length = 0;
+    t.comment('u1', 'enak nih');
+    t.comment('u1', '13'); // angka menu dari yang sudah punya pesanan: diabaikan
+    t.comment('tamu', 'halo semua');
+    t.comment('u8', 'masih antre'); // di luar 6 yang tampil
+    t.engine.dispose();
+    assert.deepEqual(t.effects.map((effect) => effect.type), [EFFECTS.CHAT_BUBBLE, EFFECTS.CHAT_WALKER, EFFECTS.CHAT_WALKER]);
+    assert.deepEqual(t.effects[0].data, {
+      entryId: t.engine.queue.find('u1').entry.id,
+      text: 'enak nih',
+      speak: false,
+    });
+  });
+
+  it('chat_bubble speak hanya jika TTS chat diizinkan operator', () => {
+    const t = createEngine();
+    t.override('set_chat_tts', true);
+    t.comment('u1', '1');
+    t.effects.length = 0;
+    t.comment('u1', 'enak nih');
+    t.engine.dispose();
+    assert.equal(t.effects[0].data.speak, true);
+  });
+
+  it('log sesi mencatat produk dan tema untuk replay', async () => {
+    const logged = [];
+    const callbacks = {};
+    const engine = new Engine({
+      eventLog: { start() {}, stop() {}, write: (event) => logged.push(event) },
+      createTikTok: (handlers) => Object.assign(callbacks, handlers) && {
+        status: 'disconnected',
+        connect: async () => {},
+        disconnect: async () => {},
+      },
+    });
+    engine.applySetup({ product: 'dinapos', username: 'akun_uji' });
+    logged.length = 0;
+    await engine.connectTikTok();
+    callbacks.onEvent({ type: 'comment', userId: 'tt-1', username: 'a', avatarUrl: '', value: '13 bungkus' });
+    engine.dispose();
+    assert.deepEqual(logged[0], { type: 'setup', product: 'dinapos', theme: 'truck-cafe' });
+    assert.equal(logged[1].value, '13 bungkus');
   });
 
   it('dispose menghentikan semua timer', () => {

@@ -106,12 +106,17 @@ function Seats({ dining }) {
 }
 
 export default function DinaposQueue({ state, onSend }) {
-  const { lanes, dining, flow } = state;
+  const { lanes, dining, flow, sequence } = state;
   const onGift = (entry, amount) =>
     onSend(EVENTS.CONTROL_SIMULATE, { kind: SIMULATE_KINDS.GIFT, value: { coins: amount, userId: entry.userId } });
 
   return (
     <div className="space-y-4">
+      {sequence && (
+        <p className="rounded-md border border-orange-500 bg-orange-950 px-3 py-2 text-sm">
+          Big Spender berjalan: {sequence.phase === 'walking' ? 'menuju kasir' : 'bersorak'}. Kasir berhenti, gift lain ditahan.
+        </p>
+      )}
       <Block title="Antrean kasir" data={lanes.regular} onGift={onGift} />
       {dining && (
         <>

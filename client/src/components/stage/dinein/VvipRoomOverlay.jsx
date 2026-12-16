@@ -1,17 +1,42 @@
 import { memo, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { PHASES } from '@shared/events.js';
 import ChibiCustomer from './ChibiCustomer.jsx';
 
-const PIP_WIDTH = 384;
-const PIP_HEIGHT = 228;
+const PIP_WIDTH = 344;
+const PIP_HEIGHT = 204;
 const BG_WIDTH = 640;
 const BG_HEIGHT = 480;
 const SCALE_X = PIP_WIDTH / BG_WIDTH;
 const SCALE_Y = PIP_HEIGHT / BG_HEIGHT;
 
+function resolveVvipWaiterPose(visible, sequence) {
+  if (sequence?.type === 'big_spender' && sequence.phase === 'cheering') {
+    return 'cheer';
+  }
+  if (visible.some((e) => e.phase === PHASES.SEATED && !e.served)) {
+    return 'serve';
+  }
+  if (visible.length > 0) {
+    return 'serve';
+  }
+  return 'idle';
+}
+
+function resolveVvipGuestPose(entry, sequence) {
+  if (sequence?.type === 'big_spender' && sequence.phase === 'cheering') {
+    return 'cheer';
+  }
+  if (entry.phase === PHASES.TO_SEAT || entry.phase === PHASES.EXITING) {
+    return 'walk';
+  }
+  return 'sit';
+}
+
 /**
  * Overlay Picture-in-Picture (PiP) Ruang VVIP Truck Cafe di kiri atas Panel Game.
  * Hanya tampil saat ada tamu di `lanes.vvip` (maksimal 2 tamu tampil + "+N menunggu").
+ * Tamu VVIP yang membawa `order.mode: 'takeaway'` tetap diperlakukan sebagai dine-in di ruang VVIP.
  */
 function VvipRoomOverlay({
   vvipLane,
@@ -20,6 +45,8 @@ function VvipRoomOverlay({
   maxVisible = 2,
   hasActiveSpotlight = false,
   isFever = false,
+  sequence = null,
+  chatBubbles = {},
 }) {
   const bgUrl = themeConfig?.vvipBackground || '/assets/backgrounds/dinapos/vvip-room-truck-cafe.webp';
   const [bgError, setBgError] = useState(false);
@@ -36,6 +63,7 @@ function VvipRoomOverlay({
     { x: 215, y: 276 },
     { x: 425, y: 276 },
   ];
+  const waiterPose = resolveVvipWaiterPose(visible, sequence);
 
   return (
     <AnimatePresence>
@@ -80,68 +108,90 @@ function VvipRoomOverlay({
               />
             )}
 
-            {/* Pelayan VVIP di sisi kanan gazebo */}
+            {/* Pelayan VVIP di sisi kanan gazebo (proporsional dengan tamu VVIP) */}
             <img
-              src="/assets/props/dinapos/staff/waiter-vvip-truck-cafe-serve.svg"
+              src={`/assets/props/dinapos/staff/waiter-vvip-truck-cafe-${waiterPose}.svg`}
               alt="Pelayan VVIP"
-              className="animate-operator-breath absolute bottom-1.5 right-1.5 z-10 h-[96px] w-[76px] object-contain"
+              className={`${
+                waiterPose === 'cheer' ? 'animate-chibi-cheer' : 'animate-operator-breath'
+              } absolute bottom-0 right-0 z-10 h-[126px] w-[98px] object-contain`}
               decoding="async"
               draggable={false}
             />
 
-            {/* Tamu VVIP (maksimal 2 duduk di sofa hijau-oranye) */}
-            {visible.map((entry, idx) => {
-              const anchor = vvipAnchors[idx] || vvipAnchors[0];
-              const left = Math.round(anchor.x * SCALE_X);
-              const top = Math.round(anchor.y * SCALE_Y);
+            {/* Tamu VVIP (maksimal 2 duduk di sofa hijau-oranye, animasi masuk & keluar) */}
+            <AnimatePresence initial={false}>
+              {visible.map((entry, idx) => {
+                const anchor = vvipAnchors[idx] || vvipAnchors[0];
+                const left = Math.round(anchor.x * SCALE_X);
+                const top = Math.round(anchor.y * SCALE_Y);
+                const isEntering = entry.phase === PHASES.TO_SEAT;
+                const isExiting = entry.phase === PHASES.EXITING;
+                const guestPose = resolveVvipGuestPose(entry, sequence);
 
-              return (
-                <div
-                  key={entry.id}
-                  className="absolute z-20"
-                  style={{
-                    left,
-                    top,
-                    transform: 'translate(-50%, -62%)',
-                  }}
-                >
-                  <ChibiCustomer
-                    entry={entry}
-                    pose="sit"
-                    width={66}
-                    flip={idx === 1}
-                    isVvip
-                    showOrderPill={false}
-                    showPaidBadge={false}
-                  />
-                </div>
-              );
-            })}
+                return (
+                  <motion.div
+                    key={entry.id}
+                    initial={{ x: -30, y: top + 24, opacity: 0, scale: 0.85 }}
+                    animate={{
+                      x: isExiting ? -42 : isEntering ? left - 26 : left,
+                      y: isExiting ? top + 20 : isEntering ? top + 12 : top,
+                      opacity: isExiting ? 0.25 : 1,
+                      scale: 1,
+                    }}
+                    exit={{ x: -48, y: top + 24, opacity: 0, scale: 0.85 }}
+                    transition={{ type: 'spring', stiffness: 220, damping: 24 }}
+                    className="absolute left-0 top-0 z-20 will-change-transform"
+                  >
+                    <div style={{ transform: 'translate(-50%, -62%)' }}>
+                      <ChibiCustomer
+                        entry={entry}
+                        pose={guestPose}
+                        width={66}
+                        flip={isExiting ? true : idx === 1}
+                        isVvip
+                        isMoving={isEntering || isExiting}
+                        isEating={entry.phase === PHASES.SEATED && Boolean(entry.served)}
+                        showOrderPill={false}
+                        showPaidBadge={false}
+                        chatBubble={chatBubbles[entry.id] || null}
+                      />
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
 
             {/* Sajian menu VVIP di atas meja kopi bundar */}
             {visible.length > 0 && (
               <div className="pointer-events-none absolute bottom-[40px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2">
-                {visible.map((entry) =>
-                  entry.served && entry.order ? (
-                    <div
-                      key={`vvip-dish-${entry.id}`}
-                      className="flex items-center gap-1 rounded-full border-2 border-[#5C3D2E] bg-[#FFFBF2]/95 px-2 py-0.5 shadow"
-                    >
-                      <img
-                        src={`/assets/props/dinapos/menu/${entry.order.asset}.svg`}
-                        alt={entry.order.name}
-                        className="h-5 w-5 object-contain"
-                        draggable={false}
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                      <span className="max-w-[72px] truncate text-[10px] font-black text-[#5C3D2E]">
-                        {entry.order.name}
-                      </span>
-                    </div>
-                  ) : null,
-                )}
+                <AnimatePresence>
+                  {visible.map((entry) =>
+                    entry.served && entry.order && entry.phase !== PHASES.EXITING ? (
+                      <motion.div
+                        key={`vvip-dish-${entry.id}`}
+                        initial={{ opacity: 0, scale: 0.5, y: -10 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.6 }}
+                        transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                        className="flex items-center gap-1 rounded-full border-2 border-[#5C3D2E] bg-[#FFFBF2]/95 px-2 py-0.5 shadow"
+                      >
+                        <img
+                          src={`/assets/props/dinapos/menu/${entry.order.asset}.svg`}
+                          alt={entry.order.name}
+                          className="h-5 w-5 object-contain"
+                          draggable={false}
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                        <span className="max-w-[72px] truncate text-[10px] font-black text-[#5C3D2E]">
+                          {entry.order.name}
+                        </span>
+                      </motion.div>
+                    ) : null,
+                  )}
+                </AnimatePresence>
               </div>
             )}
           </div>
