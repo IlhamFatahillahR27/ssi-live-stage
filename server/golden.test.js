@@ -240,3 +240,28 @@ describe('golden PARIS', () => {
     });
   }
 });
+
+describe('fixture PARIS', () => {
+  const fixture = (name) => JSON.parse(readFileSync(new URL(`../shared/fixtures/${name}.json`, import.meta.url), 'utf8'));
+  const recorded = Object.keys(SCENARIOS).flatMap((name) => JSON.parse(readFileSync(`${GOLDEN_DIR}${name}.json`, 'utf8')));
+  const keys = (value) => Object.keys(value).sort();
+
+  it('state-update.json sebentuk dengan yang dikeluarkan engine', () => {
+    const data = fixture('state-update');
+    const states = recorded.filter(([, kind]) => kind === 'state').map(([, , state]) => state);
+    const entry = states.flatMap((state) => state.lanes.regular.visible)[0];
+    assert.deepEqual(keys(data), keys(states[0]));
+    assert.deepEqual(keys(data.setup), keys(states[0].setup));
+    for (const item of [...data.lanes.regular.visible, ...data.lanes.vvip.visible]) assert.deepEqual(keys(item), keys(entry));
+  });
+
+  it('stage-effects.json sebentuk dengan yang dikeluarkan engine', () => {
+    for (const [, kind, effect] of recorded) {
+      if (kind !== 'effect') continue;
+      const sample = fixture('stage-effects')[effect.type];
+      assert.ok(sample, effect.type);
+      assert.deepEqual(keys(sample), keys(effect), effect.type);
+      assert.deepEqual(keys(sample.data), keys(effect.data), effect.type);
+    }
+  });
+});

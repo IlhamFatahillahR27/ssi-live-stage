@@ -9,12 +9,12 @@ import {
   LANES,
   OVERRIDE_ACTIONS,
   SIMULATE_KINDS,
-  THEMES,
 } from '../shared/events.js';
-import { DEFAULT_SETUP, PARIS } from '../shared/products.js';
+import { DEFAULT_PRODUCT_ID, DEFAULT_SETUP, getFlow, getProduct } from '../shared/products/index.js';
+import { parseCommand } from './commandParser.js';
 import { normalizeSimulated } from './eventNormalizer.js';
 import { EventLog } from './eventLog.js';
-import { QueueManager } from './queueManager.js';
+import { createFlow } from './flowFactory.js';
 import { SimulatedUsers } from './simulation.js';
 import { TikTokService } from './tiktokService.js';
 import { analyzeChat } from './chatFilter.js';
@@ -32,7 +32,8 @@ export class Engine {
    * @param {(state: object) => void} options.emitState kirim `state:update` ke stage dan control
    * @param {(effect: object) => void} options.emitEffect kirim `stage:effect` ke stage
    * @param {(alert: {code: string, message: string}) => void} [options.emitAlert] kirim `alert:operator` ke control
-   * @param {object} [options.queueOptions] diteruskan ke QueueManager (untuk test).
+   * @param {object} [options.product] produk awal; selanjutnya dipilih lewat `control:setup`
+   * @param {object} [options.queueOptions] diteruskan ke pengelola antrean (untuk test).
    *   `schedule`, `cancel`, `random`, dan `now` juga dipakai engine untuk Fever dan idle.
    * @param {(callbacks: object) => object} [options.createTikTok] pabrik TikTokService (untuk test)
    * @param {EventLog} [options.eventLog] log event TikTok (untuk debugging dan replay)
@@ -41,7 +42,7 @@ export class Engine {
     emitState = () => {},
     emitEffect = () => {},
     emitAlert = () => {},
-    product = PARIS,
+    product = getProduct(DEFAULT_PRODUCT_ID),
     queueOptions = {},
     createTikTok = (callbacks) => new TikTokService(callbacks),
     eventLog = null,
@@ -85,23 +86,21 @@ export class Engine {
       onStatus: (connection) => this._setConnection(connection),
       onAlert: (alert) => this.emitAlert(alert),
     });
-    this.queue = new QueueManager({
-      product,
-      getGateMode: () => this.setup.gateMode,
-      getServiceMultiplier: () => (this.fever.active ? this.product.rules.fever.serviceMultiplier : 1),
-      onChange: () => {
-        this.emitState(this.getState());
-        this._checkOverload();
-      },
-      ...queueOptions,
-    });
+    this.queueOptions = queueOptions;
+    this.queue = this._createQueue();
     this._restartIdle();
   }
 
-  /** Snapshot penuh sesuai ROADMAP bagian 5.2. */
+  /**
+   * Snapshot penuh sesuai ROADMAP bagian 5.2. Produk selain PARIS menambah field dari kontrak Dinapos
+   * bagian 4; tanpa `setup.product` dan `flow` berarti PARIS dengan flow lane.
+   */
   getState() {
+    const extended = this.product.id !== DEFAULT_PRODUCT_ID;
     return {
-      setup: { ...this.setup },
+      setup: extended ? { ...this.setup, product: this.product.id } : { ...this.setup },
+      // menu, dining, dan sequence diisi mulai Tahap 1.
+      ...(extended && { flow: getFlow(this.product, this.setup.theme), menu: null, dining: null, sequence: null }),
       connection: this.connection,
       lanes: this.queue.snapshot(),
       fever: { ...this.fever, target: this.product.rules.likeTarget },
@@ -113,15 +112,31 @@ export class Engine {
     };
   }
 
-  /** `control:setup`. Field yang tidak valid diabaikan. */
+  /**
+   * `control:setup`. Field yang tidak valid diabaikan, termasuk tema milik produk lain.
+   * Ganti produk atau flow mengosongkan antrean dan akumulasi gift sebelum state dipancarkan.
+   */
   applySetup(payload) {
+    const previousProduct = this.product;
+    const previousFlow = getFlow(previousProduct, this.setup.theme);
+    const product = payload?.product === undefined ? previousProduct : getProduct(payload.product);
+    // Id produk yang tidak dikenal tidak boleh memindahkan panel ke produk default.
+    this.product = product.id === payload?.product ? product : previousProduct;
+    const changed = this.product !== previousProduct;
+
     const next = { ...this.setup };
     if (typeof payload?.username === 'string') {
       next.username = payload.username.trim().replace(/^@/, '').slice(0, USERNAME_LIMIT);
     }
-    if (Object.values(THEMES).includes(payload?.theme)) next.theme = payload.theme;
-    if (Object.values(GATE_MODES).includes(payload?.gateMode)) next.gateMode = payload.gateMode;
+    if (changed) {
+      next.theme = Object.keys(this.product.themes)[0];
+      next.gateMode = this.product.gateModes ? DEFAULT_SETUP.gateMode : null;
+    }
+    if (Object.hasOwn(this.product.themes, payload?.theme)) next.theme = payload.theme;
+    if (this.product.gateModes && Object.values(GATE_MODES).includes(payload?.gateMode)) next.gateMode = payload.gateMode;
     this.setup = next;
+
+    if (changed || getFlow(this.product, next.theme) !== previousFlow) this._replaceQueue();
     this.emitState(this.getState());
   }
 
@@ -212,10 +227,10 @@ export class Engine {
 
     switch (event.type) {
       case SIMULATE_KINDS.COMMENT: {
-        const command = this._menuCommand(event.value);
-        if (!command) break;
+        const order = this._menuCommand(event.value);
+        if (!order) break;
         this._restartIdle();
-        this._send(this.queue.join(user, command.vehicle));
+        this._send(this.queue.join(user, order));
         break;
       }
       case SIMULATE_KINDS.GIFT:
@@ -247,6 +262,29 @@ export class Engine {
     this.tiktok.disconnect();
     this.eventLog?.stop();
     this.queue.dispose();
+  }
+
+  // ---- Antrean ----
+
+  _createQueue() {
+    return createFlow(this.product, this.setup.theme, {
+      getGateMode: () => this.setup.gateMode,
+      getServiceMultiplier: () => (this.fever.active ? this.product.rules.fever.serviceMultiplier : 1),
+      onChange: () => {
+        this.emitState(this.getState());
+        this._checkOverload();
+      },
+      ...this.queueOptions,
+    });
+  }
+
+  _replaceQueue() {
+    const previous = this.queue;
+    previous.dispose();
+    this.queue = this._createQueue();
+    // Id entri tidak boleh terulang: stage mungkin masih menganimasikan entri lama.
+    this.queue.nextId = previous.nextId;
+    this.overloaded = false;
   }
 
   // ---- Komentar bebas dan moderasi ----
@@ -377,7 +415,9 @@ export class Engine {
   _spawnNpc() {
     const names = this.product.npcNames;
     if (!this.npcEnabled || names.length === 0 || this.queue.lanes[LANES.REGULAR].entries.length > 0) return;
+    // NPC yang memesan menu baru dibuat di Tahap 3.
     const { commands } = this.product;
+    if (!commands) return;
     this.npcCount += 1;
     const user = {
       userId: `npc-${this.npcCount}`,
@@ -385,7 +425,7 @@ export class Engine {
       avatarUrl: '',
       isNpc: true,
     };
-    this.queue.join(user, commands[Math.floor(this.random() * commands.length)].vehicle);
+    this.queue.join(user, { vehicle: commands[Math.floor(this.random() * commands.length)].vehicle });
   }
 
   _announcementTick() {
@@ -428,8 +468,7 @@ export class Engine {
   }
 
   _menuCommand(text) {
-    const key = String(text).trim();
-    return this.product.commands.find((item) => item.key === key);
+    return parseCommand(text, this.product, this.setup.theme);
   }
 
   _isMenuComment(text) {

@@ -2,7 +2,7 @@
 // traktir, dan anti-duplikat. Server adalah satu-satunya sumber state (ROADMAP bagian 5).
 
 import { EFFECTS, GATE_MODES, LANES, PHASES, VEHICLES } from '../shared/events.js';
-import { PARIS } from '../shared/products.js';
+import { PARIS, resolveServiceMs } from '../shared/products/index.js';
 
 const REGULAR_VEHICLES = [VEHICLES.MOTOR, VEHICLES.MOBIL, VEHICLES.BUS];
 const GIFT_TRACK_LIMIT = 5000;
@@ -64,9 +64,12 @@ export class QueueManager {
 
   /**
    * Komentar menu: user masuk antrean reguler. Diabaikan jika user sudah punya kendaraan aktif.
+   * @param {object} user
+   * @param {{ vehicle: string } | string} order hasil commandParser, atau nama kendaraan
    * @returns {object[]} stage:effect yang harus dikirim
    */
-  join(user, vehicle) {
+  join(user, order) {
+    const vehicle = typeof order === 'string' ? order : order?.vehicle;
     if (!REGULAR_VEHICLES.includes(vehicle) || this.find(user.userId)) return [];
     this._add(LANES.REGULAR, user, vehicle);
     this._changed();
@@ -242,7 +245,8 @@ export class QueueManager {
   _enter(lane, entry, phase) {
     this._stopTimer(lane);
     entry.phase = phase;
-    const ms = Math.round(this.rules.serviceMs[this.getGateMode()][phase] * this.getServiceMultiplier());
+    const base = resolveServiceMs(this.product, { gateMode: this.getGateMode() }, phase);
+    const ms = Math.round(base * this.getServiceMultiplier());
     lane.timer = this.schedule(() => this._advance(lane, entry), ms);
   }
 
