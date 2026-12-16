@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { EFFECTS, GATE_MODES, PHASES, THEMES } from '@shared/events.js';
-import { PARIS } from '@shared/products.js';
+import { EFFECTS, FLOWS, GATE_MODES, PHASES, PRODUCT_IDS, THEMES } from '@shared/events.js';
+import { resolveServiceMs } from '@shared/products.js';
 import {
   audioManager,
   getManlessPaymentMethod,
 } from '../../utils/audioManager.js';
+import { resolveFlow, resolveProduct, resolveThemeId } from './useProduct.js';
 
 const SPOTLIGHT_GAP_MS = 240;
 const MAX_SPOTLIGHT_QUEUE = 8;
@@ -108,11 +109,15 @@ export function useStageDirector({ stageState, enabled = true }) {
     audioManager.setTtsEnabled(stageState?.ttsEnabled !== false);
   }, [enabled, stageState?.ttsEnabled]);
 
-  // Sinkronisasi tema aktif (profil audio tenang untuk tema Rumah Sakit).
+  // Sinkronisasi produk & tema aktif (profil audio tenang untuk tema Rumah Sakit / Restoran).
+  const activeProduct = resolveProduct(stageState);
+  const activeThemeId = resolveThemeId(stageState, activeProduct);
+
   useEffect(() => {
     if (!enabled) return;
-    audioManager.setTheme(stageState?.setup?.theme || THEMES.RUKO);
-  }, [enabled, stageState?.setup?.theme]);
+    audioManager.setProduct(activeProduct);
+    audioManager.setTheme(activeThemeId);
+  }, [enabled, activeProduct, activeThemeId]);
 
   // Sinkronisasi loop audio Fever Mode (`inFeverMode`) dengan state.fever.active.
   useEffect(() => {
@@ -229,29 +234,35 @@ export function useStageDirector({ stageState, enabled = true }) {
   useEffect(() => {
     if (!enabled || !stageState) return;
 
+    const product = resolveProduct(stageState);
+    const themeId = resolveThemeId(stageState, product);
+    const flow = resolveFlow(stageState, product, themeId);
+    const isParisLane = product.id === PRODUCT_IDS.PARIS && flow === FLOWS.LANE;
+
     const regularFront = stageState.lanes?.regular?.visible?.[0] || null;
     const vvipFront = stageState.lanes?.vvip?.visible?.[0] || null;
-    const regularBarrierOpen = regularFront?.phase === PHASES.EXITING;
-    const vvipBarrierOpen = vvipFront?.phase === PHASES.EXITING;
+    const regularBarrierOpen = isParisLane && regularFront?.phase === PHASES.EXITING;
+    const vvipBarrierOpen = isParisLane && vvipFront?.phase === PHASES.EXITING;
     const gateMode = stageState.setup?.gateMode || GATE_MODES.MANLESS;
-    const baseTiming = PARIS.rules.serviceMs[gateMode] || PARIS.rules.serviceMs.manless;
+    const setupForTiming = { ...stageState.setup, gateMode };
     const feverMult = stageState.fever?.active
-      ? PARIS.rules.fever.serviceMultiplier || 0.4
+      ? product.rules?.fever?.serviceMultiplier || 0.4
       : 1;
     const serviceTiming = {
-      at_gate: Math.round(baseTiming.at_gate * feverMult),
-      paying: Math.round(baseTiming.paying * feverMult),
-      exiting: Math.round(baseTiming.exiting * feverMult),
+      at_gate: Math.round((resolveServiceMs(product, setupForTiming, 'at_gate') || 1500) * feverMult),
+      paying: Math.round((resolveServiceMs(product, setupForTiming, 'paying') || 1500) * feverMult),
+      exiting: Math.round((resolveServiceMs(product, setupForTiming, 'exiting') || 1000) * feverMult),
     };
 
     const prev = prevStateRef.current;
 
     // Abaikan snapshot pertama (initial connect / refresh / reconnect) agar tidak bunyi mendadak,
-    // tetapi tetap sinkronkan ulang status audio (mute, TTS, tema, loop fever) dengan state server.
+    // tetapi tetap sinkronkan ulang status audio (mute, TTS, produk, tema, loop fever) dengan state server.
     if (!prev.initialized) {
       audioManager.setMuted(Boolean(stageState.muted));
       audioManager.setTtsEnabled(stageState.ttsEnabled !== false);
-      audioManager.setTheme(stageState.setup?.theme || THEMES.RUKO);
+      audioManager.setProduct(product);
+      audioManager.setTheme(themeId);
       audioManager.setFeverActive(Boolean(stageState.fever?.active));
       prevStateRef.current = {
         initialized: true,
@@ -261,6 +272,20 @@ export function useStageDirector({ stageState, enabled = true }) {
         vvipFrontId: vvipFront?.id || null,
         vvipFrontPhase: vvipFront?.phase || null,
         vvipBarrierOpen,
+      };
+      return;
+    }
+
+    // SFX transisi palang & kendaraan hanya untuk adegan PARIS lane.
+    if (!isParisLane) {
+      prevStateRef.current = {
+        initialized: true,
+        regularFrontId: regularFront?.id || null,
+        regularFrontPhase: regularFront?.phase || null,
+        regularBarrierOpen: false,
+        vvipFrontId: vvipFront?.id || null,
+        vvipFrontPhase: vvipFront?.phase || null,
+        vvipBarrierOpen: false,
       };
       return;
     }
@@ -385,8 +410,9 @@ export function useStageDirector({ stageState, enabled = true }) {
 
   const enqueueSpotlight = useCallback(
     (effect) => {
+      const product = resolveProduct(stageStateRef.current);
       const coins = Number(effect.data?.coins) || 0;
-      const isBigSpender = coins >= PARIS.rules.coins.batchMin;
+      const isBigSpender = coins >= (product.rules?.coins?.batchMin || 100);
       const username = effect.user?.username || 'Sultan';
       const avatarUrl = effect.user?.avatarUrl || '';
 
@@ -412,7 +438,7 @@ export function useStageDirector({ stageState, enabled = true }) {
         avatarUrl,
         coins,
         isBigSpender,
-        durationMs: PARIS.rules.spotlightMs || 5000,
+        durationMs: product.rules?.spotlightMs || 5000,
       };
 
       // Batasi antrean spotlight agar tidak membengkak saat banjir gift; prioritaskan Big Spender.
@@ -718,7 +744,8 @@ export function useStageDirector({ stageState, enabled = true }) {
   }, []);
 
   const addBackgroundWalker = useCallback((walkerInfo, options = {}) => {
-    const maxBg = Math.max(3, PARIS.rules.chatWalker?.maxBackgroundWalkers || 3);
+    const product = resolveProduct(stageStateRef.current);
+    const maxBg = Math.max(3, product.rules?.chatWalker?.maxBackgroundWalkers || 3);
     const bgId = `bgwalk-${idCounterRef.current++}`;
     const isActiveChat = Boolean(options.activeChat && walkerInfo.text);
     const item = {
@@ -818,7 +845,8 @@ export function useStageDirector({ stageState, enabled = true }) {
         removeBackgroundWalker(candidate.bgWalkerId);
       }
 
-      const displayMs = PARIS.rules.chatWalker?.displayMs || 6000;
+      const product = resolveProduct(currentState);
+      const displayMs = product.rules?.chatWalker?.displayMs || 6000;
       // Hanya walker yang di-HIGHLIGHT yang dibacakan TTS (trotoar tidak pernah dibacakan).
       const canSpeak =
         Boolean(candidate.speakAllowed) &&
@@ -872,7 +900,8 @@ export function useStageDirector({ stageState, enabled = true }) {
         (currentState?.lanes?.regular?.visible?.length || 0) > 0 ||
         (currentState?.lanes?.vvip?.visible?.length || 0) > 0;
 
-      const maxLen = PARIS.rules.chatWalker?.maxLength || 45;
+      const product = resolveProduct(currentState);
+      const maxLen = product.rules?.chatWalker?.maxLength || 45;
       const rawText = String(effect.data?.text || '').trim();
       if (!rawText) return;
       const text = rawText.length > maxLen ? `${rawText.slice(0, maxLen - 1)}…` : rawText;
@@ -935,8 +964,9 @@ export function useStageDirector({ stageState, enabled = true }) {
         }
 
         case EFFECTS.SPOTLIGHT: {
+          const product = resolveProduct(stageStateRef.current);
           const coins = Number(effect.data?.coins) || 0;
-          const isBigSpender = coins >= PARIS.rules.coins.batchMin;
+          const isBigSpender = coins >= (product.rules?.coins?.batchMin || 100);
           if (isBigSpender) {
             audioManager.playSfx('bigSpender', { channel: 'gift' });
             fireConfetti();

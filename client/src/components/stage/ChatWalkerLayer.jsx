@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { PARIS } from '@shared/products.js';
+import { DEFAULT_PRODUCT_ID, getProduct } from '@shared/products.js';
 import CartoonHead from './CartoonHead.jsx';
 import CharacterAvatar from './CharacterAvatar.jsx';
 
@@ -191,13 +191,14 @@ function ChibiFigure({
  *   tetap berjalan santai di **trotoar depan bangunan** (belakang pos & kendaraan, tanpa highlight).
  */
 function ChatWalkerLayer({
+  product = getProduct(DEFAULT_PRODUCT_ID),
   primaryWalker = null,
   backgroundWalkers = [],
   sidewalkWalkers = [],
   sceneMode = 'storefront',
 }) {
   const isStorefront = sceneMode === 'storefront';
-  const displaySec = Math.max(3, (PARIS.rules.chatWalker?.displayMs || 6000) / 1000);
+  const displaySec = Math.max(3, (product?.rules?.chatWalker?.displayMs || 6000) / 1000);
 
   return (
     <div

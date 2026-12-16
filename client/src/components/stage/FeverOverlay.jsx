@@ -1,5 +1,7 @@
 import { memo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { PRODUCT_IDS } from '@shared/events.js';
+import { DEFAULT_PRODUCT_ID, getProduct } from '@shared/products.js';
 import FeverProgressBar from './FeverProgressBar.jsx';
 
 /**
@@ -9,14 +11,21 @@ import FeverProgressBar from './FeverProgressBar.jsx';
  * - Saat belum aktif & ada progres like: menampilkan pill progres compact di pojok kiri bawah.
  */
 function FeverOverlay({
+  product = getProduct(DEFAULT_PRODUCT_ID),
   fever,
   isCalmTheme = false,
   isMuted = false,
   hasActiveSpotlight = false,
+  compactPosition = 'bottom-left',
 }) {
+  const isDinapos = product?.id === PRODUCT_IDS.DINAPOS;
+  const feverLabel = (product?.rules?.fever?.label || 'Palang Kilat').toUpperCase();
   const active = Boolean(fever?.active);
   const likes = Number(fever?.likes) || 0;
   const showCompactBar = active || likes > 0;
+  const isTopRight = compactPosition === 'top-right';
+  const bottomPos = isMuted ? 56 : 16;
+  const topRightPos = hasActiveSpotlight ? 162 : active ? 68 : 16;
 
   return (
     <div
@@ -89,7 +98,7 @@ function FeverOverlay({
               >
                 <span className="text-[20px]">⚡</span>
                 <span className="text-[16px] font-black uppercase tracking-widest">
-                  PALANG KILAT • SUPER CEPAT
+                  {feverLabel} • SUPER CEPAT
                 </span>
                 <span className="text-[20px]">⚡</span>
               </div>
@@ -98,19 +107,22 @@ function FeverOverlay({
         )}
       </AnimatePresence>
 
-      {/* FeverProgressBar compact di sudut bawah-kiri Panel Game */}
+      {/* FeverProgressBar compact: bawah-kiri untuk PARIS, kanan-atas untuk Dinapos agar plaza bawah lega */}
       <AnimatePresence>
         {showCompactBar && (
           <motion.div
             key="fever-compact-progress"
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: isTopRight ? -14 : 18 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 16 }}
+            exit={{ opacity: 0, y: isTopRight ? -12 : 16 }}
             transition={{ duration: 0.28 }}
-            className="absolute left-5 w-[312px] transition-[bottom] duration-300"
-            style={{ bottom: isMuted ? 56 : 16 }}
+            className={`absolute w-[312px] transition-[top,bottom] duration-300 ${
+              isTopRight ? 'right-5' : 'left-5'
+            }`}
+            style={isTopRight ? { top: topRightPos } : { bottom: bottomPos }}
           >
             <FeverProgressBar
+              product={product}
               fever={fever}
               variant="compact"
               isCalmTheme={isCalmTheme}

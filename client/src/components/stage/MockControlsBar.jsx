@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { GATE_MODES, THEMES } from '@shared/events.js';
-import { PARIS } from '@shared/products.js';
+import { GATE_MODES, PRODUCT_IDS, THEMES } from '@shared/events.js';
+import { useProduct } from './useProduct.js';
 
 /**
  * Panel uji cepat khusus mode `?mock=1`.
  * Terlipat default di pojok kanan bawah agar tidak mengganggu preview stage.
+ * Mendukung PARIS maupun Dinapos (`/stage?mock=1&product=dinapos&theme=truck-cafe`).
  */
 export default function MockControlsBar({
   controls,
@@ -13,6 +14,7 @@ export default function MockControlsBar({
   panelMode = 'game',
 }) {
   const [open, setOpen] = useState(false);
+  const { product, productId, themeId, isParis, isDinapos } = useProduct(state);
 
   if (!controls) return null;
 
@@ -23,25 +25,39 @@ export default function MockControlsBar({
   const isTtsEnabled = state?.ttsEnabled !== false;
   const isChatTtsEnabled = Boolean(state?.chatTtsEnabled);
   const isFever = Boolean(state?.fever?.active);
-  const activeTheme = state?.setup?.theme || THEMES.RUKO;
+  const feverLabel = product?.rules?.fever?.label || 'Fever';
+  const effectKeys = controls.getEffectKeys ? controls.getEffectKeys() : controls.effectKeys || [];
+
+  const panelQuerySuffix = isDinapos
+    ? `&product=${PRODUCT_IDS.DINAPOS}&theme=${themeId}`
+    : '';
 
   if (!open) {
     return (
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-3 right-3 z-50 rounded-lg border border-[#FAF50A]/70 bg-[#141A22]/95 px-3 py-1.5 text-xs font-bold text-[#FAF50A] shadow-lg hover:bg-[#232D3A]"
+        className={`fixed bottom-3 right-3 z-50 rounded-lg border px-3 py-1.5 text-xs font-bold shadow-lg ${
+          isDinapos
+            ? 'border-[#FF9100]/80 bg-[#093B1F]/95 text-[#FFBA52] hover:bg-[#0E562C]'
+            : 'border-[#FAF50A]/70 bg-[#141A22]/95 text-[#FAF50A] hover:bg-[#232D3A]'
+        }`}
       >
-        Mock Panel
+        Mock Panel ({product.name})
       </button>
     );
   }
 
+  const themeButtons = Object.entries(product.themes).map(([id, cfg]) => ({
+    id,
+    label: id === THEMES.RUMAH_SAKIT ? 'RS (Tenang)' : cfg.label,
+  }));
+
   return (
     <aside className="fixed bottom-3 right-3 z-50 max-h-[86vh] w-80 overflow-y-auto rounded-xl border border-slate-600/80 bg-[#141A22]/95 p-3 text-xs text-slate-100 shadow-2xl backdrop-blur-md">
       <div className="mb-2 flex items-center justify-between border-b border-slate-700 pb-2">
-        <span className="font-black tracking-wide text-[#FAF50A]">
-          MOCK STAGE ({panelMode})
+        <span className={`font-black tracking-wide ${isDinapos ? 'text-[#FFBA52]' : 'text-[#FAF50A]'}`}>
+          MOCK {product.name.toUpperCase()} ({panelMode})
         </span>
         <button
           type="button"
@@ -52,10 +68,41 @@ export default function MockControlsBar({
         </button>
       </div>
 
+      {/* Ganti Produk (PARIS / Dinapos) */}
+      <div className="mb-2.5">
+        <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          Produk
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => controls.setProduct?.(PRODUCT_IDS.PARIS, THEMES.RUKO)}
+            className={`rounded-md px-2 py-1.5 font-black transition ${
+              isParis
+                ? 'bg-[#FAF50A] text-[#1E242B]'
+                : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+            }`}
+          >
+            PARIS
+          </button>
+          <button
+            type="button"
+            onClick={() => controls.setProduct?.(PRODUCT_IDS.DINAPOS, THEMES.TRUCK_CAFE)}
+            className={`rounded-md px-2 py-1.5 font-black transition ${
+              isDinapos
+                ? 'bg-[#0E9347] text-white'
+                : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+            }`}
+          >
+            Dinapos
+          </button>
+        </div>
+      </div>
+
       {/* Ganti Panel */}
       <div className="mb-2.5 grid grid-cols-2 gap-1.5">
         <a
-          href="/stage?panel=game&mock=1"
+          href={`/stage?panel=game&mock=1${panelQuerySuffix}`}
           className={`rounded-md px-2 py-1.5 text-center font-bold ${
             panelMode === 'game'
               ? 'bg-sky-500 text-slate-950'
@@ -65,7 +112,7 @@ export default function MockControlsBar({
           Panel Game
         </a>
         <a
-          href="/stage?panel=header&mock=1"
+          href={`/stage?panel=header&mock=1${panelQuerySuffix}`}
           className={`rounded-md px-2 py-1.5 text-center font-bold ${
             panelMode === 'header'
               ? 'bg-sky-500 text-slate-950'
@@ -76,24 +123,22 @@ export default function MockControlsBar({
         </a>
       </div>
 
-      {/* Pilih Tema (3 Tema × 2 Mode = 6 Kombinasi) */}
+      {/* Pilih Tema */}
       <div className="mb-2.5">
         <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          Tema Latar (3B)
+          Tema Latar ({productId})
         </div>
         <div className="grid grid-cols-3 gap-1.5">
-          {[
-            { id: THEMES.RUKO, label: PARIS.themes.ruko.label },
-            { id: THEMES.KAMPUS, label: PARIS.themes.kampus.label },
-            { id: THEMES.RUMAH_SAKIT, label: 'RS (Tenang)' },
-          ].map((item) => (
+          {themeButtons.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => controls.setTheme(item.id)}
               className={`rounded-md px-2 py-1.5 font-bold transition ${
-                activeTheme === item.id
-                  ? 'bg-[#FAF50A] text-[#1E242B]'
+                themeId === item.id
+                  ? isDinapos
+                    ? 'bg-[#FF9100] text-white'
+                    : 'bg-[#FAF50A] text-[#1E242B]'
                   : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
               }`}
             >
@@ -103,29 +148,30 @@ export default function MockControlsBar({
         </div>
       </div>
 
-      {/* Mode Gate & Mute */}
+      {/* Mode Gate (PARIS saja) & Audio */}
       <div className="mb-2.5">
         <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          Mode Gate & Audio
+          {isParis ? 'Mode Gate & Audio' : 'Audio & TTS'}
         </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          {[
-            { id: GATE_MODES.MANLESS, label: 'Manless' },
-            { id: GATE_MODES.OPERATOR, label: 'Operator' },
-          ].map((mode) => (
-            <button
-              key={mode.id}
-              type="button"
-              onClick={() => controls.setGateMode(mode.id)}
-              className={`rounded-md px-2 py-1.5 font-bold transition ${
-                state?.setup?.gateMode === mode.id
-                  ? 'bg-[#FAF50A] text-[#1E242B]'
-                  : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
-              }`}
-            >
-              {mode.label}
-            </button>
-          ))}
+        <div className={`grid gap-1.5 ${isParis ? 'grid-cols-3' : 'grid-cols-1'}`}>
+          {isParis &&
+            [
+              { id: GATE_MODES.MANLESS, label: 'Manless' },
+              { id: GATE_MODES.OPERATOR, label: 'Operator' },
+            ].map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => controls.setGateMode(mode.id)}
+                className={`rounded-md px-2 py-1.5 font-bold transition ${
+                  state?.setup?.gateMode === mode.id
+                    ? 'bg-[#FAF50A] text-[#1E242B]'
+                    : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                }`}
+              >
+                {mode.label}
+              </button>
+            ))}
           <button
             type="button"
             onClick={() => controls.toggleMute()}
@@ -164,10 +210,51 @@ export default function MockControlsBar({
         </div>
       </div>
 
-      {/* Uji Event Tahap 3B: Follow, Share, Fever, NPC, Announcement */}
+      {/* Preset Dinapos */}
+      {isDinapos && (
+        <div className="mb-2.5">
+          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Fixture Dinapos (1B)
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {[
+              { key: 'dinapos_dinein', label: 'Filling (Default)' },
+              { key: 'dinapos_eating', label: 'Eating (Penuh)' },
+              { key: 'dinapos_sequence', label: 'Big Spender Seq' },
+              { key: 'dinapos_vvip_full', label: 'VVIP 2 + Antre' },
+              { key: 'dinapos_empty', label: 'Kosong' },
+            ].map((preset) => (
+              <button
+                key={preset.key}
+                type="button"
+                onClick={() => controls.loadPreset(preset.key)}
+                className="rounded-md bg-slate-800 px-2 py-1.5 font-semibold text-slate-200 hover:bg-slate-700"
+              >
+                {preset.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => controls.rotateMenu?.()}
+              className="rounded-md bg-[#0E9347] px-2 py-1.5 font-bold text-white hover:bg-[#0B7A3A]"
+            >
+              ↻ Putar Menu
+            </button>
+            <button
+              type="button"
+              onClick={() => controls.toggleSeatCapacity?.()}
+              className="col-span-2 rounded-md bg-amber-700/85 px-2 py-1.5 font-bold text-white hover:bg-amber-600"
+            >
+              🪑 Ubah Kursi ({state?.dining?.settings?.capacity || 8})
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Simulasi Event & Fever */}
       <div className="mb-2.5">
         <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          Simulasi Event & Fever (3B)
+          Simulasi Event & {feverLabel}
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           <button
@@ -200,7 +287,7 @@ export default function MockControlsBar({
                 : 'bg-amber-600 text-white hover:bg-amber-500'
             }`}
           >
-            {isFever ? '⚡ Stop Fever' : '⚡ Palang Kilat'}
+            {isFever ? '⚡ Stop Fever' : `⚡ ${feverLabel}`}
           </button>
           <button
             type="button"
@@ -216,66 +303,70 @@ export default function MockControlsBar({
           >
             📢 Pengumuman
           </button>
-          <button
-            type="button"
-            onClick={() => controls.triggerChatWalker()}
-            className="col-span-2 rounded-md bg-teal-700/90 px-2 py-1.5 font-bold text-white hover:bg-teal-600"
-          >
-            🚶 Chat Bebas (Pejalan Kaki)
-          </button>
+          {isParis && (
+            <button
+              type="button"
+              onClick={() => controls.triggerChatWalker()}
+              className="col-span-2 rounded-md bg-teal-700/90 px-2 py-1.5 font-bold text-white hover:bg-teal-600"
+            >
+              🚶 Chat Bebas (Pejalan Kaki)
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Uji Siklus & Efek Tahap 2B */}
-      <div className="mb-2.5">
-        <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          Simulasi Animasi & Audio (2B)
+      {/* Uji Siklus & Efek (PARIS) */}
+      {isParis && (
+        <div className="mb-2.5">
+          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Simulasi Animasi & Audio (2B)
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => controls.runRegularCycle()}
+              className="rounded-md bg-emerald-700 px-2 py-1.5 font-bold text-white hover:bg-emerald-600"
+            >
+              ▶ Siklus Reguler
+            </button>
+            <button
+              type="button"
+              onClick={() => controls.runVvipCycle()}
+              className="rounded-md bg-amber-600 px-2 py-1.5 font-bold text-white hover:bg-amber-500"
+            >
+              ★ Siklus VVIP
+            </button>
+            <button
+              type="button"
+              onClick={() => controls.triggerSpotlightQueue()}
+              className="rounded-md bg-amber-500/25 px-2 py-1.5 font-bold text-[#FAF50A] hover:bg-amber-500/35"
+            >
+              Antre 3 Spotlight
+            </button>
+            <button
+              type="button"
+              onClick={() => controls.triggerBigSpender()}
+              className="rounded-md bg-gradient-to-r from-amber-500 to-emerald-600 px-2 py-1.5 font-black text-slate-950 hover:opacity-90"
+            >
+              🎉 Big Spender 100+
+            </button>
+            <button
+              type="button"
+              onClick={() => controls.triggerTreat()}
+              className="rounded-md bg-emerald-800/80 px-2 py-1.5 font-bold text-emerald-100 hover:bg-emerald-700"
+            >
+              ✨ Traktir Depan
+            </button>
+            <button
+              type="button"
+              onClick={() => controls.triggerTtsPriorityTest()}
+              className="rounded-md bg-indigo-700/85 px-2 py-1.5 font-bold text-white hover:bg-indigo-600"
+            >
+              🎙 Uji Prioritas TTS
+            </button>
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            onClick={() => controls.runRegularCycle()}
-            className="rounded-md bg-emerald-700 px-2 py-1.5 font-bold text-white hover:bg-emerald-600"
-          >
-            ▶ Siklus Reguler
-          </button>
-          <button
-            type="button"
-            onClick={() => controls.runVvipCycle()}
-            className="rounded-md bg-amber-600 px-2 py-1.5 font-bold text-white hover:bg-amber-500"
-          >
-            ★ Siklus VVIP
-          </button>
-          <button
-            type="button"
-            onClick={() => controls.triggerSpotlightQueue()}
-            className="rounded-md bg-amber-500/25 px-2 py-1.5 font-bold text-[#FAF50A] hover:bg-amber-500/35"
-          >
-            Antre 3 Spotlight
-          </button>
-          <button
-            type="button"
-            onClick={() => controls.triggerBigSpender()}
-            className="rounded-md bg-gradient-to-r from-amber-500 to-emerald-600 px-2 py-1.5 font-black text-slate-950 hover:opacity-90"
-          >
-            🎉 Big Spender 100+
-          </button>
-          <button
-            type="button"
-            onClick={() => controls.triggerTreat()}
-            className="rounded-md bg-emerald-800/80 px-2 py-1.5 font-bold text-emerald-100 hover:bg-emerald-700"
-          >
-            ✨ Traktir Depan
-          </button>
-          <button
-            type="button"
-            onClick={() => controls.triggerTtsPriorityTest()}
-            className="rounded-md bg-indigo-700/85 px-2 py-1.5 font-bold text-white hover:bg-indigo-600"
-          >
-            🎙 Uji Prioritas TTS
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* Toggle Overlay VVIP */}
       <div className="mb-2.5">
@@ -288,37 +379,40 @@ export default function MockControlsBar({
               : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
           }`}
         >
-          Overlay VVIP: {hasVvip ? 'TAMPIL (Klik Sembunyikan)' : 'KOSONG (Klik Munculkan)'}
+          {isDinapos ? 'Ruang VVIP' : 'Overlay VVIP'}:{' '}
+          {hasVvip ? 'TAMPIL (Klik Sembunyikan)' : 'KOSONG (Klik Munculkan)'}
         </button>
       </div>
 
-      {/* Preset State */}
-      <div className="mb-2.5">
-        <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          Preset Fixture
+      {/* Preset State PARIS */}
+      {isParis && (
+        <div className="mb-2.5">
+          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Preset Fixture
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {[
+              { key: 'default', label: 'Default + VVIP' },
+              { key: 'regular_only', label: 'Reguler Saja' },
+              { key: 'operator', label: 'Mode Operator' },
+              { key: 'exiting', label: 'Palang Buka' },
+              { key: 'busy', label: 'Ramai + VVIP' },
+              { key: 'empty', label: 'Kosong' },
+            ].map((preset) => (
+              <button
+                key={preset.key}
+                type="button"
+                onClick={() => controls.loadPreset(preset.key)}
+                className="rounded-md bg-slate-800 px-2 py-1.5 font-semibold text-slate-200 hover:bg-slate-700"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          {[
-            { key: 'default', label: 'Default + VVIP' },
-            { key: 'regular_only', label: 'Reguler Saja' },
-            { key: 'operator', label: 'Mode Operator' },
-            { key: 'exiting', label: 'Palang Buka' },
-            { key: 'busy', label: 'Ramai + VVIP' },
-            { key: 'empty', label: 'Kosong' },
-          ].map((preset) => (
-            <button
-              key={preset.key}
-              type="button"
-              onClick={() => controls.loadPreset(preset.key)}
-              className="rounded-md bg-slate-800 px-2 py-1.5 font-semibold text-slate-200 hover:bg-slate-700"
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
-      {/* Uji Phase Kendaraan Depan */}
+      {/* Uji Phase Depan Manual */}
       <div className="mb-2.5">
         <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
           Ubah Phase Depan Manual
@@ -329,7 +423,7 @@ export default function MockControlsBar({
             onClick={() => controls.cycleRegularFrontPhase()}
             className="rounded-md bg-emerald-700/85 px-2 py-1.5 font-bold text-white hover:bg-emerald-600"
           >
-            Reguler ↻
+            {isDinapos ? 'Kasir ↻' : 'Reguler ↻'}
           </button>
           <button
             type="button"
@@ -347,7 +441,7 @@ export default function MockControlsBar({
           Kirim stage:effect
         </div>
         <div className="flex flex-wrap gap-1">
-          {controls.effectKeys.map((key) => (
+          {effectKeys.map((key) => (
             <button
               key={key}
               type="button"

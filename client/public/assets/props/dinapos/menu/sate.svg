@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <g id="item">
+<ellipse cx="64" cy="98" rx="46" ry="15" fill="#FFFBF2" stroke="#5C3D2E" stroke-width="4" />
+    <ellipse cx="64" cy="96" rx="34" ry="9" fill="#92400E" opacity="0.85" />
+    <g transform="rotate(-24 64 62)">
+      <line x1="20" y1="50" x2="108" y2="50" stroke="#D4A373" stroke-width="5" stroke-linecap="round" />
+      <rect x="44" y="42" width="16" height="16" rx="5" fill="#9A4A1C" stroke="#5C3D2E" stroke-width="3" />
+      <rect x="64" y="42" width="16" height="16" rx="5" fill="#B45309" stroke="#5C3D2E" stroke-width="3" />
+      <rect x="84" y="42" width="16" height="16" rx="5" fill="#9A4A1C" stroke="#5C3D2E" stroke-width="3" />
+      <line x1="20" y1="74" x2="108" y2="74" stroke="#D4A373" stroke-width="5" stroke-linecap="round" />
+      <rect x="44" y="66" width="16" height="16" rx="5" fill="#B45309" stroke="#5C3D2E" stroke-width="3" />
+      <rect x="64" y="66" width="16" height="16" rx="5" fill="#9A4A1C" stroke="#5C3D2E" stroke-width="3" />
+      <rect x="84" y="66" width="16" height="16" rx="5" fill="#B45309" stroke="#5C3D2E" stroke-width="3" />
+    </g>
+  </g>
+</svg>

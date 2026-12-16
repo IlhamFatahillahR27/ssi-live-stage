@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <g id="item">
+<ellipse cx="64" cy="96" rx="46" ry="14" fill="#FFFBF2" stroke="#5C3D2E" stroke-width="4" />
+    <path d="M90 54 C106 54 108 78 90 84" stroke="#5C3D2E" stroke-width="7.5" stroke-linecap="round" fill="none" />
+    <path d="M32 50 L92 50 C92 84 78 96 62 96 C46 96 32 84 32 50 Z" fill="#FFFBF2" stroke="#5C3D2E" stroke-width="4.5" stroke-linejoin="round" />
+    <ellipse cx="62" cy="50" rx="30" ry="11" fill="#A66B3B" stroke="#5C3D2E" stroke-width="3.5" />
+    <!-- Latte art heart -->
+    <path d="M62 56 C54 50 52 44 58 44 C60 44 62 46 62 48 C62 46 64 44 66 44 C72 44 70 50 62 56 Z" fill="#FFFBF2" />
+    <path d="M52 28 Q56 20 52 14 M68 26 Q72 18 68 12" stroke="#FFBA52" stroke-width="3.5" stroke-linecap="round" fill="none" />
+  </g>
+</svg>

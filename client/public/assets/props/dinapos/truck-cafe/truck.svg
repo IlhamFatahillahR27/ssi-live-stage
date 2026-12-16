@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 380" fill="none">
+  <!-- Ground shadow -->
+  <ellipse cx="285" cy="348" rx="242" ry="18" fill="#5C3D2E" opacity="0.22" />
+  <!-- Rear body (right) & Cabin (left, facing LEFT) -->
+  <g id="truck-body">
+    <!-- Roof sign board (coffee cup icon, no text) -->
+    <rect x="242" y="18" width="166" height="44" rx="14" fill="#0E9347" stroke="#5C3D2E" stroke-width="5" />
+    <rect x="252" y="26" width="146" height="28" rx="9" fill="#FFFBF2" />
+    <circle cx="325" cy="40" r="11" fill="#FF9100" stroke="#5C3D2E" stroke-width="2.8" />
+    <path d="M319 40 L331 40 C331 45 319 45 319 40 Z" fill="#FFFBF2" />
+    <rect x="266" y="37" width="38" height="6" rx="3" fill="#0E9347" />
+    <rect x="346" y="37" width="38" height="6" rx="3" fill="#0E9347" />
+
+    <!-- Main Truck Box -->
+    <path d="M138 62 L512 62 C528 62 536 72 536 86 L536 304 C536 314 528 322 518 322 L126 322 L126 78 C126 68 130 62 138 62 Z" fill="#FFFBF2" stroke="#5C3D2E" stroke-width="5.5" stroke-linejoin="round" />
+
+    <!-- Lower Green Brand Stripe -->
+    <path d="M126 232 L536 232 L536 306 C536 315 529 322 520 322 L126 322 Z" fill="#0E9347" stroke="#5C3D2E" stroke-width="5" stroke-linejoin="round" />
+    <!-- Orange Accent Ribbon -->
+    <rect x="128" y="218" width="406" height="18" fill="#FF9100" stroke="#5C3D2E" stroke-width="3.5" />
+
+    <!-- Front Driver Cabin (Left Side, facing LEFT) -->
+    <path d="M128 118 L72 126 C52 130 36 150 32 184 L24 256 L24 304 C24 314 32 322 44 322 L128 322 Z" fill="#0E9347" stroke="#5C3D2E" stroke-width="5.5" stroke-linejoin="round" />
+    <!-- Cabin Windshield -->
+    <path d="M112 136 L74 142 C60 146 50 160 46 184 L44 206 L112 206 Z" fill="#D1FAE5" stroke="#5C3D2E" stroke-width="4.5" stroke-linejoin="round" />
+    <path d="M56 196 L88 150 L98 150 L66 196 Z" fill="#FFFFFF" opacity="0.55" />
+    <!-- Headlight & Front Bumper -->
+    <rect x="20" y="246" width="18" height="28" rx="7" fill="#FDE047" stroke="#5C3D2E" stroke-width="4" />
+    <rect x="14" y="294" width="42" height="22" rx="8" fill="#F3E5D0" stroke="#5C3D2E" stroke-width="4" />
+    <!-- Cabin Stripe -->
+    <rect x="26" y="218" width="102" height="18" fill="#FF9100" stroke="#5C3D2E" stroke-width="3.5" />
+    <!-- Side Mirror -->
+    <rect x="30" y="176" width="12" height="26" rx="5" fill="#5C3D2E" />
+  </g>
+
+  <!-- Service Window Opening (Transparent / Interior Depth for Cashier SVG) -->
+  <g id="window">
+    <rect x="172" y="102" width="234" height="122" rx="14" fill="#3B271D" stroke="#5C3D2E" stroke-width="5" />
+    <rect x="180" y="110" width="218" height="108" rx="9" fill="#54382A" />
+    <!-- Interior warm pendant lamp glow -->
+    <ellipse cx="289" cy="118" rx="78" ry="12" fill="#FDE047" opacity="0.22" />
+    <!-- Service Counter Shelf -->
+    <rect x="158" y="212" width="262" height="18" rx="7" fill="#F3E5D0" stroke="#5C3D2E" stroke-width="4.5" />
+    <rect x="170" y="230" width="238" height="8" rx="3" fill="#D96B00" opacity="0.45" />
+  </g>
+
+  <!-- Striped Cafe Awning above service window -->
+  <g id="awning">
+    <path d="M154 78 L424 78 L434 114 L144 114 Z" fill="#FF9100" stroke="#5C3D2E" stroke-width="4.5" stroke-linejoin="round" />
+    <path d="M188 78 L222 78 L224 114 L184 114 Z" fill="#FFFBF2" />
+    <path d="M256 78 L290 78 L292 114 L252 114 Z" fill="#FFFBF2" />
+    <path d="M324 78 L358 78 L360 114 L320 114 Z" fill="#FFFBF2" />
+    <path d="M392 78 L420 78 L428 114 L388 114 Z" fill="#FFFBF2" />
+    <!-- Scalloped edge -->
+    <path d="M144 114 Q164 128 184 114 Q204 128 224 114 Q244 128 264 114 Q284 128 304 114 Q324 128 344 114 Q364 128 384 114 Q404 128 424 114" fill="#FF9100" stroke="#5C3D2E" stroke-width="4" stroke-linejoin="round" />
+  </g>
+
+  <!-- Side Menu Chalkboard Decoration (right panel of truck, no text) -->
+  <rect x="436" y="106" width="76" height="92" rx="10" fill="#2A201B" stroke="#5C3D2E" stroke-width="4" />
+  <rect x="448" y="122" width="52" height="7" rx="3.5" fill="#FDE047" />
+  <rect x="448" y="138" width="42" height="5" rx="2.5" fill="#FFFBF2" opacity="0.85" />
+  <rect x="448" y="150" width="48" height="5" rx="2.5" fill="#FFFBF2" opacity="0.85" />
+  <rect x="448" y="162" width="38" height="5" rx="2.5" fill="#FFBA52" opacity="0.9" />
+  <rect x="448" y="174" width="46" height="5" rx="2.5" fill="#D1FAE5" opacity="0.85" />
+
+  <!-- Rear Bumper & Tail Light -->
+  <rect x="524" y="256" width="16" height="24" rx="5" fill="#EF4444" stroke="#5C3D2E" stroke-width="3.5" />
+  <rect x="514" y="298" width="30" height="18" rx="6" fill="#F3E5D0" stroke="#5C3D2E" stroke-width="3.5" />
+
+  <!-- Wheels -->
+  <g id="wheel-front">
+    <circle cx="114" cy="322" r="40" fill="#3B2B24" stroke="#5C3D2E" stroke-width="5" />
+    <circle cx="114" cy="322" r="22" fill="#F3E5D0" stroke="#5C3D2E" stroke-width="4" />
+    <circle cx="114" cy="322" r="9" fill="#FF9100" stroke="#5C3D2E" stroke-width="3" />
+  </g>
+  <g id="wheel-rear">
+    <circle cx="436" cy="322" r="40" fill="#3B2B24" stroke="#5C3D2E" stroke-width="5" />
+    <circle cx="436" cy="322" r="22" fill="#F3E5D0" stroke="#5C3D2E" stroke-width="4" />
+    <circle cx="436" cy="322" r="9" fill="#FF9100" stroke="#5C3D2E" stroke-width="3" />
+  </g>
+</svg>

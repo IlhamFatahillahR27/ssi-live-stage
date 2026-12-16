@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { GATE_MODES, PHASES, THEMES } from '@shared/events.js';
-import { PARIS } from '@shared/products.js';
+import { GATE_MODES, PHASES, PRODUCT_IDS, THEMES } from '@shared/events.js';
+import { getProduct } from '@shared/products.js';
 import { getManlessPaymentMethod } from '../../utils/audioManager.js';
 import CloudSpeechBubble from './CloudSpeechBubble.jsx';
 
@@ -136,6 +136,7 @@ function getManlessDialog(frontEntry, payMethod) {
  * Ditempatkan besar & jelas di kanan-bawah, sejajar dengan kendaraan paling depan & palang parkir.
  */
 function GateStation({
+  product = getProduct(PRODUCT_IDS.PARIS),
   gateMode,
   frontEntry,
   theme = THEMES.RUKO,
@@ -320,15 +321,15 @@ function GateStation({
             <div className="flex items-center justify-center rounded-2xl border-[3px] border-[#1E242B] bg-[#182028] px-4 py-3 shadow-inner">
               {!parisLogoError ? (
                 <img
-                  src={PARIS.logo}
-                  alt={PARIS.name}
+                  src={product.logo}
+                  alt={product.name}
                   className="h-14 w-auto object-contain drop-shadow-[0_3px_10px_rgba(250,245,10,0.25)]"
                   draggable={false}
                   onError={() => setParisLogoError(true)}
                 />
               ) : (
                 <span className="text-[32px] font-black tracking-widest text-[#FAF50A]">
-                  {PARIS.name}
+                  {product.name}
                 </span>
               )}
             </div>
@@ -588,15 +589,15 @@ function GateStation({
           <div className="mt-5 flex h-[112px] w-full items-center justify-center rounded-2xl border-[3px] border-[#FAF50A]/35 bg-gradient-to-b from-[#16202E] to-[#101823] px-4 shadow-inner">
             {!parisLogoError ? (
               <img
-                src={PARIS.logo}
-                alt={PARIS.name}
+                src={product.logo}
+                alt={product.name}
                 className="h-16 w-auto object-contain drop-shadow-[0_4px_12px_rgba(250,245,10,0.35)]"
                 draggable={false}
                 onError={() => setParisLogoError(true)}
               />
             ) : (
               <span className="text-[36px] font-black tracking-widest text-[#FAF50A]">
-                {PARIS.name}
+                {product.name}
               </span>
             )}
           </div>

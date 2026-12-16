@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { GATE_MODES, PHASES } from '@shared/events.js';
-import { PARIS } from '@shared/products.js';
+import { GATE_MODES, PHASES, PRODUCT_IDS } from '@shared/events.js';
+import { getProduct } from '@shared/products.js';
 import CloudSpeechBubble from './CloudSpeechBubble.jsx';
 import SideBarrierGate from './SideBarrierGate.jsx';
 import VehicleSprite from './VehicleSprite.jsx';
@@ -40,21 +40,24 @@ function getVvipDialog(frontEntry, isOperator) {
  * HANYA muncul saat ada kendaraan atau antrean di jalur VVIP.
  */
 function VvipOverlay({
+  product = getProduct(PRODUCT_IDS.PARIS),
   vvipLane,
   gateMode = GATE_MODES.MANLESS,
-  backgroundUrl = PARIS.themes.ruko.background,
+  backgroundUrl,
   treatedEntryIds,
   hasActiveSpotlight = false,
   isFever = false,
 }) {
+  const resolvedBgUrl = backgroundUrl || Object.values(product.themes)[0]?.background || '';
   const [bgError, setBgError] = useState(false);
   const [logoError, setLogoError] = useState(false);
 
   useEffect(() => {
     setBgError(false);
-  }, [backgroundUrl]);
+  }, [resolvedBgUrl]);
 
-  const visible = (vvipLane?.visible || []).slice(0, PARIS.rules.maxVisible.vvip);
+  const maxVvip = product?.rules?.maxVisible?.vvip || 2;
+  const visible = (vvipLane?.visible || []).slice(0, maxVvip);
   const waiting = vvipLane?.waiting || 0;
   const isActive = visible.length > 0 || waiting > 0;
 
@@ -114,7 +117,7 @@ function VvipOverlay({
               <div className="absolute inset-0 bg-[#1B2128]">
                 {!bgError && (
                   <img
-                    src={backgroundUrl}
+                    src={resolvedBgUrl}
                     alt="Latar Gate VVIP"
                     className="h-[104%] w-full object-cover object-top brightness-90"
                     style={{ transform: 'translateY(-44px)' }}
@@ -200,15 +203,15 @@ function VvipOverlay({
                       <div className="flex items-center justify-center rounded-2xl border-[3px] border-[#F59E0B]/70 bg-[#0B0C10] px-5 py-4 shadow-inner">
                         {!logoError ? (
                           <img
-                            src={PARIS.logo}
-                            alt={PARIS.name}
+                            src={product.logo}
+                            alt={product.name}
                             className="h-16 w-auto object-contain"
                             draggable={false}
                             onError={() => setLogoError(true)}
                           />
                         ) : (
                           <span className="text-[36px] font-black tracking-widest text-[#FAF50A]">
-                            {PARIS.name}
+                            {product.name}
                           </span>
                         )}
                       </div>
@@ -301,15 +304,15 @@ function VvipOverlay({
                       <div className="mt-8 flex h-[142px] w-full items-center justify-center rounded-2xl border-[3px] border-[#F59E0B]/50 bg-[#141418] px-5">
                         {!logoError ? (
                           <img
-                            src={PARIS.logo}
-                            alt={PARIS.name}
+                            src={product.logo}
+                            alt={product.name}
                             className="h-20 w-auto object-contain"
                             draggable={false}
                             onError={() => setLogoError(true)}
                           />
                         ) : (
                           <span className="text-[42px] font-black tracking-widest text-[#FAF50A]">
-                            {PARIS.name}
+                            {product.name}
                           </span>
                         )}
                       </div>

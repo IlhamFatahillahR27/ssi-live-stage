@@ -1,13 +1,35 @@
-import { EFFECTS, EVENTS, GATE_MODES, PHASES, THEMES, VEHICLES } from '@shared/events.js';
-import stageEffectsFixture from '@shared/fixtures/stage-effects.json';
-import stateUpdateFixture from '@shared/fixtures/state-update.json';
-import { PARIS } from '@shared/products.js';
+import {
+  EFFECTS,
+  EVENTS,
+  FLOWS,
+  GATE_MODES,
+  ORDER_MODES,
+  PHASES,
+  PRODUCT_IDS,
+  THEMES,
+  VEHICLES,
+} from '@shared/events.js';
+import dinaposEffectsFixture from '@shared/fixtures/dinapos/stage-effects.json';
+import dinaposDineinEatingFixture from '@shared/fixtures/dinapos/state-dinein-eating.json';
+import dinaposDineinSequenceFixture from '@shared/fixtures/dinapos/state-dinein-sequence.json';
+import dinaposDineinFixture from '@shared/fixtures/dinapos/state-dinein.json';
+import dinaposMinimarketFixture from '@shared/fixtures/dinapos/state-minimarket.json';
+import parisEffectsFixture from '@shared/fixtures/stage-effects.json';
+import parisStateFixture from '@shared/fixtures/state-update.json';
+import { DEFAULT_PRODUCT_ID, getFlow, getProduct, resolveServiceMs } from '@shared/products.js';
 
 function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
-const PHASE_CYCLE = [PHASES.QUEUED, PHASES.AT_GATE, PHASES.PAYING, PHASES.EXITING];
+const PARIS_PHASE_CYCLE = [PHASES.QUEUED, PHASES.AT_GATE, PHASES.PAYING, PHASES.EXITING];
+const DINAPOS_CASHIER_CYCLE = [
+  PHASES.QUEUED,
+  PHASES.AT_GATE,
+  PHASES.PAYING,
+  PHASES.HANDOVER,
+  PHASES.EXITING,
+];
 
 const MOCK_ANNOUNCEMENTS_BY_THEME = {
   [THEMES.RUKO]: [
@@ -52,14 +74,14 @@ const MOCK_SOCIAL_NAMES = [
 ];
 
 const MOCK_CHAT_WALKER_MESSAGES = [
-  'Wah seru banget parkirannya!',
-  'Halo admin, parkirannya keren nih!',
+  'Wah seru banget tempatnya!',
+  'Halo admin, tampilannya keren nih!',
   'Cara ikut antre ketik angka ya kak?',
-  'Coba mode operator dong bang!',
-  'Keren banget sistem PARIS ini!',
+  'Pesan kopi dulu biar semangat!',
+  'Keren banget sistem dari SSI ini!',
 ];
 
-const DEFAULT_VVIP_ENTRY = {
+const DEFAULT_PARIS_VVIP_ENTRY = {
   id: 'e7',
   userId: 'u7',
   username: 'sultan',
@@ -71,15 +93,54 @@ const DEFAULT_VVIP_ENTRY = {
   isNpc: false,
 };
 
+const DEFAULT_DINAPOS_VVIP_ENTRY = {
+  id: 'e30',
+  userId: 'u30',
+  username: 'sultan',
+  avatarUrl: '/api/avatar?u=u30',
+  phase: PHASES.SEATED,
+  paid: true,
+  isNpc: false,
+  order: {
+    no: 11,
+    name: 'Latte Art',
+    category: 'Minuman',
+    asset: 'latte-art',
+    mode: ORDER_MODES.DINEIN,
+  },
+  look: 6,
+  served: true,
+};
+
+function buildDinaposEmpty(theme = THEMES.TRUCK_CAFE) {
+  const base = clone(dinaposDineinFixture);
+  base.setup.theme = theme;
+  base.flow = getFlow(getProduct(PRODUCT_IDS.DINAPOS), theme);
+  base.lanes.regular = { visible: [], waiting: 0 };
+  base.lanes.vvip = { visible: [], waiting: 0 };
+  if (base.dining) {
+    base.dining.seats = base.dining.seats.map((seat) => ({
+      index: seat.index,
+      state: 'free',
+      entry: null,
+    }));
+    base.dining.waitingArea = { visible: [], waiting: 0 };
+    base.dining.batch = { number: 1, phase: 'filling', endsAt: null };
+  }
+  base.fever = { active: false, likes: 0, target: 500, endsAt: null };
+  return base;
+}
+
 export const MOCK_PRESETS = {
-  default: () => clone(stateUpdateFixture),
+  // PARIS presets (perilaku identik PARIS v1)
+  default: () => clone(parisStateFixture),
   regular_only: () => {
-    const next = clone(stateUpdateFixture);
+    const next = clone(parisStateFixture);
     next.lanes.vvip = { visible: [], waiting: 0 };
     return next;
   },
   operator: () => {
-    const next = clone(stateUpdateFixture);
+    const next = clone(parisStateFixture);
     next.setup.gateMode = GATE_MODES.OPERATOR;
     if (next.lanes.regular.visible[0]) {
       next.lanes.regular.visible[0].phase = PHASES.PAYING;
@@ -90,7 +151,7 @@ export const MOCK_PRESETS = {
     return next;
   },
   exiting: () => {
-    const next = clone(stateUpdateFixture);
+    const next = clone(parisStateFixture);
     if (next.lanes.regular.visible[0]) {
       next.lanes.regular.visible[0].phase = PHASES.EXITING;
       next.lanes.regular.visible[0].paid = true;
@@ -101,10 +162,10 @@ export const MOCK_PRESETS = {
     return next;
   },
   busy: () => {
-    const next = clone(stateUpdateFixture);
+    const next = clone(parisStateFixture);
     next.lanes.regular.waiting = 12;
     next.lanes.vvip.visible = [
-      { ...DEFAULT_VVIP_ENTRY, id: 'v1', phase: PHASES.PAYING },
+      { ...DEFAULT_PARIS_VVIP_ENTRY, id: 'v1', phase: PHASES.PAYING },
       {
         id: 'v2',
         userId: 'u8',
@@ -139,22 +200,107 @@ export const MOCK_PRESETS = {
     ttsEnabled: true,
     chatTtsEnabled: false,
   }),
+
+  // Dinapos presets (membaca shared/fixtures/dinapos/)
+  dinapos_dinein: () => clone(dinaposDineinFixture),
+  dinapos_eating: () => {
+    const next = clone(dinaposDineinEatingFixture);
+    if (next.dining?.batch) {
+      next.dining.batch.endsAt = Date.now() + 15000;
+    }
+    return next;
+  },
+  dinapos_sequence: () => {
+    const next = clone(dinaposDineinSequenceFixture);
+    if (next.sequence) {
+      next.sequence.endsAt = Date.now() + 5000;
+    }
+    return next;
+  },
+  dinapos_vvip_full: () => {
+    const next = clone(dinaposDineinFixture);
+    next.lanes.vvip = {
+      visible: [
+        clone(DEFAULT_DINAPOS_VVIP_ENTRY),
+        {
+          ...clone(DEFAULT_DINAPOS_VVIP_ENTRY),
+          id: 'e31',
+          userId: 'u31',
+          username: 'bos_kopi',
+          avatarUrl: '/api/avatar?u=u31',
+          look: 4,
+          order: {
+            no: 1,
+            name: 'Burger',
+            category: 'Makanan',
+            asset: 'burger',
+            mode: ORDER_MODES.DINEIN,
+          },
+        },
+      ],
+      waiting: 2,
+    };
+    return next;
+  },
+  dinapos_empty: () => buildDinaposEmpty(THEMES.TRUCK_CAFE),
+  dinapos_minimarket: () => clone(dinaposMinimarketFixture),
 };
+
+function buildInitialMockState(initialPreset, options = {}) {
+  const reqProduct = options.product || null;
+  const reqTheme = options.theme || null;
+
+  if (reqProduct === PRODUCT_IDS.DINAPOS) {
+    if (initialPreset && MOCK_PRESETS[initialPreset] && initialPreset.startsWith('dinapos_')) {
+      const next = MOCK_PRESETS[initialPreset]();
+      if (reqTheme && Object.hasOwn(getProduct(PRODUCT_IDS.DINAPOS).themes, reqTheme)) {
+        next.setup.theme = reqTheme;
+        next.flow = getFlow(getProduct(PRODUCT_IDS.DINAPOS), reqTheme);
+      }
+      return next;
+    }
+    if (reqTheme === THEMES.MINIMARKET) {
+      return MOCK_PRESETS.dinapos_minimarket();
+    }
+    const next = MOCK_PRESETS.dinapos_dinein();
+    if (reqTheme && Object.hasOwn(getProduct(PRODUCT_IDS.DINAPOS).themes, reqTheme)) {
+      next.setup.theme = reqTheme;
+      next.flow = getFlow(getProduct(PRODUCT_IDS.DINAPOS), reqTheme);
+    }
+    return next;
+  }
+
+  const builder = MOCK_PRESETS[initialPreset] || MOCK_PRESETS.default;
+  const next = builder();
+  if (reqTheme && Object.hasOwn(getProduct(next.setup?.product || DEFAULT_PRODUCT_ID).themes, reqTheme)) {
+    next.setup.theme = reqTheme;
+  }
+  return next;
+}
 
 /**
  * Server tiruan berbasis shared/fixtures/ untuk pengujian StageView tanpa server aktif.
  * Aktif ketika URL memiliki query `?mock=1`.
+ * Mendukung `/stage?mock=1&product=dinapos&theme=truck-cafe`.
  */
-export function createMockStageSocket(initialPreset = 'default') {
+export function createMockStageSocket(initialPreset = 'default', options = {}) {
   const listeners = new Map();
   const timers = new Set();
-  const builder = MOCK_PRESETS[initialPreset] || MOCK_PRESETS.default;
-  let state = builder();
+  let state = buildInitialMockState(initialPreset, options);
   let closed = false;
   let mockEntrySeq = 100;
   let mockSocialSeq = 0;
   let mockAnnounceSeq = 0;
+  let mockMenuOffset = 0;
   let feverTimerId = null;
+
+  function getActiveProduct() {
+    return getProduct(state.setup?.product || DEFAULT_PRODUCT_ID);
+  }
+
+  function isDinaposActive() {
+    return getActiveProduct().id === PRODUCT_IDS.DINAPOS;
+  }
 
   function schedule(fn, ms) {
     const id = setTimeout(() => {
@@ -172,13 +318,16 @@ export function createMockStageSocket(initialPreset = 'default') {
   }
 
   function getServiceTiming() {
-    const mode = state.setup?.gateMode || GATE_MODES.MANLESS;
-    const base = PARIS.rules.serviceMs[mode] || PARIS.rules.serviceMs.manless;
-    const mult = state.fever?.active ? PARIS.rules.fever.serviceMultiplier || 0.4 : 1;
+    const product = getActiveProduct();
+    const setup = {
+      ...state.setup,
+      gateMode: state.setup?.gateMode || GATE_MODES.MANLESS,
+    };
+    const mult = state.fever?.active ? product.rules?.fever?.serviceMultiplier || 0.4 : 1;
     return {
-      at_gate: Math.max(250, Math.round(base.at_gate * mult)),
-      paying: Math.max(300, Math.round(base.paying * mult)),
-      exiting: Math.max(300, Math.round(base.exiting * mult)),
+      at_gate: Math.max(250, Math.round((resolveServiceMs(product, setup, 'at_gate') || 1500) * mult)),
+      paying: Math.max(300, Math.round((resolveServiceMs(product, setup, 'paying') || 1500) * mult)),
+      exiting: Math.max(300, Math.round((resolveServiceMs(product, setup, 'exiting') || 1000) * mult)),
     };
   }
 
@@ -188,9 +337,10 @@ export function createMockStageSocket(initialPreset = 'default') {
       timers.delete(feverTimerId);
       feverTimerId = null;
     }
-    const durationMs = PARIS.rules.fever.durationMs || 20000;
+    const product = getActiveProduct();
+    const durationMs = product.rules?.fever?.durationMs || 20000;
     const endsAt = Date.now() + durationMs;
-    const target = state.fever?.target || PARIS.rules.likeTarget;
+    const target = state.fever?.target || product.rules?.likeTarget || 500;
 
     updateState((prev) => ({
       ...prev,
@@ -231,7 +381,8 @@ export function createMockStageSocket(initialPreset = 'default') {
       timers.delete(feverTimerId);
       feverTimerId = null;
     }
-    const target = state.fever?.target || PARIS.rules.likeTarget;
+    const product = getActiveProduct();
+    const target = state.fever?.target || product.rules?.likeTarget || 500;
     updateState((prev) => ({
       ...prev,
       fever: {
@@ -294,72 +445,171 @@ export function createMockStageSocket(initialPreset = 'default') {
 
     controls: {
       getState: () => clone(state),
+
+      setProduct(productId, themeId) {
+        clearAllTimers();
+        if (productId === PRODUCT_IDS.DINAPOS) {
+          const next = buildInitialMockState('dinapos_dinein', {
+            product: PRODUCT_IDS.DINAPOS,
+            theme: themeId || THEMES.TRUCK_CAFE,
+          });
+          updateState(() => next);
+        } else {
+          const next = MOCK_PRESETS.default();
+          if (themeId && Object.hasOwn(getProduct(PRODUCT_IDS.PARIS).themes, themeId)) {
+            next.setup.theme = themeId;
+          }
+          updateState(() => next);
+        }
+      },
+
       setGateMode(gateMode) {
         updateState((prev) => ({
           ...prev,
           setup: { ...prev.setup, gateMode },
         }));
       },
+
       setTheme(theme) {
+        const product = getActiveProduct();
+        const nextFlow = getFlow(product, theme);
+        if (isDinaposActive() && nextFlow === FLOWS.LANE) {
+          clearAllTimers();
+          updateState(() => MOCK_PRESETS.dinapos_minimarket());
+          return;
+        }
+        if (isDinaposActive() && state.flow === FLOWS.LANE && nextFlow === FLOWS.DINEIN) {
+          clearAllTimers();
+          const next = MOCK_PRESETS.dinapos_dinein();
+          next.setup.theme = theme;
+          next.flow = nextFlow;
+          updateState(() => next);
+          return;
+        }
         updateState((prev) => ({
           ...prev,
           setup: { ...prev.setup, theme },
+          ...(isDinaposActive() ? { flow: nextFlow } : {}),
         }));
       },
+
       loadPreset(presetKey) {
         const nextBuilder = MOCK_PRESETS[presetKey];
         if (!nextBuilder) return;
         clearAllTimers();
         updateState(() => nextBuilder());
       },
+
       toggleVvip() {
         updateState((prev) => {
           const hasVvip =
             (prev.lanes.vvip.visible?.length || 0) > 0 || prev.lanes.vvip.waiting > 0;
+          const entry = isDinaposActive()
+            ? clone(DEFAULT_DINAPOS_VVIP_ENTRY)
+            : clone(DEFAULT_PARIS_VVIP_ENTRY);
           prev.lanes.vvip = hasVvip
             ? { visible: [], waiting: 0 }
-            : { visible: [clone(DEFAULT_VVIP_ENTRY)], waiting: 0 };
+            : { visible: [entry], waiting: 0 };
           return prev;
         });
       },
+
       cycleRegularFrontPhase() {
+        const cycle = isDinaposActive() ? DINAPOS_CASHIER_CYCLE : PARIS_PHASE_CYCLE;
         updateState((prev) => {
           const front = prev.lanes.regular.visible[0];
           if (!front) return prev;
-          const idx = PHASE_CYCLE.indexOf(front.phase);
-          front.phase = PHASE_CYCLE[(idx + 1) % PHASE_CYCLE.length];
+          const idx = cycle.indexOf(front.phase);
+          front.phase = cycle[(idx + 1) % cycle.length];
           return prev;
         });
       },
+
       cycleVvipFrontPhase() {
+        const cycle = isDinaposActive()
+          ? [PHASES.TO_SEAT, PHASES.SEATED, PHASES.EXITING]
+          : PARIS_PHASE_CYCLE;
         updateState((prev) => {
           const front = prev.lanes.vvip.visible[0];
           if (!front) return prev;
-          const idx = PHASE_CYCLE.indexOf(front.phase);
-          front.phase = PHASE_CYCLE[(idx + 1) % PHASE_CYCLE.length];
+          const idx = cycle.indexOf(front.phase);
+          front.phase = cycle[(idx + 1) % cycle.length];
           return prev;
         });
       },
+
+      rotateMenu() {
+        if (!isDinaposActive()) return;
+        const product = getActiveProduct();
+        const themeId = state.setup?.theme || THEMES.TRUCK_CAFE;
+        const allMenu = product.themes?.[themeId]?.menu || [];
+        if (allMenu.length === 0) return;
+
+        mockMenuOffset = (mockMenuOffset + 1) % allMenu.length;
+        const picked = [];
+        for (let i = 0; i < Math.min(5, allMenu.length); i += 1) {
+          const item = allMenu[(mockMenuOffset * 2 + i * 3) % allMenu.length];
+          if (!picked.some((p) => p.no === item.no)) {
+            picked.push({
+              no: item.no,
+              name: item.name,
+              category: item.category,
+              asset: item.asset,
+            });
+          }
+        }
+        picked.sort((a, b) => a.no - b.no);
+
+        updateState((prev) => ({
+          ...prev,
+          menu: {
+            ...(prev.menu || { total: allMenu.length, everySec: 180 }),
+            visible: picked,
+            rotatesAt: Date.now() + 180000,
+          },
+        }));
+
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.MENU_ROTATE,
+          data: { visible: picked },
+        });
+      },
+
+      toggleSeatCapacity() {
+        if (!isDinaposActive() || !state.dining) return;
+        updateState((prev) => {
+          const currentCap = prev.dining.settings.capacity || 8;
+          const nextCap = currentCap === 8 ? 12 : currentCap === 12 ? 4 : 8;
+          prev.dining.settings.capacity = nextCap;
+          const nextSeats = [];
+          for (let i = 0; i < nextCap; i += 1) {
+            nextSeats.push(
+              prev.dining.seats[i] || { index: i, state: 'free', entry: null },
+            );
+          }
+          prev.dining.seats = nextSeats;
+          return prev;
+        });
+      },
+
       toggleMute() {
         updateState((prev) => ({ ...prev, muted: !prev.muted }));
       },
+
       toggleTts() {
         updateState((prev) => ({
           ...prev,
           ttsEnabled: prev.ttsEnabled === false ? true : false,
         }));
       },
+
       toggleChatTts() {
         updateState((prev) => ({
           ...prev,
           chatTtsEnabled: !prev.chatTtsEnabled,
         }));
       },
-      /**
-       * Uji pejalan kaki komentar bebas (`chat_walker`):
-       * - Jika jalur parkir sedang terisi -> muncul berjalan santai di trotoar depan gedung (tanpa highlight).
-       * - Jika jalur parkir kosong -> tampil HIGHLIGHT di foreground depan gedung.
-       */
+
       triggerChatWalker() {
         const idx = mockSocialSeq++;
         const username = MOCK_SOCIAL_NAMES[idx % MOCK_SOCIAL_NAMES.length];
@@ -376,15 +626,14 @@ export function createMockStageSocket(initialPreset = 'default') {
           },
         });
       },
+
       triggerEffect(effectKey) {
-        const effect = stageEffectsFixture[effectKey];
+        const fixture = isDinaposActive() ? dinaposEffectsFixture : parisEffectsFixture;
+        const effect = fixture[effectKey] || parisEffectsFixture[effectKey];
         if (!effect) return;
         emit(EVENTS.STAGE_EFFECT, effect);
       },
 
-      /**
-       * Jalankan 1 siklus penuh kendaraan reguler: at_gate -> paying -> exiting -> keluar.
-       */
       runRegularCycle() {
         const timing = getServiceTiming();
 
@@ -419,7 +668,9 @@ export function createMockStageSocket(initialPreset = 'default') {
             username: state.lanes.regular.visible[0]?.username || 'budi',
             avatarUrl: '',
           },
-          data: { vehicle: state.lanes.regular.visible[0]?.vehicle || VEHICLES.MOBIL },
+          data: isDinaposActive()
+            ? { order: state.lanes.regular.visible[0]?.order }
+            : { vehicle: state.lanes.regular.visible[0]?.vehicle || VEHICLES.MOBIL },
         });
 
         schedule(() => {
@@ -454,9 +705,6 @@ export function createMockStageSocket(initialPreset = 'default') {
         }, timing.at_gate + timing.paying + timing.exiting);
       },
 
-      /**
-       * Jalankan 1 siklus penuh jalur VVIP: spotlight -> at_gate -> exiting -> keluar.
-       */
       runVvipCycle() {
         const timing = getServiceTiming();
         const id = `vv${mockEntrySeq++}`;
@@ -464,17 +712,26 @@ export function createMockStageSocket(initialPreset = 'default') {
 
         updateState((prev) => {
           prev.lanes.vvip.visible = [
-            {
-              id,
-              userId: id,
-              username,
-              avatarUrl: '',
-              vehicle: VEHICLES.VVIP,
-              color: 'gold',
-              phase: PHASES.AT_GATE,
-              paid: true,
-              isNpc: false,
-            },
+            isDinaposActive()
+              ? {
+                  ...clone(DEFAULT_DINAPOS_VVIP_ENTRY),
+                  id,
+                  userId: id,
+                  username,
+                  avatarUrl: '',
+                  phase: PHASES.SEATED,
+                }
+              : {
+                  id,
+                  userId: id,
+                  username,
+                  avatarUrl: '',
+                  vehicle: VEHICLES.VVIP,
+                  color: 'gold',
+                  phase: PHASES.AT_GATE,
+                  paid: true,
+                  isNpc: false,
+                },
           ];
           return prev;
         });
@@ -492,7 +749,7 @@ export function createMockStageSocket(initialPreset = 'default') {
             }
             return prev;
           });
-        }, timing.at_gate);
+        }, isDinaposActive() ? 5000 : timing.at_gate);
 
         schedule(() => {
           updateState((prev) => {
@@ -501,12 +758,9 @@ export function createMockStageSocket(initialPreset = 'default') {
             }
             return prev;
           });
-        }, timing.at_gate + timing.exiting);
+        }, (isDinaposActive() ? 5000 : timing.at_gate) + timing.exiting);
       },
 
-      /**
-       * Uji antrean Spotlight: 3 gift VVIP datang bersamaan.
-       */
       triggerSpotlightQueue() {
         [
           { username: 'sultan_pertama', coins: 25 },
@@ -521,9 +775,6 @@ export function createMockStageSocket(initialPreset = 'default') {
         });
       },
 
-      /**
-       * Uji traktir kendaraan di depan pengirim (20-99 coin).
-       */
       triggerTreat() {
         const targets = state.lanes.regular.visible.slice(0, 2).map((e) => e.id);
         updateState((prev) => {
@@ -542,9 +793,6 @@ export function createMockStageSocket(initialPreset = 'default') {
         });
       },
 
-      /**
-       * Uji Big Spender 100+ coin: Spotlight emas + Traktir 1 Batch + Konfeti + Sorakan.
-       */
       triggerBigSpender() {
         const targets = [
           ...state.lanes.regular.visible.map((e) => e.id),
@@ -569,9 +817,6 @@ export function createMockStageSocket(initialPreset = 'default') {
         });
       },
 
-      /**
-       * Uji prioritas & pembatasan antrean TTS (Komentar banjir -> Follow -> VVIP).
-       */
       triggerTtsPriorityTest() {
         for (let i = 1; i <= 5; i += 1) {
           emit(EVENTS.STAGE_EFFECT, {
@@ -592,9 +837,6 @@ export function createMockStageSocket(initialPreset = 'default') {
         });
       },
 
-      /**
-       * Uji sambutan Follow (member baru PARIS).
-       */
       triggerFollow() {
         const username = MOCK_SOCIAL_NAMES[mockSocialSeq++ % MOCK_SOCIAL_NAMES.length];
         emit(EVENTS.STAGE_EFFECT, {
@@ -604,9 +846,6 @@ export function createMockStageSocket(initialPreset = 'default') {
         });
       },
 
-      /**
-       * Uji notifikasi Share singkat.
-       */
       triggerShare() {
         const username = MOCK_SOCIAL_NAMES[mockSocialSeq++ % MOCK_SOCIAL_NAMES.length];
         emit(EVENTS.STAGE_EFFECT, {
@@ -616,12 +855,10 @@ export function createMockStageSocket(initialPreset = 'default') {
         });
       },
 
-      /**
-       * Tambahkan like ke progress bar; otomatis memicu Fever Mode (Palang Kilat) saat penuh.
-       */
       addLikes(amount = 100) {
         if (state.fever?.active) return;
-        const target = state.fever?.target || PARIS.rules.likeTarget;
+        const product = getActiveProduct();
+        const target = state.fever?.target || product.rules?.likeTarget || 500;
         const nextLikes = Math.min(target, (state.fever?.likes || 0) + amount);
         if (nextLikes >= target) {
           startFeverNow();
@@ -633,9 +870,6 @@ export function createMockStageSocket(initialPreset = 'default') {
         }
       },
 
-      /**
-       * Toggle Fever Mode (Palang Kilat) secara langsung untuk pengujian.
-       */
       toggleFever() {
         if (state.fever?.active) {
           stopFeverNow();
@@ -644,15 +878,54 @@ export function createMockStageSocket(initialPreset = 'default') {
         }
       },
 
-      /**
-       * Memunculkan kendaraan NPC (`isNpc: true`) langsung di antrean terdepan untuk verifikasi tanda BOT.
-       */
       spawnNpcFront() {
+        const product = getActiveProduct();
         const idx = mockEntrySeq++;
-        const npcName = PARIS.npcNames[idx % PARIS.npcNames.length];
+        const npcName = product.npcNames[idx % product.npcNames.length];
+        if (isDinaposActive()) {
+          const themeId = state.setup?.theme || THEMES.TRUCK_CAFE;
+          const menuList = product.themes?.[themeId]?.menu || [];
+          const menuItem = menuList[idx % Math.max(1, menuList.length)] || {
+            no: 1,
+            name: 'Burger',
+            category: 'Makanan',
+            asset: 'burger',
+          };
+          const npcEntry = {
+            id: `npc-${idx}`,
+            userId: `npc-${idx}`,
+            username: npcName,
+            avatarUrl: '',
+            phase: PHASES.AT_GATE,
+            paid: false,
+            isNpc: true,
+            order: {
+              no: menuItem.no,
+              name: menuItem.name,
+              category: menuItem.category,
+              asset: menuItem.asset,
+              mode: idx % 2 === 0 ? ORDER_MODES.DINEIN : ORDER_MODES.TAKEAWAY,
+            },
+            look: (idx % 6) + 1,
+            served: false,
+          };
+          updateState((prev) => {
+            const rest = prev.lanes.regular.visible.map((item) => ({
+              ...item,
+              phase: PHASES.QUEUED,
+            }));
+            prev.lanes.regular.visible = [npcEntry, ...rest].slice(
+              0,
+              product.rules.maxVisible.regular,
+            );
+            return prev;
+          });
+          return;
+        }
+
         const vehicleTypes = [VEHICLES.MOTOR, VEHICLES.MOBIL, VEHICLES.BUS];
         const vehicle = vehicleTypes[idx % vehicleTypes.length];
-        const colors = PARIS.vehicles[vehicle]?.colors || ['white'];
+        const colors = product.vehicles[vehicle]?.colors || ['white'];
         const color = colors[idx % colors.length];
         const npcEntry = {
           id: `npc-${idx}`,
@@ -673,20 +946,18 @@ export function createMockStageSocket(initialPreset = 'default') {
           }));
           prev.lanes.regular.visible = [npcEntry, ...rest].slice(
             0,
-            PARIS.rules.maxVisible.regular,
+            product.rules.maxVisible.regular,
           );
           return prev;
         });
       },
 
-      /**
-       * Memutar pengumuman PA bergilir sesuai tema aktif (ruko / kampus / rumah-sakit) lewat TTS + banner.
-       */
       triggerAnnouncement() {
-        const theme = state.setup?.theme || THEMES.RUKO;
+        const product = getActiveProduct();
+        const theme = state.setup?.theme || Object.keys(product.themes)[0];
         const list =
+          product.themes?.[theme]?.announcements ||
           MOCK_ANNOUNCEMENTS_BY_THEME[theme] ||
-          PARIS.themes[theme]?.announcements ||
           MOCK_ANNOUNCEMENTS_BY_THEME[THEMES.RUKO];
         const text = list[mockAnnounceSeq++ % list.length];
         emit(EVENTS.STAGE_EFFECT, {
@@ -695,7 +966,9 @@ export function createMockStageSocket(initialPreset = 'default') {
         });
       },
 
-      effectKeys: Object.keys(stageEffectsFixture),
+      getEffectKeys: () =>
+        Object.keys(isDinaposActive() ? dinaposEffectsFixture : parisEffectsFixture),
+      effectKeys: Object.keys(parisEffectsFixture),
     },
   };
 }

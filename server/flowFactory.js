@@ -2,10 +2,11 @@
 
 import { FLOWS, LANES } from '../shared/events.js';
 import { getFlow } from '../shared/products/index.js';
+import { DineInManager } from './dineInManager.js';
 import { QueueManager } from './queueManager.js';
 
 /**
- * Pengganti sementara untuk flow yang belum dibangun (Dinapos dine-in: Tahap 1, Minimarket: Tahap 6).
+ * Pengganti sementara untuk flow yang belum dibangun (Minimarket: Tahap 6).
  * Menerima perintah yang sama dengan QueueManager tetapi antreannya selalu kosong.
  */
 class PendingFlow {
@@ -48,12 +49,13 @@ class PendingFlow {
 /**
  * @param {object} product definisi produk
  * @param {string} theme tema aktif
- * @param {object} deps opsi QueueManager (getGateMode, onChange, penjadwal, random)
+ * @param {object} deps opsi pengelola antrean (getGateMode, getMenu, onChange, penjadwal, random)
  * @throws jika flow tema belum dikenal (mis. `clinic`)
  */
 export function createFlow(product, theme, deps = {}) {
   const flow = getFlow(product, theme);
   if (!Object.values(FLOWS).includes(flow)) throw new Error(`Flow tidak dikenal: ${flow}`);
+  if (flow === FLOWS.DINEIN) return new DineInManager({ ...deps, product });
   if (product.ordering?.type === 'menu') return new PendingFlow();
   return new QueueManager({ ...deps, product });
 }

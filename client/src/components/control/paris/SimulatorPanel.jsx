@@ -1,5 +1,6 @@
-import { EVENTS, SIMULATE_KINDS } from '@shared/events.js';
+import { SIMULATE_KINDS } from '@shared/events.js';
 import { PARIS } from '@shared/products.js';
+import SimulateButtons from '../common/SimulateButtons.jsx';
 
 const { coins, likeTarget } = PARIS.rules;
 
@@ -21,18 +22,5 @@ const BUTTONS = [
 ];
 
 export default function SimulatorPanel({ onSend }) {
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      {BUTTONS.map(({ label, simulate }) => (
-        <button
-          key={label}
-          type="button"
-          onClick={() => onSend(EVENTS.CONTROL_SIMULATE, simulate)}
-          className="rounded-md bg-slate-700 px-3 py-2 text-left text-sm font-medium text-slate-100 hover:bg-slate-600 active:bg-slate-500"
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
+  return <SimulateButtons buttons={BUTTONS} onSend={onSend} />;
 }

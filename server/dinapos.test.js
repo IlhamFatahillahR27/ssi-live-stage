@@ -151,13 +151,13 @@ describe('Engine: ganti produk dan flow', () => {
     engine.dispose();
   });
 
-  it('komentar menu Dinapos tidak menjadi pejalan kaki, komentar bebas tetap', () => {
+  it('komentar menu Dinapos masuk antrean, komentar bebas menjadi pejalan kaki', () => {
     const { engine, effects } = create();
     engine.applySetup({ product: 'dinapos' });
     engine.handleEvent(comment('u1', '13 bungkus'));
     engine.handleEvent(comment('u2', 'halo'));
     engine.dispose();
-    assert.deepEqual(effects.map((effect) => effect.type), [EFFECTS.CHAT_WALKER]);
+    assert.deepEqual(effects.map((effect) => effect.type), [EFFECTS.JOIN, EFFECTS.CHAT_WALKER]);
   });
 });
 

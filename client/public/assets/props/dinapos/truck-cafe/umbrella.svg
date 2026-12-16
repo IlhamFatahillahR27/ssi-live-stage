@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 200" fill="none">
+  <g id="umbrella">
+    <rect x="106" y="58" width="8" height="138" rx="4" fill="#9C6644" stroke="#5C3D2E" stroke-width="3" />
+    <path d="M18 80 C34 26 78 16 110 16 C142 16 186 26 202 80 Z" fill="#0E9347" stroke="#5C3D2E" stroke-width="4.5" stroke-linejoin="round" />
+    <path d="M66 80 C76 32 94 18 110 16 C126 18 144 32 154 80 Z" fill="#FFFBF2" stroke="#5C3D2E" stroke-width="3.5" stroke-linejoin="round" />
+    <path d="M92 80 C98 34 104 18 110 16 C116 18 122 34 128 80 Z" fill="#FF9100" opacity="0.88" />
+    <circle cx="110" cy="14" r="6" fill="#FFBA52" stroke="#5C3D2E" stroke-width="3" />
+  </g>
+</svg>

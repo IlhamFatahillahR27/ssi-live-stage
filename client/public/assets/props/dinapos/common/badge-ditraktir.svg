@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 54" fill="none">
+  <g id="label">
+    <rect x="4" y="5" width="172" height="44" rx="14" fill="#0E9347" stroke="#5C3D2E" stroke-width="4" />
+    <rect x="10" y="10" width="160" height="34" rx="10" fill="#FF9100" stroke="#FFFBF2" stroke-width="2.5" stroke-dasharray="6 4" />
+    <text x="90" y="33" text-anchor="middle" font-family="Plus Jakarta Sans, Arial, sans-serif" font-weight="900" font-size="18" fill="#FFFBF2" letter-spacing="1.2">DITRAKTIR!</text>
+  </g>
+</svg>

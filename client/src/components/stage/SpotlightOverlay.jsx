@@ -1,5 +1,7 @@
 import { memo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { PRODUCT_IDS } from '@shared/events.js';
+import { DEFAULT_PRODUCT_ID, getProduct } from '@shared/products.js';
 import CharacterAvatar from './CharacterAvatar.jsx';
 
 /**
@@ -9,9 +11,11 @@ import CharacterAvatar from './CharacterAvatar.jsx';
  * - Mendukung antrean beberapa gift bersamaan (`pendingCount`).
  */
 function SpotlightOverlay({
+  product = getProduct(DEFAULT_PRODUCT_ID),
   spotlight,
   pendingCount = 0,
 }) {
+  const isDinapos = product?.id === PRODUCT_IDS.DINAPOS;
   return (
     <div
       className="pointer-events-none absolute inset-x-7 top-4 z-[55] select-none"
@@ -72,8 +76,12 @@ function SpotlightOverlay({
 
                 <p className="mt-1 text-[16px] font-bold text-amber-100/95">
                   {spotlight.isBigSpender
-                    ? 'Semua kendaraan di layar langsung LUNAS & bebas melaju!'
-                    : 'Melaju lewat Jalur VVIP di PARIS!'}
+                    ? isDinapos
+                      ? 'Semuanya ditraktir hari ini di Dinapos!'
+                      : 'Semua kendaraan di layar langsung LUNAS & bebas melaju!'
+                    : isDinapos
+                      ? 'Tamu istimewa masuk Ruang VVIP Dinapos!'
+                      : 'Melaju lewat Jalur VVIP di PARIS!'}
                 </p>
               </div>
             </div>

@@ -1,6 +1,6 @@
 import { Howl, Howler } from 'howler';
-import { EFFECTS, GATE_MODES, THEMES, VEHICLES } from '@shared/events.js';
-import { PARIS } from '@shared/products.js';
+import { EFFECTS, GATE_MODES, PRODUCT_IDS, THEMES, VEHICLES } from '@shared/events.js';
+import { DEFAULT_PRODUCT_ID, getProduct } from '@shared/products.js';
 
 export const TTS_PRIORITY = {
   VVIP: 1,
@@ -79,7 +79,7 @@ const SFX_MAX_DURATION_MS = {
 const DEFAULT_FADE_OUT_MS = 180;
 const FEVER_LOOP_CHANNEL = 'fever-loop';
 
-// Profil audio tenang untuk tema Rumah Sakit (tanpa suara kendaraan keras / klakson berlebihan).
+// Profil audio tenang untuk tema Rumah Sakit (PARIS) dan lebih lembut untuk Restoran (Dinapos).
 const HOSPITAL_VOLUME_MULTIPLIER = {
   motor: 0.25,
   mobil: 0.28,
@@ -91,9 +91,22 @@ const HOSPITAL_VOLUME_MULTIPLIER = {
   default: 0.74,
 };
 
+const RESTORAN_VOLUME_MULTIPLIER = {
+  plateServe: 0.65,
+  chairMove: 0.6,
+  batchBell: 0.68,
+  happyHourLoop: 0.72,
+  default: 0.88,
+};
+
 function getThemeVolumeMultiplier(theme, sfxKey) {
-  if (theme !== THEMES.RUMAH_SAKIT) return 1;
-  return HOSPITAL_VOLUME_MULTIPLIER[sfxKey] ?? HOSPITAL_VOLUME_MULTIPLIER.default;
+  if (theme === THEMES.RUMAH_SAKIT) {
+    return HOSPITAL_VOLUME_MULTIPLIER[sfxKey] ?? HOSPITAL_VOLUME_MULTIPLIER.default;
+  }
+  if (theme === THEMES.RESTORAN) {
+    return RESTORAN_VOLUME_MULTIPLIER[sfxKey] ?? RESTORAN_VOLUME_MULTIPLIER.default;
+  }
+  return 1;
 }
 
 /**
@@ -121,36 +134,52 @@ export function normalizeTextForTts(text) {
     .replace(/\bQRIS\b/gi, 'kris')
     .replace(/\bE-?Money\b/gi, 'i mani')
     .replace(/\bPARIS\b/g, 'Paris')
+    .replace(/\bDinapos\b/gi, 'Dinapos')
     .replace(/\bSSI\b/g, 'es es ii')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 /**
- * Merangkai teks TTS dari template PARIS.tts sesuai jenis stage:effect.
+ * Merangkai teks TTS dari template `theme.tts` atau `product.tts` sesuai jenis stage:effect.
  */
-export function formatEffectTtsText(effect) {
+export function formatEffectTtsText(
+  effect,
+  product = getProduct(DEFAULT_PRODUCT_ID),
+  themeId = null,
+) {
   if (!effect?.type) return '';
   if (effect.type === EFFECTS.ANNOUNCEMENT) {
     return String(effect.data?.text || '').trim();
   }
-  if (effect.type === EFFECTS.CHAT_WALKER) {
+  if (effect.type === EFFECTS.BATCH_TOUR && effect.data?.summary) {
+    return String(effect.data.summary).trim();
+  }
+  if (effect.type === EFFECTS.CHAT_WALKER || effect.type === EFFECTS.CHAT_BUBBLE) {
     const body = String(effect.data?.text || '').trim();
     if (!body) return '';
     const username = effect.user?.username || 'Penonton';
     return `${username} bilang, ${body}`;
   }
 
-  const template = PARIS.tts[effect.type];
+  const themeTts = themeId ? product?.themes?.[themeId]?.tts : null;
+  const template = themeTts?.[effect.type] || product?.tts?.[effect.type];
   if (!template) return '';
 
   const username = effect.user?.username || 'Penonton';
   const vehicleKey = effect.data?.vehicle;
-  const vehicleLabel = PARIS.vehicles[vehicleKey]?.label || vehicleKey || 'kendaraan';
+  const vehicleLabel = product?.vehicles?.[vehicleKey]?.label || vehicleKey || 'kendaraan';
+  const order = effect.data?.order;
+  const menuEntry =
+    order?.no && themeId
+      ? product?.themes?.[themeId]?.menu?.find((m) => m.no === order.no)
+      : null;
+  const menuLabel = menuEntry?.tts || order?.name || 'pesanan';
 
   return template
     .replaceAll('{username}', username)
     .replaceAll('{vehicle}', vehicleLabel)
+    .replaceAll('{menu}', menuLabel)
     .trim();
 }
 
@@ -187,6 +216,7 @@ export function createAudioManager() {
   let unlocked = false;
   let muted = false;
   let ttsEnabled = true;
+  let currentProduct = getProduct(DEFAULT_PRODUCT_ID);
   let currentTheme = THEMES.RUKO;
   let feverLoopDesired = false;
   let ttsQueue = [];
@@ -204,7 +234,8 @@ export function createAudioManager() {
     const voices = window.speechSynthesis.getVoices();
     if (!voices || voices.length === 0) return cachedVoice;
 
-    const exact = voices.find((v) => v.lang?.toLowerCase() === PARIS.tts.lang.toLowerCase());
+    const targetLang = currentProduct?.tts?.lang || 'id-ID';
+    const exact = voices.find((v) => v.lang?.toLowerCase() === targetLang.toLowerCase());
     const prefix = voices.find((v) => v.lang?.toLowerCase().startsWith('id'));
     cachedVoice = exact || prefix || null;
     return cachedVoice;
@@ -224,10 +255,11 @@ export function createAudioManager() {
   }
 
   function getOrCreateSound(key) {
-    if (failedKeys.has(key)) return null;
-    if (sounds.has(key)) return sounds.get(key);
+    const cacheKey = `${currentProduct.id}:${key}`;
+    if (failedKeys.has(cacheKey)) return null;
+    if (sounds.has(cacheKey)) return sounds.get(cacheKey);
 
-    const src = PARIS.sfx[key];
+    const src = currentProduct.sfx?.[key];
     if (!src) return null;
 
     const howl = new Howl({
@@ -236,20 +268,20 @@ export function createAudioManager() {
       preload: true,
       onloaderror: () => {
         // File SFX yang belum tersedia dilewati tanpa error (ROADMAP bagian 3).
-        failedKeys.add(key);
-        sounds.delete(key);
+        failedKeys.add(cacheKey);
+        sounds.delete(cacheKey);
       },
       onplayerror: () => {
         // Abaikan jika browser masih menahan autoplay; akan otomatis terbuka setelah unlock().
       },
     });
 
-    sounds.set(key, howl);
+    sounds.set(cacheKey, howl);
     return howl;
   }
 
   function preloadAllSfx() {
-    Object.keys(PARIS.sfx).forEach((key) => {
+    Object.keys(currentProduct.sfx || {}).forEach((key) => {
       getOrCreateSound(key);
     });
   }
@@ -386,7 +418,7 @@ export function createAudioManager() {
 
     try {
       const utterance = new SpeechSynthesisUtterance(spokenText);
-      utterance.lang = PARIS.tts.lang;
+      utterance.lang = currentProduct?.tts?.lang || 'id-ID';
       if (currentTheme === THEMES.RUMAH_SAKIT) {
         utterance.rate = next.priority === TTS_PRIORITY.VVIP ? 0.96 : 0.98;
         utterance.pitch = 0.99;
@@ -647,7 +679,13 @@ export function createAudioManager() {
     if (existing && !existing.stopped && existing.howl.playing(existing.id)) {
       return;
     }
-    playSfxInternal('inFeverMode', {
+    const loopKey =
+      currentProduct.id === PRODUCT_IDS.DINAPOS &&
+      currentProduct.sfx?.happyHourLoop &&
+      !failedKeys.has(`${currentProduct.id}:happyHourLoop`)
+        ? 'happyHourLoop'
+        : 'inFeverMode';
+    playSfxInternal(loopKey, {
       channel: FEVER_LOOP_CHANNEL,
       loop: true,
       fadeInMs: 360,
@@ -728,6 +766,27 @@ export function createAudioManager() {
 
     getTheme() {
       return currentTheme;
+    },
+
+    getProduct() {
+      return currentProduct;
+    },
+
+    /**
+     * Sinkronisasi produk aktif (`paris` / `dinapos`) dari state:update.
+     */
+    setProduct(nextProduct) {
+      const resolved =
+        typeof nextProduct === 'string'
+          ? getProduct(nextProduct)
+          : nextProduct?.id
+            ? nextProduct
+            : getProduct(DEFAULT_PRODUCT_ID);
+      if (currentProduct.id === resolved.id) return;
+      currentProduct = resolved;
+      if (unlocked) {
+        preloadAllSfx();
+      }
     },
 
     /**
@@ -820,7 +879,7 @@ export function createAudioManager() {
         return this.playSfx('operatorPay', mergedOptions);
       }
 
-      const candidates = PARIS.gateModes[gateMode]?.paySfx || ['qrisSuccess', 'emoneyTap'];
+      const candidates = currentProduct.gateModes?.[gateMode]?.paySfx || ['qrisSuccess', 'emoneyTap'];
       if (preferredMethod === 'qris' && candidates.includes('qrisSuccess')) {
         return this.playSfx('qrisSuccess', mergedOptions);
       }
@@ -832,11 +891,13 @@ export function createAudioManager() {
     },
 
     /**
-     * Memutar SFX kendaraan keluar sesuai PARIS.vehicles[vehicle].exitSfx.
+     * Memutar SFX kendaraan keluar sesuai product.vehicles[vehicle].exitSfx.
      */
     playVehicleExitSfx(vehicle, options = {}) {
-      const safeVehicle = PARIS.vehicles[vehicle] ? vehicle : VEHICLES.MOBIL;
-      const sfxKey = PARIS.vehicles[safeVehicle]?.exitSfx || 'mobil';
+      const vehiclesMap = currentProduct.vehicles;
+      if (!vehiclesMap) return null;
+      const safeVehicle = vehiclesMap[vehicle] ? vehicle : VEHICLES.MOBIL;
+      const sfxKey = vehiclesMap[safeVehicle]?.exitSfx || 'mobil';
       return this.playSfx(sfxKey, options);
     },
 
@@ -848,10 +909,10 @@ export function createAudioManager() {
     },
 
     /**
-     * Memasukkan stage:effect ke antrean TTS berdasarkan template PARIS.tts & prioritas.
+     * Memasukkan stage:effect ke antrean TTS berdasarkan template produk & tema aktif.
      */
     speakEffect(effect) {
-      const text = formatEffectTtsText(effect);
+      const text = formatEffectTtsText(effect, currentProduct, currentTheme);
       if (!text) return false;
       const priority = getEffectTtsPriority(effect.type);
       return enqueueTts(text, priority);

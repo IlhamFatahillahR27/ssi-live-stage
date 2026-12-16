@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 48" fill="none">
+  <g id="cup">
+    <ellipse cx="40" cy="32" rx="30" ry="10" fill="#D1FAE5" stroke="#5C3D2E" stroke-width="3" />
+    <ellipse cx="40" cy="30" rx="22" ry="6.5" fill="#FFFBF2" />
+  </g>
+</svg>

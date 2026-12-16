@@ -1,5 +1,5 @@
-import { VEHICLES } from '@shared/events.js';
-import { PARIS } from '@shared/products.js';
+import { PRODUCT_IDS, VEHICLES } from '@shared/events.js';
+import { getProduct } from '@shared/products.js';
 
 // Koordinat slot avatar mengikuti viewBox="0 0 220 140" pada SVG kendaraan PARIS.
 export const VEHICLE_VIEWBOX = { width: 220, height: 140 };
@@ -42,9 +42,10 @@ export function getVehicleSpec(vehicle) {
   return VEHICLE_SPECS[vehicle] || VEHICLE_SPECS[VEHICLES.MOBIL];
 }
 
-export function getVehicleSpriteUrl(vehicle, color) {
-  const safeVehicle = PARIS.vehicles[vehicle] ? vehicle : VEHICLES.MOBIL;
-  const allowedColors = PARIS.vehicles[safeVehicle].colors;
+export function getVehicleSpriteUrl(vehicle, color, product = getProduct(PRODUCT_IDS.PARIS)) {
+  const vehiclesMap = product?.vehicles || getProduct(PRODUCT_IDS.PARIS).vehicles;
+  const safeVehicle = vehiclesMap[vehicle] ? vehicle : VEHICLES.MOBIL;
+  const allowedColors = vehiclesMap[safeVehicle].colors;
   const safeColor = allowedColors.includes(color) ? color : allowedColors[0];
   return `/assets/vehicles/paris-${safeVehicle}-${safeColor}.svg`;
 }

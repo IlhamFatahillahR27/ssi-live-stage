@@ -15,6 +15,7 @@ import { parseCommand } from './commandParser.js';
 import { normalizeSimulated } from './eventNormalizer.js';
 import { EventLog } from './eventLog.js';
 import { createFlow } from './flowFactory.js';
+import { MenuRotator } from './menuRotator.js';
 import { SimulatedUsers } from './simulation.js';
 import { TikTokService } from './tiktokService.js';
 import { analyzeChat } from './chatFilter.js';
@@ -25,6 +26,14 @@ const AVATAR_SOURCE_LIMIT = 5000;
 const BLOCKED_LIMIT = 5000;
 const FLAGGED_TRACK_LIMIT = 1000;
 const CHAT_COOLDOWN_MAX_SEC = 600;
+
+/** Override Dinapos yang diteruskan ke pengaturan dine-in. */
+const DINING_SETTINGS = {
+  [OVERRIDE_ACTIONS.SET_BATCH_CAPACITY]: 'capacity',
+  [OVERRIDE_ACTIONS.SET_EAT_SEC]: 'eatSec',
+  [OVERRIDE_ACTIONS.SET_IDLE_STAY_SEC]: 'idleStaySec',
+  [OVERRIDE_ACTIONS.SET_TOUR_INTERVAL_SEC]: 'tourEverySec',
+};
 
 export class Engine {
   /**
@@ -87,7 +96,14 @@ export class Engine {
       onAlert: (alert) => this.emitAlert(alert),
     });
     this.queueOptions = queueOptions;
+    // Produk awal selain PARIS (opsi konstruktor) tidak punya tema bawaan.
+    if (!Object.hasOwn(product.themes, this.setup.theme)) this.setup.theme = Object.keys(product.themes)[0];
+    if (!product.gateModes) this.setup.gateMode = null;
+    // Menu berputar, hanya produk dengan `ordering.type = 'menu'`.
+    this.menu = null;
+    this.menuTheme = null;
     this.queue = this._createQueue();
+    this._syncMenu();
     this._restartIdle();
   }
 
@@ -99,8 +115,13 @@ export class Engine {
     const extended = this.product.id !== DEFAULT_PRODUCT_ID;
     return {
       setup: extended ? { ...this.setup, product: this.product.id } : { ...this.setup },
-      // menu, dining, dan sequence diisi mulai Tahap 1.
-      ...(extended && { flow: getFlow(this.product, this.setup.theme), menu: null, dining: null, sequence: null }),
+      // `sequence` diisi mulai Tahap 2 (Big Spender).
+      ...(extended && {
+        flow: getFlow(this.product, this.setup.theme),
+        menu: this.menu?.snapshot() ?? null,
+        dining: this.queue.diningSnapshot?.() ?? null,
+        sequence: null,
+      }),
       connection: this.connection,
       lanes: this.queue.snapshot(),
       fever: { ...this.fever, target: this.product.rules.likeTarget },
@@ -137,6 +158,7 @@ export class Engine {
     this.setup = next;
 
     if (changed || getFlow(this.product, next.theme) !== previousFlow) this._replaceQueue();
+    this._syncMenu();
     this.emitState(this.getState());
   }
 
@@ -164,6 +186,19 @@ export class Engine {
       case OVERRIDE_ACTIONS.BLOCK_USER:
         this._blockUser(payload.value);
         break;
+      case OVERRIDE_ACTIONS.SET_BATCH_CAPACITY:
+      case OVERRIDE_ACTIONS.SET_EAT_SEC:
+      case OVERRIDE_ACTIONS.SET_IDLE_STAY_SEC:
+      case OVERRIDE_ACTIONS.SET_TOUR_INTERVAL_SEC:
+        this.queue.applySettings?.({ [DINING_SETTINGS[payload.action]]: payload.value });
+        break;
+      case OVERRIDE_ACTIONS.SET_MENU_INTERVAL_SEC:
+        if (this.menu?.setIntervalSec(payload.value)) this.emitState(this.getState());
+        break;
+      case OVERRIDE_ACTIONS.ROTATE_MENU:
+        this.menu?.rotate(); // onRotate memancarkan state
+        break;
+      // `tour_now` ditangani mulai Tahap 2.
       default:
         break;
     }
@@ -262,6 +297,7 @@ export class Engine {
     this.tiktok.disconnect();
     this.eventLog?.stop();
     this.queue.dispose();
+    this.menu?.dispose();
   }
 
   // ---- Antrean ----
@@ -269,6 +305,8 @@ export class Engine {
   _createQueue() {
     return createFlow(this.product, this.setup.theme, {
       getGateMode: () => this.setup.gateMode,
+      getMenu: () => this.product.themes[this.setup.theme].menu ?? [],
+      getVisibleMenu: () => this.menu?.visible() ?? [],
       getServiceMultiplier: () => (this.fever.active ? this.product.rules.fever.serviceMultiplier : 1),
       onChange: () => {
         this.emitState(this.getState());
@@ -285,6 +323,29 @@ export class Engine {
     // Id entri tidak boleh terulang: stage mungkin masih menganimasikan entri lama.
     this.queue.nextId = previous.nextId;
     this.overloaded = false;
+  }
+
+  /** Buat ulang rotasi menu saat tema berganti. Interval pilihan operator dipertahankan. */
+  _syncMenu() {
+    const usesMenu = this.product.ordering?.type === 'menu';
+    const theme = usesMenu ? this.setup.theme : null;
+    if (theme === this.menuTheme) return;
+    const everyMs = this.menu?.everyMs;
+    this.menu?.dispose();
+    this.menu = null;
+    this.menuTheme = theme;
+    if (!usesMenu) return;
+    const { rules, themes } = this.product;
+    this.menu = new MenuRotator({
+      items: themes[theme].menu,
+      slots: themes[theme].menuSlots,
+      everyMs: everyMs ?? rules.menu.everyMs,
+      everySecRange: rules.menu.everySecRange,
+      onRotate: () => this.emitState(this.getState()),
+      schedule: this.schedule,
+      cancel: this.cancel,
+      now: this.now,
+    });
   }
 
   // ---- Komentar bebas dan moderasi ----
@@ -327,7 +388,7 @@ export class Engine {
     this.walkerAt.set(userId, now);
     if (this.walkerAt.size > FLAGGED_TRACK_LIMIT) this.walkerAt.delete(this.walkerAt.keys().next().value);
     // `speak` mati saat ada kendaraan: stage hanya membacakan pejalan kaki saat kedua jalur kosong.
-    const idle = Object.values(this.queue.lanes).every((lane) => lane.entries.length === 0);
+    const idle = this.queue.size === 0;
     this._send([
       {
         type: EFFECTS.CHAT_WALKER,
@@ -448,7 +509,7 @@ export class Engine {
       this.overloaded = true;
       this.emitAlert({
         code: ALERT_CODES.QUEUE_OVERLOAD,
-        message: `Antrean menumpuk: ${size} kendaraan (batas ${limit}). Pertimbangkan Clear Queue.`,
+        message: `Antrean menumpuk: ${size} ${this.product.ordering?.type === 'menu' ? 'pelanggan' : 'kendaraan'} (batas ${limit}). Pertimbangkan Clear Queue.`,
       });
     } else if (this.overloaded && size <= limit / 2) {
       this.overloaded = false;

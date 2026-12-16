@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" fill="none">
+  <ellipse cx="90" cy="108" rx="62" ry="9" fill="#5C3D2E" opacity="0.2" />
+  <g id="table">
+    <!-- Wooden Legs -->
+    <path d="M54 54 L46 104 M126 54 L134 104" stroke="#9C6644" stroke-width="10" stroke-linecap="round" />
+    <path d="M54 54 L46 104 M126 54 L134 104" stroke="#5C3D2E" stroke-width="3" stroke-linecap="round" />
+    <line x1="50" y1="84" x2="130" y2="84" stroke="#7F4F24" stroke-width="6" stroke-linecap="round" />
+    <!-- Tabletop (Warm Wood) -->
+    <rect x="20" y="34" width="140" height="22" rx="10" fill="#D4A373" stroke="#5C3D2E" stroke-width="4" />
+    <rect x="16" y="24" width="148" height="20" rx="10" fill="#F3E5D0" stroke="#5C3D2E" stroke-width="4" />
+    <!-- Subtle wood grain highlight -->
+    <line x1="34" y1="33" x2="146" y2="33" stroke="#FFFBF2" stroke-width="3" stroke-linecap="round" opacity="0.7" />
+    <!-- Tiny table napkin holder -->
+    <rect x="82" y="18" width="16" height="10" rx="3" fill="#0E9347" stroke="#5C3D2E" stroke-width="2.4" />
+  </g>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 96" fill="none">
+  <g id="bag">
+    <path d="M26 28 C26 12 54 12 54 28" stroke="#5C3D2E" stroke-width="4.5" stroke-linecap="round" fill="none" />
+    <path d="M14 28 L66 28 L72 86 C72 89 69 91 66 91 L14 91 C11 91 8 89 8 86 Z" fill="#E9C89B" stroke="#5C3D2E" stroke-width="4" stroke-linejoin="round" />
+    <path d="M14 28 L66 28 L64 38 L16 38 Z" fill="#D4A373" />
+    <rect x="23" y="47" width="34" height="26" rx="6" fill="#0E9347" stroke="#5C3D2E" stroke-width="3" />
+    <circle cx="40" cy="60" r="8" fill="#FF9100" stroke="#FFFBF2" stroke-width="2.5" />
+  </g>
+</svg>

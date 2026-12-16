@@ -1,10 +1,10 @@
 // Suara alert operator. Hanya dipakai di /control, tidak pernah di /stage (audio siaran).
-// Memakai file di PARIS.alertSfx. Jika file belum ada atau gagal dimuat, diganti bunyi beep
+// Memakai file di `alertSfx` produk aktif. Jika file belum ada atau gagal dimuat, diganti bunyi beep
 // supaya alert tetap terdengar.
 
 import { Howl } from 'howler';
 import { ALERT_CODES } from '@shared/events.js';
-import { PARIS } from '@shared/products.js';
+import { getProduct } from '@shared/products.js';
 
 // Pola beep cadangan: [frekuensi Hz, lama detik]. Dibuat berbeda supaya alert bisa dibedakan.
 const BEEPS = {
@@ -16,7 +16,8 @@ const BEEPS = {
 const FALLBACK_BEEP = [[600, 0.3]];
 const BEEP_VOLUME = 0.25;
 
-const sounds = new Map(); // code -> { howl, failed }
+const sounds = new Map(); // src -> { howl, failed }
+let alertSfx = getProduct().alertSfx;
 let audioContext = null;
 
 function beep(code) {
@@ -43,10 +44,10 @@ function beep(code) {
 }
 
 function load(code) {
-  if (sounds.has(code)) return sounds.get(code);
+  const src = alertSfx[code];
+  if (sounds.has(src)) return sounds.get(src);
   const entry = { howl: null, failed: false };
-  sounds.set(code, entry);
-  const src = PARIS.alertSfx[code];
+  sounds.set(src, entry);
   if (!src) {
     entry.failed = true;
     return entry;
@@ -61,9 +62,14 @@ function load(code) {
   return entry;
 }
 
+/** Pakai suara alert milik produk aktif (dipanggil tiap state baru). */
+export function setAlertProduct(productId) {
+  alertSfx = getProduct(productId).alertSfx;
+}
+
 /** Muat semua file alert di awal, supaya file yang hilang diketahui sebelum alert pertama. */
 export function preloadAlerts() {
-  Object.keys(PARIS.alertSfx).forEach(load);
+  Object.keys(alertSfx).forEach(load);
 }
 
 /** Bunyikan alert untuk `code`. Tidak pernah melempar error. */

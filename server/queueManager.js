@@ -3,9 +3,9 @@
 
 import { EFFECTS, GATE_MODES, LANES, PHASES, VEHICLES } from '../shared/events.js';
 import { PARIS, resolveServiceMs } from '../shared/products/index.js';
+import { GIFT_TIERS, GiftLedger } from './giftLedger.js';
 
 const REGULAR_VEHICLES = [VEHICLES.MOTOR, VEHICLES.MOBIL, VEHICLES.BUS];
-const GIFT_TRACK_LIMIT = 5000;
 
 export class QueueManager {
   /**
@@ -35,9 +35,7 @@ export class QueueManager {
     this.cancel = cancel;
     this.random = random;
     this.nextId = 1;
-    // Akumulasi coin per user dalam satu sesi live: userId -> { total, vvip }. `vvip` true jika
-    // siklus 100 coin ini sudah memicu VVIP.
-    this.giftTotals = new Map();
+    this.ledger = new GiftLedger();
     this.lanes = {
       [LANES.REGULAR]: { name: LANES.REGULAR, entries: [], timer: null },
       [LANES.VVIP]: { name: LANES.VVIP, entries: [], timer: null },
@@ -46,6 +44,11 @@ export class QueueManager {
 
   get rules() {
     return this.product.rules;
+  }
+
+  /** Akumulasi coin sesi ini: userId -> { total, vvip }. */
+  get giftTotals() {
+    return this.ledger.totals;
   }
 
   /** Kendaraan aktif milik user (di jalur mana pun), atau null. */
@@ -78,44 +81,19 @@ export class QueueManager {
 
   /**
    * Gift dengan total `coins` (coin per gift x jumlah combo, dihitung saat combo selesai).
-   * Coin diakumulasi per user dalam satu sesi, berjenjang per siklus `batchMin`:
-   * - akumulasi < vvipMin: tip (coin gift ini).
-   * - akumulasi mencapai vvipMin (sekali per siklus), atau satu gift >= vvipMin: VVIP dan spotlight.
-   * - akumulasi mencapai batchMin: VVIP, spotlight, dan traktir batch. Akumulasi menjadi sisanya
-   *   (`total % batchMin`) dan status VVIP siklus direset.
-   * Spotlight membawa total akumulasi yang tercapai.
+   * Jenjang tip, VVIP, dan batch ditentukan akumulasi sesi (GiftLedger). Batch = VVIP ditambah
+   * traktir semua yang tampil. Spotlight membawa total akumulasi yang tercapai.
    */
   gift(user, coins) {
     if (!Number.isFinite(coins) || coins <= 0) return [];
-    const { vvipMin, batchMin } = this.rules.coins;
-    const previous = this._takeGiftTotal(user.userId);
-    const total = previous.total + coins;
-
-    if (total >= batchMin) {
-      this._setGiftTotal(user.userId, { total: total % batchMin, vvip: false });
-      return this._vvip(user, total, true);
-    }
-    if (coins >= vvipMin || (total >= vvipMin && !previous.vvip)) {
-      this._setGiftTotal(user.userId, { total, vvip: true });
-      return this._vvip(user, total, false);
-    }
-    this._setGiftTotal(user.userId, { total, vvip: previous.vvip });
-    return this._tip(user, coins);
+    const { tier, total } = this.ledger.add(user.userId, coins, this.rules.coins);
+    if (tier === GIFT_TIERS.TIP) return this._tip(user, coins);
+    return this._vvip(user, total, tier === GIFT_TIERS.BATCH);
   }
 
   /** Mulai sesi live baru: akumulasi gift semua user dikosongkan. */
   resetGifts() {
-    this.giftTotals.clear();
-  }
-
-  _takeGiftTotal(userId) {
-    return this.giftTotals.get(userId) ?? { total: 0, vvip: false };
-  }
-
-  _setGiftTotal(userId, value) {
-    this.giftTotals.delete(userId);
-    this.giftTotals.set(userId, value);
-    if (this.giftTotals.size > GIFT_TRACK_LIMIT) this.giftTotals.delete(this.giftTotals.keys().next().value);
+    this.ledger.clear();
   }
 
   /** Keluarkan kendaraan user dari antrean tanpa animasi layanan (mis. user diblokir). */

@@ -1,5 +1,5 @@
 import { ALERT_CODES } from '@shared/events.js';
-import { playAlert } from '../../utils/alertManager.js';
+import { playAlert } from '../../../utils/alertManager.js';
 
 const ALERTS = [
   [ALERT_CODES.DISCONNECT, 'Koneksi putus'],

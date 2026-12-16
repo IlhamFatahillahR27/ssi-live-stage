@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 280" fill="none">
+  <!-- Torso & Cream Shirt -->
+  <g id="cashier-torso">
+    <path d="M76 280 L82 184 C84 162 104 152 132 152 C160 152 180 162 182 184 L188 280 Z" fill="#FFFBF2" stroke="#5C3D2E" stroke-width="4.5" stroke-linejoin="round" />
+    <!-- Neck -->
+    <rect x="115" y="134" width="32" height="28" rx="12" fill="#F5C396" stroke="#5C3D2E" stroke-width="4" />
+    <!-- Dinapos Green Apron + Orange Pocket -->
+    <path d="M94 280 L98 172 L116 166 L132 184 L148 166 L166 172 L170 280 Z" fill="#0E9347" stroke="#5C3D2E" stroke-width="4.2" stroke-linejoin="round" />
+    <path d="M110 168 L114 148 M154 168 L150 148" stroke="#096B33" stroke-width="5" stroke-linecap="round" />
+    <rect x="108" y="218" width="48" height="34" rx="8" fill="#FF9100" stroke="#5C3D2E" stroke-width="3.5" />
+    <rect x="118" y="226" width="28" height="6" rx="3" fill="#FFFBF2" />
+    <circle cx="152" cy="196" r="8" fill="#FFBA52" stroke="#5C3D2E" stroke-width="2.5" />
+  </g>
+  <!-- Head -->
+  <g id="cashier-head">
+    <circle cx="174" cy="112" r="11" fill="#F5C396" stroke="#5C3D2E" stroke-width="4" />
+    <path d="M88 86 C88 52 114 40 146 44 C172 48 184 72 178 106 L168 108 L164 82 L96 84 Z" fill="#4A2E1B" stroke="#5C3D2E" stroke-width="3.8" />
+    <rect x="88" y="64" width="84" height="86" rx="40" fill="#FDE0B6" stroke="#5C3D2E" stroke-width="4.5" />
+    <ellipse cx="101" cy="120" rx="8" ry="5" fill="#FF8A8A" opacity="0.45" />
+    <ellipse cx="153" cy="120" rx="8" ry="5" fill="#FF8A8A" opacity="0.45" />
+    <path d="M102 92 Q111 87 120 92" stroke="#5C3D2E" stroke-width="3.8" stroke-linecap="round" fill="none" />
+    <path d="M133 92 Q142 87 151 92" stroke="#5C3D2E" stroke-width="3.8" stroke-linecap="round" fill="none" />
+    <path d="M104 106 Q112 99 120 106" stroke="#5C3D2E" stroke-width="4" stroke-linecap="round" fill="none" /><path d="M134 106 Q142 99 150 106" stroke="#5C3D2E" stroke-width="4" stroke-linecap="round" fill="none" />
+    <path d="M110 125 Q126 142 142 125 Z" fill="#FF8A8A" stroke="#5C3D2E" stroke-width="3.5" stroke-linejoin="round" />
+    <!-- Barista Cap (Dinapos Green + Orange Visor) -->
+    <path d="M82 78 C84 42 114 28 148 32 C174 36 186 56 184 78 Z" fill="#0E9347" stroke="#5C3D2E" stroke-width="4.5" stroke-linejoin="round" />
+    <path d="M86 70 Q134 62 180 70 L180 78 Q134 70 86 78 Z" fill="#FF9100" stroke="#5C3D2E" stroke-width="3" />
+    <path d="M88 74 L52 82 C48 83 50 93 59 93 L116 83 Z" fill="#096B33" stroke="#5C3D2E" stroke-width="4" stroke-linejoin="round" />
+  </g>
+  <!-- Arms -->
+  <g id="cashier-arms">
+    
+          <path d="M84 184 C54 166 42 138 46 112" stroke="#FFFBF2" stroke-width="22" stroke-linecap="round" />
+          <path d="M84 184 C54 166 42 138 46 112" stroke="#5C3D2E" stroke-width="4" stroke-linecap="round" fill="none" />
+          <circle cx="46" cy="106" r="14" fill="#FDE0B6" stroke="#5C3D2E" stroke-width="4" />
+          <path d="M178 184 C192 208 188 240 178 262" stroke="#FFFBF2" stroke-width="22" stroke-linecap="round" />
+          <path d="M178 184 C192 208 188 240 178 262" stroke="#5C3D2E" stroke-width="4" stroke-linecap="round" fill="none" />
+        
+  </g>
+</svg>

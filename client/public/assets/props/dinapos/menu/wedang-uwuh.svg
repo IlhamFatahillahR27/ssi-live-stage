@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <g id="item">
+<path d="M88 54 C104 54 106 78 88 84" stroke="#5C3D2E" stroke-width="7.5" stroke-linecap="round" fill="none" />
+    <rect x="34" y="44" width="54" height="66" rx="12" fill="#B91C1C" stroke="#5C3D2E" stroke-width="4.5" />
+    <rect x="40" y="50" width="42" height="12" rx="4" fill="#FCA5A5" opacity="0.45" />
+    <!-- Cinnamon stick & spice star -->
+    <line x1="48" y1="30" x2="72" y2="76" stroke="#78350F" stroke-width="6.5" stroke-linecap="round" />
+    <circle cx="52" cy="86" r="7" fill="#FF9100" stroke="#5C3D2E" stroke-width="2.5" />
+    <path d="M68 34 C76 24 88 26 86 36 C78 40 72 40 68 34 Z" fill="#0E9347" stroke="#5C3D2E" stroke-width="2.8" />
+  </g>
+</svg>
