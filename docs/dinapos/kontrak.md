@@ -2,7 +2,7 @@
 
 Dokumen ini adalah **usulan perubahan kontrak** untuk menambah Dinapos tanpa merusak PARIS. Isinya melengkapi bagian 5 [roadmap PARIS](../ROADMAP.md) dan mengacu ke [spec.md](spec.md) untuk aturan main.
 
-**Status: usulan, menunggu persetujuan pengguna.** Menurut `AGENTS.md`, file kontrak (`shared/**`, bagian 5 roadmap, `AGENTS.md`, `App.jsx`, `main.jsx`) hanya diubah oleh Claude di `main` setelah usulan disetujui. Setelah disetujui, perubahan dikerjakan di Tahap 0 (lihat [roadmap.md](roadmap.md)), lalu kedua track menjalankan `git merge main`.
+**Status: diterapkan di Tahap 0** (lihat [roadmap.md](roadmap.md)). Penyesuaian saat implementasi ada di bagian 15. Perubahan berikutnya mengikuti aturan file kontrak di `AGENTS.md`.
 
 ## 1. Prinsip
 
@@ -457,3 +457,13 @@ Menunggu persetujuan karena merupakan file kontrak:
 | Nama kunci SFX dan nama file | Daftar di `aset.md`, kunci diselaraskan dengan `dinapos.js` |
 | Jumlah varian `look` (default 6), mengikuti jumlah aset chibi yang dibuat | Track B |
 | Lokasi hook `useProduct()` di sisi client | Track B |
+
+## 15. Penyesuaian saat Implementasi (Tahap 0)
+
+| Hal | Yang berlaku | Alasan |
+| --- | --- | --- |
+| `state:update` PARIS | `setup.product`, `flow`, `menu`, `dining`, `sequence` **tidak dikirim**. Tanpa `setup.product` berarti `paris`, tanpa `flow` berarti `lane` | Tes lama membandingkan bentuk state secara persis dan tidak boleh diubah. Field ini opsional untuk PARIS (bagian 2) |
+| Dinapos sebelum Tahap 1 | `menu`, `dining`, `sequence` bernilai `null` dan antrean selalu kosong | `DineInManager` dan `menuRotator` belum dibuat. Pakai fixture untuk mengembangkan stage |
+| `snapshot()` (bagian 9.1) | `QueueManager.snapshot()` tetap mengembalikan `lanes`. Penggabungan `dining` dan `sequence` ditentukan di Tahap 1 | Tes lama memakai bentuk ini |
+| Kunci config tambahan | `rules.dining.{eatSecRange, idleStaySecRange, tourEverySecRange, tourStopMs}`, `rules.menu.everySecRange`, `rules.bigSpender.dialog`, `themes.*.vvipBackground`, `menu[].price` | Rentang, teks, dan path disimpan di config |
+| `menu[].tts` | Selalu terisi: jika kosong di `menu.md`, diisi nama menu | Pemakai tidak perlu cadangan |

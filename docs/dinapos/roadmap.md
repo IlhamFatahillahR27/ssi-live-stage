@@ -86,24 +86,24 @@ Setiap AI hanya mencentang checklist di bagiannya sendiri. Centang baris penggun
 ### Tahap 0 — Fondasi dan Kontrak (Claude, tidak paralel)
 
 **Mengunci PARIS lebih dulu**
-- [ ] Rekam golden test PARIS (`server/golden.test.js`, `server/golden/paris-*.json`) terhadap kode saat ini, sebelum refactor apa pun (kontrak.md bagian 12).
-- [ ] Catat hasil `npm test --prefix server` sebelum refactor (jumlah test yang lolos).
+- [x] Rekam golden test PARIS (`server/golden.test.js`, `server/golden/paris-*.json`) terhadap kode saat ini, sebelum refactor apa pun (kontrak.md bagian 12).
+- [x] Catat hasil `npm test --prefix server` sebelum refactor (jumlah test yang lolos).
 
 **Kontrak dan registry**
 - [ ] Pengguna menyetujui `kontrak.md` dan perubahan `AGENTS.md`.
-- [ ] Pecah `shared/products.js` menjadi `shared/products/` (`paris.js`, `dinapos.js`, `index.js`) dengan `shared/products.js` sebagai re-export. Nilai PARIS tidak berubah.
-- [ ] `shared/events.js`: `PRODUCT_IDS`, tema baru, `FLOWS`, `ORDER_MODES`, phase baru, effect baru, override baru, nilai `gateMode: null`.
-- [ ] `scripts/build-menu.js`: `docs/dinapos/menu.md` ke `shared/products/dinapos-menu.json`.
-- [ ] `shared/products/dinapos.js`: semua angka, tiga tema (menu, komposisi slot, pengumuman sementara dari draf, TTS draf, SFX), `world` kosong untuk diisi Track B.
-- [ ] `shared/fixtures/dinapos/` (kontrak.md bagian 10).
-- [ ] Catatan di `docs/ROADMAP.md` bagian 5: "Untuk Dinapos, kontrak diperluas di `docs/dinapos/kontrak.md`."
-- [ ] `AGENTS.md`: tunjuk roadmap per produk dan tambah kepemilikan file baru.
+- [x] Pecah `shared/products.js` menjadi `shared/products/` (`paris.js`, `dinapos.js`, `index.js`) dengan `shared/products.js` sebagai re-export. Nilai PARIS tidak berubah.
+- [x] `shared/events.js`: `PRODUCT_IDS`, tema baru, `FLOWS`, `ORDER_MODES`, phase baru, effect baru, override baru, nilai `gateMode: null`.
+- [x] `scripts/build-menu.js`: `docs/dinapos/menu.md` ke `shared/products/dinapos-menu.json`.
+- [x] `shared/products/dinapos.js`: semua angka, tiga tema (menu, komposisi slot, pengumuman sementara dari draf, TTS draf, SFX), `world` kosong untuk diisi Track B.
+- [x] `shared/fixtures/dinapos/` (kontrak.md bagian 10).
+- [x] Catatan di `docs/ROADMAP.md` bagian 5: "Untuk Dinapos, kontrak diperluas di `docs/dinapos/kontrak.md`."
+- [x] `AGENTS.md`: tunjuk roadmap per produk dan tambah kepemilikan file baru.
 
 **Refactor server (PARIS tetap sama)**
-- [ ] `Engine` tidak lagi mengimpor `PARIS`: `product` dan `flow` dipilih dari `setup`.
-- [ ] `commandParser.js`, `flowFactory.js` (flow `lane` memakai `QueueManager` yang ada). `DineInManager` belum dibuat.
-- [ ] `control:setup` menerima `product`, mengosongkan antrean saat produk atau flow berganti, dan menolak tema yang bukan milik produk.
-- [ ] Seluruh tes lama hijau tanpa mengubah asersi, golden test hijau, burst test PARIS tidak lebih buruk dari Tahap 4.
+- [x] `Engine` tidak lagi mengimpor `PARIS`: `product` dan `flow` dipilih dari `setup`.
+- [x] `commandParser.js`, `flowFactory.js` (flow `lane` memakai `QueueManager` yang ada). `DineInManager` belum dibuat.
+- [x] `control:setup` menerima `product`, mengosongkan antrean saat produk atau flow berganti, dan menolak tema yang bukan milik produk.
+- [x] Seluruh tes lama hijau tanpa mengubah asersi, golden test hijau, burst test PARIS tidak lebih buruk dari Tahap 4.
 
 **Paralel (agy, tanpa menyentuh kode atau kontrak)**
 - [ ] agy membaca `aset.md` dan mulai membuat aset Truck Cafe (latar dunia, truk, meja, kursi, chibi, ikon menu) di `ssi-live-stage-agy/client/public/assets/`.
