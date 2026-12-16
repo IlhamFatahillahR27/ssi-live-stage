@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <g id="item">
+<ellipse cx="64" cy="90" rx="50" ry="22" fill="#FFFBF2" stroke="#5C3D2E" stroke-width="4.5" />
+    <path d="M24 84 C26 48 44 38 64 38 C84 38 102 48 104 84 Z" fill="#D98A3C" stroke="#5C3D2E" stroke-width="4.5" stroke-linejoin="round" />
+    <circle cx="44" cy="72" r="4" fill="#0E9347" />
+    <circle cx="84" cy="70" r="4" fill="#EF4444" />
+    <circle cx="56" cy="80" r="3.5" fill="#FDE047" />
+    <circle cx="74" cy="78" r="3.5" fill="#0E9347" />
+    <!-- Sunny-side up egg on top -->
+    <path d="M40 50 C36 38 52 30 66 34 C82 32 92 44 84 56 C76 64 46 62 40 50 Z" fill="#FFFBF2" stroke="#5C3D2E" stroke-width="3.5" />
+    <circle cx="64" cy="46" r="10" fill="#FF9100" stroke="#5C3D2E" stroke-width="3" />
+    <circle cx="61" cy="43" r="3" fill="#FDE047" />
+  </g>
+</svg>

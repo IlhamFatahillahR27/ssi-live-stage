@@ -1,13 +1,24 @@
 import { memo, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'framer-motion';
-import { THEMES } from '@shared/events.js';
+import { PRODUCT_IDS, THEMES } from '@shared/events.js';
+import { DEFAULT_PRODUCT_ID, getProduct } from '@shared/products.js';
 import CharacterAvatar from './CharacterAvatar.jsx';
 import { STAGE_HEIGHT, STAGE_WIDTH } from './StageCanvas.jsx';
 
 const CONFETTI_COLORS = ['#FAF50A', '#F59E0B', '#10B981', '#FFFFFF', '#38BDF8', '#FB7185'];
 
-function getAnnouncementThemeStyle(theme) {
+function getAnnouncementThemeStyle(theme, product) {
+  if (product?.id === PRODUCT_IDS.DINAPOS) {
+    const label = product.themes?.[theme]?.label?.toUpperCase() || 'DINAPOS';
+    return {
+      badge: `PENGUMUMAN ${label}`,
+      icon: '☕',
+      border: 'border-[#FF9100]/90',
+      bg: 'bg-gradient-to-r from-[#093B1F]/96 via-[#0E562C]/96 to-[#093B1F]/96',
+      pill: 'bg-[#FF9100] text-[#FFFBF2]',
+    };
+  }
   if (theme === THEMES.RUMAH_SAKIT) {
     return {
       badge: 'INFORMASI RUMAH SAKIT',
@@ -44,6 +55,7 @@ function getAnnouncementThemeStyle(theme) {
  * - Banner Pengumuman (PA) sinkron dengan pembacaan TTS.
  */
 function EffectOverlay({
+  product = getProduct(DEFAULT_PRODUCT_ID),
   rightToasts = [],
   pendingToastCount = 0,
   announcementBanner = null,
@@ -53,6 +65,7 @@ function EffectOverlay({
   isFever = false,
   theme = THEMES.RUKO,
 }) {
+  const isDinapos = product?.id === PRODUCT_IDS.DINAPOS;
   const confettiHostRef = useRef(null);
   const confettiInstanceRef = useRef(null);
 
@@ -186,7 +199,7 @@ function EffectOverlay({
       : isFever
         ? 68
         : 20;
-  const announceStyle = getAnnouncementThemeStyle(theme);
+  const announceStyle = getAnnouncementThemeStyle(theme, product);
   const visibleRightToasts = rightToasts.slice(0, 3);
 
   return (
@@ -228,14 +241,20 @@ function EffectOverlay({
                     </span>
                     {treatBanner.count > 0 && (
                       <span className="text-[13px] font-extrabold text-emerald-100">
-                        {treatBanner.count} kendaraan langsung lolos gate
+                        {isDinapos
+                          ? `${treatBanner.count} pelanggan ditraktir lunas`
+                          : `${treatBanner.count} kendaraan langsung lolos gate`}
                       </span>
                     )}
                   </div>
                   <div className="mt-0.5 truncate text-[21px] font-black text-white">
                     {treatBanner.isBatch
-                      ? `Luar biasa ${treatBanner.username}! Parkir semuanya LUNAS!`
-                      : `Terima kasih ${treatBanner.username} sudah mentraktir parkir!`}
+                      ? isDinapos
+                        ? `Luar biasa ${treatBanner.username}! Semuanya ditraktir hari ini!`
+                        : `Luar biasa ${treatBanner.username}! Parkir semuanya LUNAS!`
+                      : isDinapos
+                        ? `Terima kasih ${treatBanner.username} sudah mentraktir!`
+                        : `Terima kasih ${treatBanner.username} sudah mentraktir parkir!`}
                   </div>
                 </div>
               </div>
@@ -342,7 +361,9 @@ function EffectOverlay({
                       </span>
                     </div>
                     <p className="mt-0.5 truncate text-[12.5px] font-bold text-amber-200">
-                      Terima kasih atas tipnya! Tetap di jalur reguler~
+                      {isDinapos
+                        ? 'Terima kasih tipnya! Maju di antrean kasir~'
+                        : 'Terima kasih atas tipnya! Tetap di jalur reguler~'}
                     </p>
                   </div>
                 </motion.div>
@@ -378,14 +399,14 @@ function EffectOverlay({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="rounded-md bg-[#10B981] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#052E24]">
-                        ★ MEMBER BARU PARIS
+                        ★ MEMBER BARU {product.name.toUpperCase()}
                       </span>
                     </div>
                     <div className="mt-0.5 truncate text-[16px] font-black text-white">
                       Selamat datang, {item.username}!
                     </div>
                     <p className="truncate text-[12px] font-bold text-emerald-200/95">
-                      Terima kasih sudah follow PARIS!
+                      Terima kasih sudah follow {product.name}!
                     </p>
                   </div>
                 </motion.div>

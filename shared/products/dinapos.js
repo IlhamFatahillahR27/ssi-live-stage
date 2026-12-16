@@ -48,8 +48,46 @@ export const DINAPOS = {
         'Mau dilayani di ruang VVIP? Kirim gift minimal 20 koin, ya.',
         'Kasir truk ini pakai Dinapos, pesanan tercatat rapi walau antrean panjang.',
       ],
-      // Latar dunia dan koordinat diisi Track B di Tahap 1 (kontrak bagian 3.4).
-      world: {},
+      // Koordinat usulan Track B (kontrak bagian 3.4), dalam piksel latar dunia kecuali `vvipRoom`.
+      // Hanya dibaca stage.
+      world: {
+        size: { width: 1620, height: 1920 },
+        viewport: { width: 1080, height: 1280 },
+        restView: { x: 0, y: 540, scale: 1 },
+        anchors: {
+          counter: { x: 760, y: 1450 },
+          queueStart: { x: 525, y: 1555 },
+          queueDirection: { dx: -78, dy: 4 },
+          waitingArea: [
+            { x: 152, y: 1392 },
+            { x: 248, y: 1392 },
+            { x: 344, y: 1392 },
+            { x: 440, y: 1392 },
+          ],
+          // Dua kursi berurutan = satu meja.
+          seats: [
+            { x: 184, y: 925, flip: false },
+            { x: 356, y: 925, flip: true },
+            { x: 689, y: 925, flip: false },
+            { x: 861, y: 925, flip: true },
+            { x: 184, y: 1135, flip: false },
+            { x: 356, y: 1135, flip: true },
+            { x: 689, y: 1135, flip: false },
+            { x: 861, y: 1135, flip: true },
+            { x: 1214, y: 925, flip: false },
+            { x: 1386, y: 925, flip: true },
+            { x: 1214, y: 1135, flip: false },
+            { x: 1386, y: 1135, flip: true },
+          ],
+          // Bukan koordinat dunia: piksel di dalam gambar PiP `vvipBackground` (640×480).
+          vvipRoom: [
+            { x: 215, y: 276 },
+            { x: 425, y: 276 },
+          ],
+          door: { x: 48, y: 1572 },
+        },
+        tour: { zoom: 1.28, stopMs: 1000, order: 'left-to-right' },
+      },
       menu: MENUS[THEMES.TRUCK_CAFE],
       menuSlots: CAFE_SLOTS,
     },

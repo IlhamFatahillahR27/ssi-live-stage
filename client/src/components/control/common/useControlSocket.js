@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { ALERT_CODES, EVENTS, ROLES } from '@shared/events.js';
-import { playAlert, preloadAlerts } from '../../utils/alertManager.js';
+import { playAlert, preloadAlerts, setAlertProduct } from '../../../utils/alertManager.js';
 
 const ALERT_LIMIT = 5;
 const FLAGGED_LIMIT = 20;
@@ -25,7 +25,10 @@ export function useControlSocket() {
     socketRef.current = socket;
     socket.on('connect', () => setLinked(true));
     socket.on('disconnect', () => setLinked(false));
-    socket.on(EVENTS.STATE_UPDATE, setState);
+    socket.on(EVENTS.STATE_UPDATE, (next) => {
+      setAlertProduct(next.setup.product);
+      setState(next);
+    });
     socket.on(EVENTS.ALERT_OPERATOR, (alert) => {
       playAlert(alert.code);
       if (alert.code === ALERT_CODES.SUSPICIOUS_CHAT) {

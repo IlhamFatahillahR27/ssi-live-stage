@@ -106,7 +106,7 @@ Setiap AI hanya mencentang checklist di bagiannya sendiri. Centang baris penggun
 - [x] Seluruh tes lama hijau tanpa mengubah asersi, golden test hijau, burst test PARIS tidak lebih buruk dari Tahap 4.
 
 **Paralel (agy, tanpa menyentuh kode atau kontrak)**
-- [ ] agy membaca `aset.md` dan mulai membuat aset Truck Cafe (latar dunia, truk, meja, kursi, chibi, ikon menu) di `ssi-live-stage-agy/client/public/assets/`.
+- [x] agy membaca `aset.md` dan mulai membuat aset Truck Cafe (latar dunia, truk, meja, kursi, chibi, ikon menu) di `ssi-live-stage-agy/client/public/assets/`.
 
 **Selesai jika:** PARIS berjalan identik (tes lama, golden test, `/stage?mock=1` enam kombinasi), `PRODUCTS` berisi Dinapos dengan fixture-nya, dan kedua branch sudah `git merge main`.
 
@@ -116,35 +116,35 @@ Setiap AI hanya mencentang checklist di bagiannya sendiri. Centang baris penggun
 
 #### A — Core Engine (Claude)
 
-- [ ] `DineInManager`: antrean kasir FIFO, tahapan `queued` ke `at_gate` ke `paying`, takeaway (`handover`), sliding window 6 tampil.
-- [ ] Area tunggu (maks 4), kursi bergulir, `to_seat`, `seated`, `served`, batch (`filling`, `eating`, `dispersing`, `cleaning`), batas santai, kapasitas dari setting.
-- [ ] Pramusaji: pengantaran per kursi dan pembersihan meja sebagai waktu di state.
-- [ ] Ruang VVIP (2 tamu, tinggal 15 detik).
-- [ ] Gift: tip dan salip (`overtake`), VVIP 20–99, akumulasi berjenjang yang sama dengan PARIS. Big Spender belum.
-- [ ] `commandParser` dipakai engine: `13`, `13 bungkus`, sinonim, menu permanen, satu entri per user lintas blok.
-- [ ] `menuRotator`: komposisi slot per kategori, penunjuk per kategori, interval, `rotate_menu`.
-- [ ] Override baru dan validasi rentang. `state.menu` dan `state.dining` sesuai kontrak.
-- [ ] Unit test: kursi bergulir, batch bubar (penuh dan batas santai), area tunggu penuh menghentikan kasir, salip (batas pelanggan di kasir), takeaway tanpa kursi, VVIP, `commandParser`, rotasi menu, ganti tema antar Truck Cafe dan Restoran vs ke Minimarket.
-- [ ] Panel: `ProductPicker`, pembagian `common/`, `paris/`, `dinapos/`, `DinaposPanel` (setup tanpa mode gate, `DiningSettings`, simulasi menu, tampilan antrean kasir, area tunggu, kursi, ruang VVIP), tombol **Ganti produk**.
+- [x] `DineInManager`: antrean kasir FIFO, tahapan `queued` ke `at_gate` ke `paying`, takeaway (`handover`), sliding window 6 tampil.
+- [x] Area tunggu (maks 4), kursi bergulir, `to_seat`, `seated`, `served`, batch (`filling`, `eating`, `dispersing`, `cleaning`), batas santai, kapasitas dari setting.
+- [x] Pramusaji: pengantaran per kursi dan pembersihan meja sebagai waktu di state.
+- [x] Ruang VVIP (2 tamu, tinggal 15 detik).
+- [x] Gift: tip dan salip (`overtake`), VVIP 20–99, akumulasi berjenjang yang sama dengan PARIS. Big Spender belum.
+- [x] `commandParser` dipakai engine: `13`, `13 bungkus`, sinonim, menu permanen, satu entri per user lintas blok.
+- [x] `menuRotator`: komposisi slot per kategori, penunjuk per kategori, interval, `rotate_menu`.
+- [x] Override baru dan validasi rentang. `state.menu` dan `state.dining` sesuai kontrak.
+- [x] Unit test: kursi bergulir, batch bubar (penuh dan batas santai), area tunggu penuh menghentikan kasir, salip (batas pelanggan di kasir), takeaway tanpa kursi, VVIP, `commandParser`, rotasi menu, ganti tema antar Truck Cafe dan Restoran vs ke Minimarket.
+- [x] Panel: `ProductPicker`, pembagian `common/`, `paris/`, `dinapos/`, `DinaposPanel` (setup tanpa mode gate, `DiningSettings`, simulasi menu, tampilan antrean kasir, area tunggu, kursi, ruang VVIP), tombol **Ganti produk**.
 
 #### B — Aset dan Adegan (agy)
 
 Aset dibuat dengan skill `ssi-asset-generator` (palet Dinapos hijau `#0E9347`, oranye `#FF9100`). Safe zone TikTok sama dengan PARIS.
 
-- [ ] Hook `useProduct()` dan refactor semua import `PARIS` di stage ke produk dari state. PARIS dibungkus sebagai adegan `lane-paris`. Regresi visual PARIS (6 kombinasi) dicatat di `stage.md`.
-- [ ] Latar dunia Truck Cafe (lebih luas dari frame) dan usulan `world.anchors` (di `stage.md`, lalu Claude memasukkan ke `dinapos.js`).
-- [ ] Truk dengan kasir, area makan (meja, kursi), area tunggu, ruang VVIP.
-- [ ] Karakter chibi (varian `look`), pramusaji, kasir, kantong takeaway.
-- [ ] Ikon menu Truck Cafe (16).
-- [ ] Mock server membaca fixture Dinapos: `/stage?mock=1&product=dinapos&theme=truck-cafe`.
-- [ ] Adegan `dinein`: antrean kasir, area tunggu, kursi, makanan di meja saat `served`, ruang VVIP, "+N menunggu", daftar perintah 5 menu dengan nomor asli dan petunjuk `bungkus`.
-- [ ] Branding permanen: logo Dinapos, link landing page, daftar perintah.
-- [ ] Panel header (`/stage?panel=header`) untuk Dinapos: label tema, progres like dan Happy Hour, logo.
-- [ ] Posisi kamera diam menampilkan truk, antrean, dan sebagian area makan.
+- [x] Hook `useProduct()` dan refactor semua import `PARIS` di stage ke produk dari state. PARIS dibungkus sebagai adegan `lane-paris`. Regresi visual PARIS (6 kombinasi) dicatat di `stage.md`.
+- [x] Latar dunia Truck Cafe (lebih luas dari frame) dan usulan `world.anchors` (di `stage.md`, lalu Claude memasukkan ke `dinapos.js`).
+- [x] Truk dengan kasir, area makan (meja, kursi), area tunggu, ruang VVIP.
+- [x] Karakter chibi (varian `look`), pramusaji, kasir, kantong takeaway.
+- [x] Ikon menu Truck Cafe (16).
+- [x] Mock server membaca fixture Dinapos: `/stage?mock=1&product=dinapos&theme=truck-cafe`.
+- [x] Adegan `dinein`: antrean kasir, area tunggu, kursi, makanan di meja saat `served`, ruang VVIP, "+N menunggu", daftar perintah 5 menu dengan nomor asli dan petunjuk `bungkus`.
+- [x] Branding permanen: logo Dinapos, link landing page, daftar perintah.
+- [x] Panel header (`/stage?panel=header`) untuk Dinapos: label tema, progres like dan Happy Hour, logo.
+- [x] Posisi kamera diam menampilkan truk, antrean, dan sebagian area makan.
 
 #### Titik Sinkron 1
 
-- [ ] Simulasi di `/control` memunculkan antrean, takeaway, kursi, dan ruang VVIP yang benar di `/stage`.
+- [x] Simulasi di `/control` memunculkan antrean, takeaway, kursi, dan ruang VVIP yang benar di `/stage`.
 - [ ] Aturan spec bagian 3–5 berlaku untuk dine-in (kecuali Big Spender): menu permanen, kursi bergulir, batch bubar, salip, VVIP.
 - [ ] State pulih setelah refresh.
 - [ ] PARIS tidak berubah (tes, golden, visual).

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 110" fill="none">
+  <ellipse cx="46" cy="102" rx="24" ry="5" fill="#5C3D2E" opacity="0.18" />
+  <g id="chair">
+    <!-- Backrest & Rear Leg (facing RIGHT) -->
+    <path d="M26 24 L26 98" stroke="#9C6644" stroke-width="8" stroke-linecap="round" />
+    <path d="M26 24 L26 98" stroke="#5C3D2E" stroke-width="2.6" stroke-linecap="round" />
+    <rect x="18" y="22" width="16" height="34" rx="7" fill="#0E9347" stroke="#5C3D2E" stroke-width="3.5" />
+    <!-- Front Leg -->
+    <path d="M64 66 L66 98" stroke="#9C6644" stroke-width="8" stroke-linecap="round" />
+    <path d="M64 66 L66 98" stroke="#5C3D2E" stroke-width="2.6" stroke-linecap="round" />
+    <line x1="28" y1="84" x2="64" y2="84" stroke="#7F4F24" stroke-width="5" stroke-linecap="round" />
+    <!-- Seat Cushion -->
+    <rect x="22" y="58" width="48" height="13" rx="6" fill="#F3E5D0" stroke="#5C3D2E" stroke-width="3.5" />
+  </g>
+</svg>

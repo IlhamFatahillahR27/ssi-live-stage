@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 110" fill="none">
+  <ellipse cx="46" cy="102" rx="24" ry="5" fill="#5C3D2E" opacity="0.18" />
+  <g id="chair">
+    <path d="M26 26 L26 98" stroke="#7F4F24" stroke-width="8" stroke-linecap="round" />
+    <path d="M26 26 L26 98" stroke="#5C3D2E" stroke-width="2.6" stroke-linecap="round" />
+    <rect x="18" y="24" width="16" height="32" rx="7" fill="#FF9100" stroke="#5C3D2E" stroke-width="3.5" />
+    <path d="M64 66 L66 98" stroke="#7F4F24" stroke-width="8" stroke-linecap="round" />
+    <path d="M64 66 L66 98" stroke="#5C3D2E" stroke-width="2.6" stroke-linecap="round" />
+    <line x1="28" y1="84" x2="64" y2="84" stroke="#5C3D2E" stroke-width="4.5" stroke-linecap="round" />
+    <rect x="22" y="58" width="48" height="13" rx="6" fill="#FFBA52" stroke="#5C3D2E" stroke-width="3.5" />
+  </g>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" fill="none">
+  <ellipse cx="90" cy="108" rx="58" ry="9" fill="#5C3D2E" opacity="0.2" />
+  <g id="table">
+    <!-- Central Pedestal Stand -->
+    <rect x="82" y="48" width="16" height="54" rx="5" fill="#096B33" stroke="#5C3D2E" stroke-width="3.5" />
+    <ellipse cx="90" cy="103" rx="34" ry="7" fill="#0E9347" stroke="#5C3D2E" stroke-width="3.5" />
+    <!-- Round Cafe Table Top -->
+    <ellipse cx="90" cy="40" rx="70" ry="18" fill="#D4A373" stroke="#5C3D2E" stroke-width="4" />
+    <ellipse cx="90" cy="34" rx="70" ry="16" fill="#FFFBF2" stroke="#5C3D2E" stroke-width="4" />
+    <ellipse cx="90" cy="33" rx="56" ry="10" fill="#F3E5D0" opacity="0.75" />
+    <!-- Small Potted Succulent Centerpiece -->
+    <rect x="83" y="21" width="14" height="11" rx="3" fill="#FF9100" stroke="#5C3D2E" stroke-width="2.2" />
+    <circle cx="90" cy="18" r="6" fill="#0E9347" stroke="#5C3D2E" stroke-width="2" />
+  </g>
+</svg>

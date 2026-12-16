@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { PHASES, VEHICLES } from '@shared/events.js';
-import { PARIS } from '@shared/products.js';
+import { PHASES, PRODUCT_IDS, VEHICLES } from '@shared/events.js';
+import { getProduct } from '@shared/products.js';
 import VehicleSprite from './VehicleSprite.jsx';
 
 // Skala kendaraan paling depan (slot 0) besar & fokus pada kanvas 1080×1280,
@@ -36,11 +36,13 @@ function getFrontSlotX(phase) {
  * di belakangnya meluncur turun dari atas ke bawah dengan efek perspektif dan transparansi bertahap.
  */
 function RegularQueueLane({
+  product = getProduct(PRODUCT_IDS.PARIS),
   regularLane,
   treatedEntryIds,
   isFever = false,
 }) {
-  const visible = (regularLane?.visible || []).slice(0, PARIS.rules.maxVisible.regular);
+  const maxVisible = product?.rules?.maxVisible?.regular || 6;
+  const visible = (regularLane?.visible || []).slice(0, maxVisible);
   const waiting = regularLane?.waiting || 0;
   const frontEntry = visible[0] || null;
   const isFrontExiting = frontEntry?.phase === PHASES.EXITING;

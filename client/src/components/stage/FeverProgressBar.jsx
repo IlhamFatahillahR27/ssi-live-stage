@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { PARIS } from '@shared/products.js';
+import { PRODUCT_IDS } from '@shared/events.js';
+import { DEFAULT_PRODUCT_ID, getProduct } from '@shared/products.js';
 
 function getRemainingMs(endsAt, now) {
   if (!endsAt || typeof endsAt !== 'number') return 0;
@@ -12,16 +13,19 @@ function getRemainingMs(endsAt, now) {
  * - `variant="compact"`: tampilan ringkas untuk Panel Game (`/stage`).
  */
 export default function FeverProgressBar({
+  product = getProduct(DEFAULT_PRODUCT_ID),
   fever,
   variant = 'header',
   isCalmTheme = false,
   className = '',
 }) {
+  const isDinapos = product?.id === PRODUCT_IDS.DINAPOS;
+  const feverLabel = (product?.rules?.fever?.label || 'Palang Kilat').toUpperCase();
   const active = Boolean(fever?.active);
   const likes = Math.max(0, Number(fever?.likes) || 0);
-  const target = Math.max(1, Number(fever?.target) || PARIS.rules.likeTarget);
+  const target = Math.max(1, Number(fever?.target) || product?.rules?.likeTarget || 500);
   const endsAt = typeof fever?.endsAt === 'number' ? fever.endsAt : null;
-  const feverDurationMs = PARIS.rules.fever.durationMs || 20000;
+  const feverDurationMs = product?.rules?.fever?.durationMs || 20000;
 
   const [now, setNow] = useState(() => Date.now());
 
@@ -68,9 +72,9 @@ export default function FeverProgressBar({
                 : 'text-slate-200'
             }
           >
-            {active ? '⚡ PALANG KILAT AKTIF' : '⚡ PALANG KILAT'}
+            {active ? `⚡ ${feverLabel} AKTIF` : `⚡ ${feverLabel}`}
           </span>
-          <span className={active ? 'text-white' : 'text-[#FAF50A]'}>
+          <span className={active ? 'text-white' : isDinapos ? 'text-[#FFBA52]' : 'text-[#FAF50A]'}>
             {active
               ? remainingSec !== null
                 ? `${remainingSec} dtk`
@@ -85,8 +89,12 @@ export default function FeverProgressBar({
               active
                 ? isCalmTheme
                   ? 'bg-gradient-to-r from-teal-400 via-[#FAF50A] to-emerald-400'
-                  : 'bg-gradient-to-r from-[#FAF50A] via-[#F59E0B] to-[#10B981]'
-                : 'bg-gradient-to-r from-[#F59E0B] to-[#FAF50A]'
+                  : isDinapos
+                    ? 'bg-gradient-to-r from-[#FF9100] via-[#FDE047] to-[#0E9347]'
+                    : 'bg-gradient-to-r from-[#FAF50A] via-[#F59E0B] to-[#10B981]'
+                : isDinapos
+                  ? 'bg-gradient-to-r from-[#0E9347] to-[#FF9100]'
+                  : 'bg-gradient-to-r from-[#F59E0B] to-[#FAF50A]'
             }`}
             style={{ transform: `scaleX(${barWidthPct / 100})` }}
           >
@@ -128,20 +136,26 @@ export default function FeverProgressBar({
           <span className={active ? 'inline-block animate-bounce' : ''}>⚡</span>
           <span>
             {active
-              ? 'PALANG KILAT AKTIF! SEMUA JALUR SUPER CEPAT'
+              ? isDinapos
+                ? `${feverLabel} AKTIF! LAYANAN & DAPUR SUPER CEPAT`
+                : `${feverLabel} AKTIF! SEMUA JALUR SUPER CEPAT`
               : isAlmostReady
-                ? 'SEDIKIT LAGI! TAP LIKE UNTUK PALANG KILAT'
-                : 'TAP LIKE UNTUK AKTIFKAN PALANG KILAT'}
+                ? `SEDIKIT LAGI! TAP LIKE UNTUK ${feverLabel}`
+                : `TAP LIKE UNTUK AKTIFKAN ${feverLabel}`}
           </span>
         </span>
 
         <div className="flex shrink-0 items-center gap-2">
           {active && remainingSec !== null && (
-            <span className="rounded-md bg-[#FAF50A] px-2 py-0.5 text-[11px] font-black text-[#1E242B] shadow">
+            <span
+              className={`rounded-md px-2 py-0.5 text-[11px] font-black shadow ${
+                isDinapos ? 'bg-[#FF9100] text-[#FFFBF2]' : 'bg-[#FAF50A] text-[#1E242B]'
+              }`}
+            >
               SISA {remainingSec} DTK
             </span>
           )}
-          <span className="text-[#FAF50A]">
+          <span className={isDinapos ? 'text-[#FFBA52]' : 'text-[#FAF50A]'}>
             {likes.toLocaleString('id-ID')} / {target.toLocaleString('id-ID')} LIKE
           </span>
         </div>
@@ -153,8 +167,12 @@ export default function FeverProgressBar({
             active
               ? isCalmTheme
                 ? 'bg-gradient-to-r from-teal-400 via-[#FAF50A] to-emerald-400'
-                : 'bg-gradient-to-r from-[#FAF50A] via-[#F59E0B] to-[#10B981]'
-              : 'bg-gradient-to-r from-[#F59E0B] to-[#FAF50A]'
+                : isDinapos
+                  ? 'bg-gradient-to-r from-[#FF9100] via-[#FDE047] to-[#0E9347]'
+                  : 'bg-gradient-to-r from-[#FAF50A] via-[#F59E0B] to-[#10B981]'
+              : isDinapos
+                ? 'bg-gradient-to-r from-[#0E9347] to-[#FF9100]'
+                : 'bg-gradient-to-r from-[#F59E0B] to-[#FAF50A]'
           }`}
           style={{ transform: `scaleX(${barWidthPct / 100})` }}
         >

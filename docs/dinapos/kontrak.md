@@ -467,3 +467,4 @@ Menunggu persetujuan karena merupakan file kontrak:
 | `snapshot()` (bagian 9.1) | `QueueManager.snapshot()` tetap mengembalikan `lanes`. Penggabungan `dining` dan `sequence` ditentukan di Tahap 1 | Tes lama memakai bentuk ini |
 | Kunci config tambahan | `rules.dining.{eatSecRange, idleStaySecRange, tourEverySecRange, tourStopMs}`, `rules.menu.everySecRange`, `rules.bigSpender.dialog`, `themes.*.vvipBackground`, `menu[].price` | Rentang, teks, dan path disimpan di config |
 | `menu[].tts` | Selalu terisi: jika kosong di `menu.md`, diisi nama menu | Pemakai tidak perlu cadangan |
+| `world` Truck Cafe (bagian 3.4) | Diisi dari usulan Track B di `stage.md`. `anchors.vvipRoom` bukan piksel latar dunia, melainkan piksel di dalam gambar PiP `vvipBackground` (640×480) | Ruang VVIP digambar sebagai overlay di luar kamera dunia |

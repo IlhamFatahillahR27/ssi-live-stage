@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { EVENTS, OVERRIDE_ACTIONS } from '@shared/events.js';
+import { countCustomers } from './countCustomers.js';
+import { useSecondsUntil } from './useSecondsUntil.js';
 
 const button = 'rounded-md px-3 py-2 text-sm font-semibold';
 
@@ -41,25 +43,13 @@ function ChatCooldown({ seconds, onChange }) {
   );
 }
 
-/** Sisa detik Fever Mode, dihitung dari `endsAt` server. */
-function useFeverSeconds(fever) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!fever.active) return undefined;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, [fever.active, fever.endsAt]);
-  return fever.active ? Math.max(0, Math.ceil((fever.endsAt - now) / 1000)) : 0;
-}
-
-function FeverMeter({ fever }) {
-  const seconds = useFeverSeconds(fever);
+function FeverMeter({ label, fever }) {
+  const seconds = useSecondsUntil(fever.active ? fever.endsAt : null);
   const percent = Math.min(100, Math.round((fever.likes / fever.target) * 100));
   return (
     <div>
       <div className="mb-1 flex justify-between text-xs text-slate-400">
-        <span>Like → Fever Palang Kilat</span>
+        <span>Like → {label}</span>
         <span>{fever.active ? `AKTIF ${seconds} dtk` : `${fever.likes} / ${fever.target}`}</span>
       </div>
       <div className="h-3 overflow-hidden rounded-full bg-slate-800">
@@ -69,7 +59,7 @@ function FeverMeter({ fever }) {
   );
 }
 
-function ClearQueue({ total, onConfirm }) {
+function ClearQueue({ total, subject, onConfirm }) {
   const [asking, setAsking] = useState(false);
 
   if (!asking) {
@@ -81,7 +71,7 @@ function ClearQueue({ total, onConfirm }) {
   }
   return (
     <div className="rounded-md border border-red-500 bg-red-950 p-2 text-sm">
-      <p className="mb-2">Hapus {total} kendaraan dari kedua jalur? Tidak bisa dibatalkan.</p>
+      <p className="mb-2">Hapus {total} {subject}? Tidak bisa dibatalkan.</p>
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -101,13 +91,14 @@ function ClearQueue({ total, onConfirm }) {
   );
 }
 
-export default function BroadcastControls({ state, onSend }) {
+export default function BroadcastControls({ product, state, onSend }) {
   const override = (action, value) => onSend(EVENTS.CONTROL_OVERRIDE, { action, value });
-  const total = Object.values(state.lanes).reduce((sum, lane) => sum + lane.visible.length + lane.waiting, 0);
+  const total = countCustomers(state);
+  const isMenu = product.ordering?.type === 'menu';
 
   return (
     <div className="space-y-3">
-      <FeverMeter fever={state.fever} />
+      <FeverMeter label={product.rules.fever.label ?? 'Fever Palang Kilat'} fever={state.fever} />
       <div className="grid grid-cols-2 gap-2">
         <Toggle
           label="NPC"
@@ -144,7 +135,12 @@ export default function BroadcastControls({ state, onSend }) {
         seconds={state.chatCooldownSec ?? 60}
         onChange={(value) => override(OVERRIDE_ACTIONS.SET_CHAT_COOLDOWN, value)}
       />
-      <ClearQueue key={total === 0 ? 'empty' : 'filled'} total={total} onConfirm={() => override(OVERRIDE_ACTIONS.CLEAR_QUEUE)} />
+      <ClearQueue
+        key={total === 0 ? 'empty' : 'filled'}
+        total={total}
+        subject={isMenu ? 'pelanggan dari semua area' : 'kendaraan dari kedua jalur'}
+        onConfirm={() => override(OVERRIDE_ACTIONS.CLEAR_QUEUE)}
+      />
     </div>
   );
 }

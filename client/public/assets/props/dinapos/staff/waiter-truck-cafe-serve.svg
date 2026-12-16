@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 180" fill="none">
+  <ellipse cx="70" cy="171" rx="28" ry="6" fill="#5C3D2E" opacity="0.28" />
+  <g id="legs">
+    <path d="M60 138 L58 164" stroke="#4A3728" stroke-width="11" stroke-linecap="round" /><path d="M80 138 L82 164" stroke="#4A3728" stroke-width="11" stroke-linecap="round" />
+    <rect x="44" y="160" width="20" height="10" rx="5" fill="#5C3D2E" />
+    <rect x="76" y="160" width="20" height="10" rx="5" fill="#5C3D2E" />
+  </g>
+  <g id="torso">
+    <path d="M48 92 C48 84 56 80 70 80 C84 80 92 84 92 92 L95 140 C95 144 90 146 84 146 L56 146 C50 146 45 144 45 140 Z" fill="#FFFBF2" stroke="#5C3D2E" stroke-width="3.2" stroke-linejoin="round" />
+    <path d="M52 104 L88 104 L92 146 L48 146 Z" fill="#0E9347" stroke="#5C3D2E" stroke-width="3" stroke-linejoin="round" />
+    <rect x="58" y="116" width="24" height="16" rx="4" fill="#FF9100" stroke="#5C3D2E" stroke-width="2.2" />
+    <path d="M62 84 L70 92 L78 84" fill="#FF9100" stroke="#5C3D2E" stroke-width="2.2" stroke-linejoin="round" />
+  </g>
+  <g id="head">
+    <circle cx="70" cy="56" r="24" fill="#FDE0B6" stroke="#5C3D2E" stroke-width="3.2" />
+    <path d="M48 52 C48 34 62 28 74 30 C86 32 94 42 92 54 C84 44 58 44 48 52 Z" fill="#4A2E1B" />
+    <circle cx="62" cy="56" r="3.2" fill="#5C3D2E" />
+    <circle cx="79" cy="56" r="3.2" fill="#5C3D2E" />
+    <ellipse cx="56" cy="63" rx="4" ry="2.4" fill="#FF8A8A" opacity="0.5" />
+    <ellipse cx="84" cy="63" rx="4" ry="2.4" fill="#FF8A8A" opacity="0.5" />
+    <path d="M63 66 Q70 72 78 66" stroke="#5C3D2E" stroke-width="2.8" stroke-linecap="round" fill="none" />
+    <path d="M46 42 C48 24 62 18 74 20 C88 22 96 32 94 42 Z" fill="#0E9347" stroke="#5C3D2E" stroke-width="3" /><path d="M46 39 L104 44 C106 45 104 50 98 50 L62 46 Z" fill="#FF9100" stroke="#5C3D2E" stroke-width="2.5" />
+  </g>
+  <g id="arms"><path d="M48 94 C38 104 40 116 48 120" stroke="#FFFBF2" stroke-width="10" stroke-linecap="round" /><path d="M92 94 C104 98 108 104 104 108" stroke="#FFFBF2" stroke-width="10" stroke-linecap="round" /><circle cx="104" cy="108" r="5.5" fill="#FDE0B6" stroke="#5C3D2E" stroke-width="2.2" /></g>
+  
+        <g id="tray">
+          <ellipse cx="112" cy="100" rx="24" ry="6" fill="#5C3D2E" />
+          <ellipse cx="112" cy="97" rx="22" ry="5" fill="#FFFBF2" stroke="#5C3D2E" stroke-width="2.5" />
+          <circle cx="106" cy="93" r="6" fill="#FF9100" stroke="#5C3D2E" stroke-width="2" />
+          <rect x="116" y="83" width="10" height="13" rx="3" fill="#0E9347" stroke="#5C3D2E" stroke-width="2" />
+        </g>
+</svg>
