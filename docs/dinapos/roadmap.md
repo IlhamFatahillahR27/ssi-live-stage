@@ -90,7 +90,7 @@ Setiap AI hanya mencentang checklist di bagiannya sendiri. Centang baris penggun
 - [x] Catat hasil `npm test --prefix server` sebelum refactor (jumlah test yang lolos).
 
 **Kontrak dan registry**
-- [ ] Pengguna menyetujui `kontrak.md` dan perubahan `AGENTS.md`.
+- [x] Pengguna menyetujui `kontrak.md` dan perubahan `AGENTS.md`.
 - [x] Pecah `shared/products.js` menjadi `shared/products/` (`paris.js`, `dinapos.js`, `index.js`) dengan `shared/products.js` sebagai re-export. Nilai PARIS tidak berubah.
 - [x] `shared/events.js`: `PRODUCT_IDS`, tema baru, `FLOWS`, `ORDER_MODES`, phase baru, effect baru, override baru, nilai `gateMode: null`.
 - [x] `scripts/build-menu.js`: `docs/dinapos/menu.md` ke `shared/products/dinapos-menu.json`.
