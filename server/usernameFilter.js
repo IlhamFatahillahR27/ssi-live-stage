@@ -1,8 +1,8 @@
 // Membersihkan username di server supaya tampilan dan TTS sama-sama bersih.
 
-import { PARIS } from '../shared/products.js';
-
 export const FALLBACK_NAME = 'Penonton';
+// Hanya untuk pemanggil tanpa produk. Engine selalu mengirim rules.usernameMaxLength.
+const DEFAULT_MAX_LENGTH = 15;
 
 // Emoji, penanda emoji, dan karakter kontrol.
 const EMOJI = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]/gu;
@@ -43,7 +43,7 @@ export function isProfane(text) {
   return ANYWHERE_WORDS.some((word) => squashed.includes(word));
 }
 
-export function sanitizeUsername(raw, maxLength = PARIS.rules.usernameMaxLength) {
+export function sanitizeUsername(raw, maxLength = DEFAULT_MAX_LENGTH) {
   const cleaned = String(raw ?? '')
     .replace(EMOJI, '')
     .replace(CONTROL, '')

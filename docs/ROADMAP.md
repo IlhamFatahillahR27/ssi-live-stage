@@ -178,6 +178,8 @@ Ganti angka tahap sesuai posisi saat ini.
 
 ## 5. Kontrak Antar Track
 
+Untuk Dinapos, kontrak diperluas di [dinapos/kontrak.md](dinapos/kontrak.md).
+
 Kontrak ini membuat kedua track bisa bekerja tanpa saling menunggu. Server adalah **satu-satunya sumber state**. Stage hanya menampilkan dan menganimasikan.
 
 ### 5.1 Event Socket
