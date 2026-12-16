@@ -30,13 +30,13 @@ function WaitingArea({
     <div className="pointer-events-none absolute inset-0" data-waiting-area="true">
       {/* Label papan kecil Area Tunggu di sepanjang pembatas batu */}
       <div
-        className="absolute z-[22] flex items-center gap-1.5 rounded-full border-2 border-[#5C3D2E] bg-[#FFFBF2]/95 px-3 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#096B33] shadow-sm"
-        style={{ left: firstSpot.x - 42, top: firstSpot.y - 148 }}
+        className="absolute z-[22] flex items-center gap-1.5 rounded-full border-2 border-[#5C3D2E] bg-[#FFFBF2]/96 px-3 py-0.5 text-[12px] font-black uppercase tracking-wider text-[#096B33] shadow-sm"
+        style={{ left: firstSpot.x - 52, top: firstSpot.y - 190 }}
       >
         <span>🪑</span>
         <span>Area Tunggu ({visible.length}/{spots.length})</span>
         {overflow > 0 && (
-          <span className="rounded-full bg-[#FF9100] px-1.5 text-[10px] text-white">
+          <span className="rounded-full bg-[#FF9100] px-1.5 text-[10.5px] text-white">
             +{overflow}
           </span>
         )}
@@ -50,10 +50,10 @@ function WaitingArea({
           alt=""
           className="absolute opacity-85"
           style={{
-            left: spot.x - 36,
+            left: spot.x - 43,
             top: spot.y - 16,
-            width: 72,
-            height: 30,
+            width: 86,
+            height: 32,
             zIndex: 18,
           }}
           decoding="async"
@@ -61,7 +61,7 @@ function WaitingArea({
         />
       ))}
 
-      {/* Pelanggan yang sedang menunggu kursi */}
+      {/* Pelanggan yang sedang menunggu kursi (proporsional dengan meja makan yang diperbesar) */}
       <AnimatePresence initial={false}>
         {visible.map((entry, idx) => {
           const spot = spots[idx];
@@ -96,7 +96,7 @@ function WaitingArea({
                 <ChibiCustomer
                   entry={entry}
                   pose={isCheering ? 'cheer' : 'idle'}
-                  width={82}
+                  width={116}
                   flip={false}
                   showOrderPill
                   showPaidBadge={Boolean(treatedEntryIds?.has(entry.id))}

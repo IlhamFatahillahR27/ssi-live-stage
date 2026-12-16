@@ -60,7 +60,8 @@ function ChibiCustomer({
   const order = entry.order || null;
   const isTakeaway = order?.mode === ORDER_MODES.TAKEAWAY;
   const isPaid = Boolean(entry.paid || justTreated);
-  const isLarge = width >= 120;
+  const isQueueLarge = width >= 180;
+  const isLarge = width >= 110;
 
   const motionAnimClass =
     pose === 'cheer'
@@ -91,7 +92,7 @@ function ChibiCustomer({
             className="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2"
             data-avatar-chat-bubble={entry.id}
           >
-            <div className="relative max-w-[172px] rounded-2xl border-[2.5px] border-[#5C3D2E] bg-[#FFFBF2]/98 px-2.5 py-1.5 text-center text-[11px] font-extrabold leading-tight text-[#3B251B] shadow-[0_8px_18px_rgba(32,18,10,0.38)]">
+            <div className="relative max-w-[204px] rounded-2xl border-[2.5px] border-[#5C3D2E] bg-[#FFFBF2]/98 px-3 py-1.5 text-center text-[13px] font-black leading-tight text-[#3B251B] shadow-[0_8px_18px_rgba(32,18,10,0.42)]">
               <span className="line-clamp-2 break-words">{chatBubble.text}</span>
               <span className="absolute -bottom-1.5 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-b-[2.5px] border-r-[2.5px] border-[#5C3D2E] bg-[#FFFBF2]" />
             </div>
@@ -129,20 +130,24 @@ function ChibiCustomer({
           </span>
         )}
         <div
-          className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 font-extrabold leading-tight shadow-md ${
-            isLarge ? 'text-[12.5px]' : 'text-[11px]'
+          className={`flex items-center gap-1 whitespace-nowrap rounded-full font-black leading-tight shadow-md ${
+            isQueueLarge
+              ? 'border-[2.5px] px-3 py-0.5 text-[15px]'
+              : isLarge
+                ? 'border-[2px] px-3 py-0.5 text-[14px]'
+                : 'border px-2.5 py-0.5 text-[11px]'
           } ${
             isVvip
-              ? 'border border-[#FDE047] bg-[#1C1606]/95 text-[#FDE047]'
+              ? 'border-[#FDE047] bg-[#1C1606]/95 text-[#FDE047]'
               : entry.isNpc
-                ? 'border border-sky-300/80 bg-[#0D2130]/92 text-sky-100'
-                : 'border border-[#5C3D2E]/80 bg-[#FFFBF2]/95 text-[#3B251B]'
+                ? 'border-sky-300/90 bg-[#0D2130]/95 text-sky-100'
+                : 'border-[#5C3D2E] bg-[#FFFBF2]/98 text-[#2C1A11]'
           }`}
-          style={{ maxWidth: isLarge ? 132 : 108 }}
+          style={{ maxWidth: isQueueLarge ? 168 : isLarge ? 156 : 108 }}
         >
           <span className="truncate">{entry.username}</span>
           {entry.isNpc && (
-            <span className="shrink-0 rounded bg-sky-500 px-1 py-0.2 text-[8.5px] font-black uppercase text-white">
+            <span className="shrink-0 rounded bg-sky-500 px-1 py-0.2 text-[9px] font-black uppercase text-white">
               BOT
             </span>
           )}

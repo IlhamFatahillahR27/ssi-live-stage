@@ -119,42 +119,47 @@ Selesai dan berhenti di **Titik Sinkron 1**.
 
 ## Usulan perubahan kontrak
 
-### 1. Selaraskan `themes['truck-cafe'].world` di `shared/products/dinapos.js` dengan layout 6 meja & zoom tur dekat
+### 1. Selaraskan `themes['truck-cafe'].world` di `shared/products/dinapos.js` dengan layout dinamis 2–6 meja & zoom tur dekat
 
-Saat ini `DINAPOS.themes['truck-cafe'].world` masih memakai koordinat draft awal (`queueStart.x: 525`, 2 meja di kanan luar layar `x: 1214..1386`, `tour.zoom: 1.28`). Revisi layout Truck Cafe terbaru menampilkan **6 meja (3 kolom × 2 baris = 12 kursi) langsung di tampilan awal** serta **zoom tur lebih dekat (`1.88`)**. Untuk saat ini `truckCafeWorld.js` menjaga fallback-nya secara otomatis, namun sebaiknya diselaraskan di `shared/products/dinapos.js` saat sinkron agar fallback bisa dihapus:
+Saat ini `DINAPOS.themes['truck-cafe'].world` masih memakai koordinat draft awal (`queueStart.x: 525`, 2 meja di luar layar `x: 1214..1386`, `tour.zoom: 1.28`). Layout Truck Cafe kini memakai **tata letak & ukuran meja dinamis (`buildDynamicDiningLayout`)** berdasarkan kapasitas batch (`4–12` kursi → `2–6` meja, seluruhnya tampil di tampilan awal `1080×1280` dengan ukuran jauh lebih besar dan area tunggu yang disesuaikan). Berikut koordinat `world` terbaru (dengan 12 anchor kursi untuk 6 meja):
 
 ```js
-anchors: {
-  counter: { x: 910, y: 1410 },
-  queueStart: { x: 790, y: 1676 },
-  queueDirection: { dx: -119, dy: 0 },
-  waitingArea: [
-    { x: 196, y: 1372 },
-    { x: 294, y: 1372 },
-    { x: 392, y: 1372 },
-    { x: 490, y: 1372 },
-  ],
-  seats: [
-    { x: 110, y: 890, flip: false },
-    { x: 270, y: 890, flip: true },
-    { x: 460, y: 890, flip: false },
-    { x: 620, y: 890, flip: true },
-    { x: 810, y: 890, flip: false },
-    { x: 970, y: 890, flip: true },
-    { x: 110, y: 1085, flip: false },
-    { x: 270, y: 1085, flip: true },
-    { x: 460, y: 1085, flip: false },
-    { x: 620, y: 1085, flip: true },
-    { x: 810, y: 1085, flip: false },
-    { x: 970, y: 1085, flip: true },
-  ],
-  vvipRoom: [
-    { x: 215, y: 276 },
-    { x: 425, y: 276 },
-  ],
-  door: { x: 66, y: 1674 },
-},
-tour: { zoom: 1.88, stopMs: 1200, order: 'left-to-right' },
+world: {
+  size: { width: 1620, height: 1920 },
+  viewport: { width: 1080, height: 1280 },
+  restView: { x: 0, y: 540, scale: 1 },
+  anchors: {
+    counter: { x: 910, y: 1410 },
+    queueStart: { x: 790, y: 1676 },
+    queueDirection: { dx: -119, dy: 0 },
+    waitingArea: [
+      { x: 96, y: 1386 },
+      { x: 214, y: 1386 },
+      { x: 332, y: 1386 },
+      { x: 450, y: 1386 },
+    ],
+    seats: [
+      { x: 76, y: 890, flip: false },
+      { x: 284, y: 890, flip: true },
+      { x: 436, y: 890, flip: false },
+      { x: 644, y: 890, flip: true },
+      { x: 796, y: 890, flip: false },
+      { x: 1004, y: 890, flip: true },
+      { x: 76, y: 1122, flip: false },
+      { x: 284, y: 1122, flip: true },
+      { x: 436, y: 1122, flip: false },
+      { x: 644, y: 1122, flip: true },
+      { x: 796, y: 1122, flip: false },
+      { x: 1004, y: 1122, flip: true },
+    ],
+    vvipRoom: [
+      { x: 215, y: 276 },
+      { x: 425, y: 276 },
+    ],
+    door: { x: 66, y: 1674 },
+  },
+  tour: { zoom: 1.92, stopMs: 1200, order: 'left-to-right' },
+}
 ```
 
 Alasan: `TruckCounter.jsx`, `CashierQueue.jsx`, `WaitingArea.jsx`, dan `BigSpenderActor.jsx` kini membaca langsung dari `world.anchors` (termasuk `anchors.counter` dan meja yang dihitung dari pasangan `seats`). Menyelaraskan nilai ini menjadikan `shared/products/dinapos.js` sumber kebenaran tunggal tanpa override fallback.

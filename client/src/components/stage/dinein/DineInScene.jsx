@@ -7,7 +7,7 @@ import DiningSeatsArea from './DiningSeatsArea.jsx';
 import MenuCommandBoard from './MenuCommandBoard.jsx';
 import TruckCounter from './TruckCounter.jsx';
 import {
-  buildTablesFromWorld,
+  buildDynamicDiningLayout,
   computeClampedCameraTransform,
   resolveThemeWorld,
 } from './truckCafeWorld.js';
@@ -61,11 +61,9 @@ function DineInScene({
   const isBigSpenderCheering = sequence?.type === 'big_spender' && sequence.phase === 'cheering';
 
   const seats = dining?.seats || [];
-  const seatAnchorsCount = world.anchors?.seats?.length || 12;
-  const activeTables = useMemo(
-    () => buildTablesFromWorld(world, seatAnchorsCount),
-    [world, seatAnchorsCount],
-  );
+  const capacity = dining?.settings?.capacity || seats.length || 8;
+  const diningLayout = useMemo(() => buildDynamicDiningLayout(capacity), [capacity]);
+  const activeTables = diningLayout.tables;
 
   // Susun daftar meja pemberhentian tur dari `activeBatchTour.entryIds` (kiri ke kanan, sesuai spec.md 7).
   const tourStopsRef = useRef([]);
@@ -137,14 +135,14 @@ function DineInScene({
   const restCam = world.restView || { x: 0, y: 540, scale: 1 };
   const cameraTransform = useMemo(() => {
     if (currentTourStop) {
-      const zoom = world.tour?.zoom || 1.88;
+      const zoom = diningLayout.metrics.tourZoom || world.tour?.zoom || 1.85;
       return computeClampedCameraTransform(
         world,
         currentTourStop.table.x,
-        currentTourStop.table.y - 18,
+        currentTourStop.table.y - 20,
         zoom,
         540,
-        560,
+        620,
       );
     }
     return {
@@ -152,9 +150,9 @@ function DineInScene({
       ty: -restCam.y * (restCam.scale || 1),
       scale: restCam.scale || 1,
       focusVx: 540,
-      focusVy: 560,
+      focusVy: 620,
     };
-  }, [currentTourStop, world, restCam.x, restCam.y, restCam.scale]);
+  }, [currentTourStop, diningLayout.metrics.tourZoom, world, restCam.x, restCam.y, restCam.scale]);
 
   const isTourZoomed = Boolean(currentTourStop);
   const cameraMode = currentTourStop ? `tour:${currentTourStop.table.id}` : 'rest';
@@ -177,20 +175,49 @@ function DineInScene({
         }}
         data-world-camera={cameraMode}
       >
-        {/* Latar Dunia Truck Cafe */}
+        {/* Latar Dunia Truck Cafe — seamless mirrored wings untuk dunia 3240×1920 tanpa distorsi vertikal */}
         {!bgError ? (
-          <img
-            src={backgroundUrl}
-            alt={`Latar ${product.name} ${themeConfig?.label || ''}`}
-            className="pointer-events-none block h-full w-full object-cover"
-            draggable={false}
-            onError={() => setBgError(true)}
-          />
+          world.size.width > 1620 ? (
+            <>
+              <img
+                src={backgroundUrl}
+                alt=""
+                className="pointer-events-none absolute top-0 block h-[1920px] w-[1620px] object-cover"
+                style={{ left: -810, transform: 'scaleX(-1)' }}
+                draggable={false}
+                onError={() => setBgError(true)}
+              />
+              <img
+                src={backgroundUrl}
+                alt={`Latar ${product.name} ${themeConfig?.label || ''}`}
+                className="pointer-events-none absolute top-0 block h-[1920px] w-[1620px] object-cover"
+                style={{ left: 810 }}
+                draggable={false}
+                onError={() => setBgError(true)}
+              />
+              <img
+                src={backgroundUrl}
+                alt=""
+                className="pointer-events-none absolute top-0 block h-[1920px] w-[1620px] object-cover"
+                style={{ left: 2430, transform: 'scaleX(-1)' }}
+                draggable={false}
+                onError={() => setBgError(true)}
+              />
+            </>
+          ) : (
+            <img
+              src={backgroundUrl}
+              alt={`Latar ${product.name} ${themeConfig?.label || ''}`}
+              className="pointer-events-none block h-full w-full object-cover"
+              draggable={false}
+              onError={() => setBgError(true)}
+            />
+          )
         ) : (
           <div className="h-full w-full bg-gradient-to-b from-[#FDE68A] via-[#F3E5D0] to-[#FFFBF2]" />
         )}
 
-        {/* Lampu hias gantung tambahan di tepi atas teras makan */}
+        {/* Lampu hias gantung sepanjang teras makan (mencakup sayap kiri & kanan saat tur) */}
         <img
           src="/assets/props/dinapos/truck-cafe/string-lights.svg"
           alt=""
@@ -198,6 +225,15 @@ function DineInScene({
           decoding="async"
           draggable={false}
         />
+        {world.size.width > 1620 && (
+          <img
+            src="/assets/props/dinapos/truck-cafe/string-lights.svg"
+            alt=""
+            className="pointer-events-none absolute left-[1620px] top-[548px] z-[8] w-[1620px] opacity-90"
+            decoding="async"
+            draggable={false}
+          />
+        )}
 
         {/* Area Makan Outdoor (meja, kursi, pelanggan duduk, sajian makanan, pramusaji, label tur) */}
         <DiningSeatsArea
@@ -262,7 +298,7 @@ function DineInScene({
         className="pointer-events-none absolute inset-0 z-[38] transition-opacity duration-500"
         style={{
           opacity: isTourZoomed ? 1 : 0,
-          background: `radial-gradient(circle 280px at ${cameraTransform.focusVx}px ${cameraTransform.focusVy}px, rgba(0,0,0,0) 48%, rgba(10,24,15,0.46) 100%)`,
+          background: `radial-gradient(circle 360px at ${cameraTransform.focusVx}px ${cameraTransform.focusVy}px, rgba(0,0,0,0) 52%, rgba(10,24,15,0.48) 100%)`,
         }}
         data-tour-focus-vignette={isTourZoomed ? 'active' : 'idle'}
       />

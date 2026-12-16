@@ -3,8 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { PHASES } from '@shared/events.js';
 import ChibiCustomer from './ChibiCustomer.jsx';
 
-const PIP_WIDTH = 384;
-const PIP_HEIGHT = 228;
+const PIP_WIDTH = 344;
+const PIP_HEIGHT = 204;
 const BG_WIDTH = 640;
 const BG_HEIGHT = 480;
 const SCALE_X = PIP_WIDTH / BG_WIDTH;
@@ -108,13 +108,13 @@ function VvipRoomOverlay({
               />
             )}
 
-            {/* Pelayan VVIP di sisi kanan gazebo */}
+            {/* Pelayan VVIP di sisi kanan gazebo (proporsional dengan tamu VVIP) */}
             <img
               src={`/assets/props/dinapos/staff/waiter-vvip-truck-cafe-${waiterPose}.svg`}
               alt="Pelayan VVIP"
               className={`${
                 waiterPose === 'cheer' ? 'animate-chibi-cheer' : 'animate-operator-breath'
-              } absolute bottom-1.5 right-1.5 z-10 h-[96px] w-[76px] object-contain`}
+              } absolute bottom-0 right-0 z-10 h-[126px] w-[98px] object-contain`}
               decoding="async"
               draggable={false}
             />

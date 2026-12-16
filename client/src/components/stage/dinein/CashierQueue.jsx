@@ -135,7 +135,7 @@ function CashierQueue({
       {waiting > 0 && (
         <div
           className="absolute z-[41] flex items-center gap-1.5 rounded-full border-[3px] border-[#5C3D2E] bg-[#0E9347] px-3 py-1 shadow-[0_10px_22px_rgba(0,0,0,0.45)]"
-          style={{ left: 6, top: (door?.y || start.y) - 320 }}
+          style={{ left: Math.max(6, (door?.x || 66) - 60), top: (door?.y || start.y) - 320 }}
           data-queue-waiting-badge={waiting}
         >
           <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#FDE047]" />

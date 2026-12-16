@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { PHASES } from '@shared/events.js';
 import CharacterAvatar from '../CharacterAvatar.jsx';
 import ChibiCustomer from './ChibiCustomer.jsx';
-import { buildTablesFromWorld } from './truckCafeWorld.js';
+import { buildDynamicDiningLayout } from './truckCafeWorld.js';
 
 const BATCH_PHASE_LABEL = {
   filling: 'Mengisi Kursi',
@@ -12,12 +12,10 @@ const BATCH_PHASE_LABEL = {
   cleaning: 'Bersihkan Meja',
 };
 
-const WAITER_HOME = { x: 365, y: 928 };
-
-function DishOnTable({ order, side, isEating }) {
+function DishOnTable({ order, side, isEating, metrics }) {
   if (!order) return null;
   const isDrink = order.category === 'Minuman';
-  const leftOffset = side === 'left' ? 24 : 94;
+  const leftOffset = side === 'left' ? metrics.dishLeft : metrics.dishRight;
 
   return (
     <motion.div
@@ -26,15 +24,21 @@ function DishOnTable({ order, side, isEating }) {
       exit={{ opacity: 0, scale: 0.5, y: -6 }}
       transition={{ type: 'spring', stiffness: 420, damping: 22 }}
       className="pointer-events-none absolute flex flex-col items-center will-change-transform"
-      style={{ left: leftOffset, top: -6, width: 46, height: 42, zIndex: 6 }}
+      style={{
+        left: leftOffset,
+        top: -8,
+        width: metrics.plateW,
+        height: metrics.dishSize + 10,
+        zIndex: 6,
+      }}
       data-served-dish={order.asset}
     >
       {/* Uap hangat / kilau tipis saat dinikmati */}
       {isEating && (
-        <div className="pointer-events-none absolute -top-3 flex gap-1.5">
-          <span className="animate-steam-rise h-2.5 w-1 rounded-full bg-white/75" />
+        <div className="pointer-events-none absolute -top-3.5 flex gap-1.5">
+          <span className="animate-steam-rise h-3 w-1 rounded-full bg-white/80" />
           <span
-            className="animate-steam-rise h-3 w-1 rounded-full bg-[#FDE047]/80"
+            className="animate-steam-rise h-3.5 w-1 rounded-full bg-[#FDE047]/85"
             style={{ animationDelay: '0.45s' }}
           />
         </div>
@@ -46,14 +50,16 @@ function DishOnTable({ order, side, isEating }) {
             : '/assets/props/dinapos/common/plate-food.svg'
         }
         alt=""
-        className="absolute bottom-0 h-5 w-11 object-contain"
+        className="absolute bottom-0 object-contain"
+        style={{ width: metrics.plateW, height: metrics.plateH }}
         decoding="async"
         draggable={false}
       />
       <img
         src={`/assets/props/dinapos/menu/${order.asset}.svg`}
         alt={order.name}
-        className="relative z-10 h-9 w-9 object-contain drop-shadow-[0_2px_2px_rgba(92,61,46,0.35)]"
+        className="relative z-10 object-contain drop-shadow-[0_2px_2px_rgba(92,61,46,0.35)]"
+        style={{ width: metrics.dishSize, height: metrics.dishSize }}
         decoding="async"
         draggable={false}
         onError={(e) => {
@@ -68,6 +74,7 @@ function SeatGuest({
   seat,
   seatIdx,
   anchor,
+  guestWidth,
   rowZ,
   defaultFlip,
   isDispersing,
@@ -94,11 +101,14 @@ function SeatGuest({
         : 'sit';
 
   // Titik awal jalan ke kursi (dari koridor antara area tunggu dan teras makan).
-  const walkFromX = Math.max(160, Math.min(820, anchor.x + (anchor.x > 600 ? -120 : 80)));
-  const walkFromY = 1288;
+  const walkFromX = Math.max(
+    (door?.x || 66) + 80,
+    Math.min((door?.x || 66) + 860, anchor.x + (anchor.x > 540 ? -120 : 90)),
+  );
+  const walkFromY = 1295;
 
-  const targetX = isLeaving ? (door?.x || 48) - 24 : anchor.x;
-  const targetY = isLeaving ? 1170 + (seatIdx % 2) * 32 : anchor.y + 4;
+  const targetX = isLeaving ? (door?.x || 66) - 42 : anchor.x;
+  const targetY = isLeaving ? 1170 + (seatIdx % 2) * 32 : anchor.y + 8;
 
   return (
     <motion.div
@@ -106,16 +116,16 @@ function SeatGuest({
       initial={
         isWalkingToSeat
           ? { x: walkFromX, y: walkFromY, opacity: 0.7, scale: 0.92 }
-          : { x: anchor.x, y: anchor.y + 4, opacity: 0, scale: 0.88 }
+          : { x: anchor.x, y: anchor.y + 8, opacity: 0, scale: 0.88 }
       }
       animate={{
         x: targetX,
         y: targetY,
         opacity: isLeaving ? 0.25 : 1,
-        scale: isHighlighted ? 1.16 : 1,
+        scale: isHighlighted ? 1.14 : 1,
       }}
       exit={{
-        x: (door?.x || 48) - 48,
+        x: (door?.x || 66) - 56,
         y: 1188,
         opacity: 0,
         scale: 0.85,
@@ -149,21 +159,21 @@ function SeatGuest({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -10, scale: 0.88 }}
               transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-              className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-[216px] -translate-x-1/2"
+              className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-[248px] -translate-x-1/2"
               data-seated-chat-highlight={entry.id}
             >
-              <div className="relative rounded-2xl border-[3px] border-[#FF9100] bg-[#FFFBF2]/98 px-3 py-2 text-center shadow-[0_14px_28px_rgba(32,18,10,0.48)]">
-                <div className="mb-0.5 flex items-center justify-center gap-1.5">
-                  <span className="rounded-full bg-[#0E9347] px-2 py-0.2 text-[9px] font-black uppercase tracking-wider text-white">
+              <div className="relative rounded-2xl border-[3px] border-[#FF9100] bg-[#FFFBF2]/98 px-3.5 py-2.5 text-center shadow-[0_14px_28px_rgba(32,18,10,0.52)]">
+                <div className="mb-1 flex items-center justify-center gap-1.5">
+                  <span className="rounded-full bg-[#0E9347] px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-white">
                     💬 {entry.username}
                   </span>
                   {highlightedBubble.spoken && (
-                    <span className="rounded-full bg-[#FF9100] px-1.5 py-0.2 text-[9px] font-black text-white">
+                    <span className="rounded-full bg-[#FF9100] px-2 py-0.5 text-[10px] font-black text-white">
                       🔊 TTS
                     </span>
                   )}
                 </div>
-                <p className="text-[12.5px] font-black leading-snug text-[#3B251B]">
+                <p className="text-[14px] font-black leading-snug text-[#2C1A11]">
                   “{highlightedBubble.text}”
                 </p>
                 <span className="absolute -bottom-2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 rotate-45 border-b-[3px] border-r-[3px] border-[#FF9100] bg-[#FFFBF2]" />
@@ -175,7 +185,7 @@ function SeatGuest({
         <ChibiCustomer
           entry={entry}
           pose={pose}
-          width={82}
+          width={guestWidth}
           flip={isLeaving ? true : defaultFlip}
           isMoving={isWalkingToSeat || isLeaving}
           isEating={isSeatedServed && !isCheering}
@@ -191,13 +201,11 @@ function SeatGuest({
 }
 
 /**
- * Area makan outdoor Truck Cafe:
- * - Meja dihitung otomatis dari titik tengah pasangan kursi (`buildTablesFromWorld`).
- * - Animasi pelanggan jalan ke kursi (`to_seat`), makan (`served`), bubar bersama (`dispersing`),
- *   dan sorak Big Spender (`cheering`).
- * - Pramusaji bergerak aktif mengantar makanan ke kursi yang belum `served` dan membersihkan meja `dirty`.
- * - Menampilkan label nama & pesanan saat kamera tur batch berhenti di meja (`focusedTableId`),
- *   serta highlight berkala satu penonton duduk saat komentar bebas (`highlightedSeatedBubble`).
+ * Area makan outdoor Truck Cafe dengan tata letak & proporsi DINAMIS berdasarkan kapasitas batch:
+ * - 4 kursi (2 meja), 5–6 kursi (3 meja), 7–8 kursi (4 meja), 9–10 kursi (5 meja), 11–12 kursi (6 meja).
+ * - Semua meja batch aktif tampil penuh di dalam layar awal `1080×1280` dengan ukuran proporsional besar.
+ * - Pramusaji aktif mengantar pesanan dan membersihkan meja kotor.
+ * - Tur kamera zoom-in memperbesar meja sorotan dan meredupkan area sekitar.
  */
 function DiningSeatsArea({
   dining,
@@ -215,17 +223,12 @@ function DiningSeatsArea({
   const seats = dining?.seats || [];
   const capacity = dining?.settings?.capacity || seats.length || 8;
   const batch = dining?.batch || { number: 1, phase: 'filling', endsAt: null };
-  const seatAnchors = world.anchors.seats || [];
   const door = world.anchors.door || { x: 66, y: 1674 };
-
+  const restX = world.restView?.x || 0;
   const isTourActive = Boolean(focusedTableId);
 
-  // Tampilkan seluruh 6 meja (12 titik kursi) langsung di tampilan awal; kursi di luar `capacity`
-  // tetap tampil rapi sebagai meja siap pakai bila operator menaikkan kapasitas kursi.
-  const allTables = useMemo(
-    () => buildTablesFromWorld(world, seatAnchors.length || 12),
-    [world, seatAnchors.length],
-  );
+  const layout = useMemo(() => buildDynamicDiningLayout(capacity), [capacity]);
+  const { tables, seatAnchors, metrics, waiterHome } = layout;
 
   const isDispersing = batch.phase === 'dispersing';
   const isCleaning = batch.phase === 'cleaning' || seats.some((s) => s.state === 'dirty');
@@ -243,12 +246,12 @@ function DiningSeatsArea({
   // Siklus gerak pramusaji antar meja kotor selama fase `cleaning`.
   const dirtyTableIndices = useMemo(() => {
     const indices = [];
-    allTables.forEach((t, idx) => {
+    tables.forEach((t, idx) => {
       const hasDirty = t.seatIndices.some((si) => seats[si]?.state === 'dirty');
       if (hasDirty) indices.push(idx);
     });
     return indices;
-  }, [allTables, seats]);
+  }, [tables, seats]);
 
   useEffect(() => {
     if (!isCleaning || dirtyTableIndices.length <= 1) {
@@ -264,16 +267,16 @@ function DiningSeatsArea({
   // Tentukan pose & koordinat target Pramusaji secara dinamis.
   const waiterState = useMemo(() => {
     if (isCheering) {
-      return { pose: 'cheer', x: 528, y: 980, flip: false, carryingOrder: null, cleaningTableId: null };
+      return { pose: 'cheer', x: restX + 540, y: 1020, flip: false, carryingOrder: null, cleaningTableId: null };
     }
     if (isCleaning && dirtyTableIndices.length > 0) {
-      const targetTable = allTables[dirtyTableIndices[cleanTableCycle % dirtyTableIndices.length]];
+      const targetTable = tables[dirtyTableIndices[cleanTableCycle % dirtyTableIndices.length]];
       if (targetTable) {
         return {
           pose: 'clean',
           x: targetTable.x,
-          y: targetTable.y + 34,
-          flip: targetTable.x < 520,
+          y: targetTable.y + 42,
+          flip: targetTable.x < restX + 540,
           carryingOrder: null,
           cleaningTableId: targetTable.id,
         };
@@ -288,8 +291,8 @@ function DiningSeatsArea({
       if (anchor) {
         return {
           pose: 'serve',
-          x: anchor.x + (anchor.flip ? -54 : 54),
-          y: anchor.y + 24,
+          x: anchor.x + (anchor.flip ? -64 : 64),
+          y: anchor.y + 26,
           flip: !anchor.flip,
           carryingOrder: entry.order || null,
           cleaningTableId: null,
@@ -298,29 +301,36 @@ function DiningSeatsArea({
     }
     return {
       pose: 'idle',
-      x: WAITER_HOME.x,
-      y: WAITER_HOME.y,
+      x: waiterHome.x,
+      y: waiterHome.y,
       flip: false,
       carryingOrder: null,
       cleaningTableId: null,
     };
-  }, [isCheering, isCleaning, dirtyTableIndices, allTables, cleanTableCycle, seats, seatAnchors]);
+  }, [isCheering, isCleaning, dirtyTableIndices, tables, cleanTableCycle, seats, seatAnchors, restX, waiterHome.x, waiterHome.y]);
 
   const occupiedCount = seats.filter((s) => s.state === 'occupied' && s.entry).length;
   const remainingSec =
     batch.endsAt && batch.endsAt > nowTick ? Math.ceil((batch.endsAt - nowTick) / 1000) : null;
+  const waiterW = Math.round(metrics.guestWidth * 1.42);
+  const waiterH = Math.round(waiterW * (180 / 140));
 
   return (
-    <div className="pointer-events-none absolute inset-0" data-dining-seats-area="true">
-      {/* Lencana info Batch di garis pagar atas-tengah teras makan (bebas dari 3 payung & Happy Hour) */}
+    <div
+      className="pointer-events-none absolute inset-0"
+      data-dining-seats-area="true"
+      data-dining-capacity={capacity}
+      data-dining-table-count={tables.length}
+    >
+      {/* Lencana info Batch di garis pagar atas-tengah teras makan */}
       <div
-        className={`absolute z-[24] flex -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#5C3D2E] bg-[#FFFBF2]/94 px-3.5 py-1 text-[12px] font-black text-[#3B251B] shadow-md transition-opacity duration-400 ${
+        className={`absolute z-[24] flex -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#5C3D2E] bg-[#FFFBF2]/96 px-4 py-1 text-[13px] font-black text-[#3B251B] shadow-md transition-opacity duration-400 ${
           isTourActive ? 'opacity-25' : 'opacity-100'
         }`}
-        style={{ left: 540, top: 660 }}
+        style={{ left: restX + 540, top: 618 }}
         data-batch-phase={batch.phase}
       >
-        <span className="rounded-full bg-[#0E9347] px-2 py-0.5 text-[10px] font-black uppercase text-white">
+        <span className="rounded-full bg-[#0E9347] px-2.5 py-0.5 text-[11px] font-black uppercase text-white">
           Batch #{batch.number}
         </span>
         <span>
@@ -339,7 +349,7 @@ function DiningSeatsArea({
         className={`absolute left-0 top-0 transition-opacity duration-400 will-change-transform ${
           isTourActive ? 'opacity-35' : 'opacity-100'
         }`}
-        style={{ width: 86, height: 110, zIndex: 23 }}
+        style={{ width: waiterW, height: waiterH, zIndex: 23 }}
         data-dining-waiter={waiterState.pose}
       >
         <div className="relative h-full w-full" style={{ transform: 'translate(-50%, -100%)' }}>
@@ -362,17 +372,17 @@ function DiningSeatsArea({
 
           {/* Nampan + ikon menu saat pramusaji mengantar pesanan */}
           {waiterState.pose === 'serve' && waiterState.carryingOrder && (
-            <div className="absolute -top-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border-2 border-[#5C3D2E] bg-[#FFFBF2]/96 px-2 py-0.5 shadow-md">
+            <div className="absolute top-1 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border-2 border-[#5C3D2E] bg-[#FFFBF2]/98 px-2.5 py-1 shadow-md">
               <img
                 src="/assets/props/dinapos/common/tray.svg"
                 alt=""
-                className="h-3.5 w-4 object-contain"
+                className="h-4 w-5 object-contain"
                 draggable={false}
               />
               <img
                 src={`/assets/props/dinapos/menu/${waiterState.carryingOrder.asset}.svg`}
                 alt={waiterState.carryingOrder.name}
-                className="h-5 w-5 object-contain"
+                className="h-7 w-7 object-contain"
                 draggable={false}
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
@@ -383,15 +393,12 @@ function DiningSeatsArea({
         </div>
       </motion.div>
 
-      {/* Seluruh 6 Meja (3 kolom × 2 baris), Payung, Kursi, Pelanggan Duduk, Makanan, & Label Tur Meja */}
-      {allTables.map((table, tableIdx) => {
+      {/* Meja Dinamis (2–6 meja menyesuaikan kapasitas batch), Payung, Kursi, Pelanggan, & Label Tur */}
+      {tables.map((table, tableIdx) => {
         const leftIdx = table.seatIndices[0];
         const rightIdx = table.seatIndices[1];
-        const leftActive = leftIdx !== undefined && leftIdx < capacity;
-        const rightActive = rightIdx !== undefined && rightIdx < capacity;
-        const isTableInCapacity = leftActive || rightActive;
-        const leftSeat = leftActive ? seats[leftIdx] : null;
-        const rightSeat = rightActive ? seats[rightIdx] : null;
+        const leftSeat = leftIdx !== undefined ? seats[leftIdx] : null;
+        const rightSeat = rightIdx !== undefined ? seats[rightIdx] : null;
         const leftAnchor = leftIdx !== undefined ? seatAnchors[leftIdx] : null;
         const rightAnchor = rightIdx !== undefined ? seatAnchors[rightIdx] : null;
         const isTourFocused = focusedTableId === table.id;
@@ -407,22 +414,19 @@ function DiningSeatsArea({
           <div
             key={table.id}
             data-dining-table={table.id}
-            data-table-active={isTableInCapacity ? 'true' : 'false'}
             data-tour-focused={isTourFocused ? 'true' : 'false'}
             className="transition-opacity duration-500"
-            style={{
-              opacity: isDimmedByTour ? 0.34 : isTableInCapacity ? 1 : 0.76,
-            }}
+            style={{ opacity: isDimmedByTour ? 0.32 : 1 }}
           >
             {/* Cincin sorotan emas saat kamera tur batch zoom-in ke meja ini */}
             {isTourFocused && (
               <div
-                className="animate-tour-ring pointer-events-none absolute rounded-full border-[4px] border-[#FDE047] bg-[#FDE047]/18 shadow-[0_0_32px_rgba(253,224,71,0.68)]"
+                className="animate-tour-ring pointer-events-none absolute rounded-full border-[5px] border-[#FDE047] bg-[#FDE047]/16 shadow-[0_0_36px_rgba(253,224,71,0.72)]"
                 style={{
-                  left: table.x - 138,
-                  top: table.y - 114,
-                  width: 276,
-                  height: 160,
+                  left: table.x - metrics.tourRingW / 2,
+                  top: table.y - Math.round(metrics.tourRingH * 0.68),
+                  width: metrics.tourRingW,
+                  height: metrics.tourRingH,
                   zIndex: rowZ - 1,
                 }}
               />
@@ -435,10 +439,10 @@ function DiningSeatsArea({
                 alt=""
                 className="absolute opacity-95"
                 style={{
-                  left: table.x - 94,
-                  top: table.y - 182,
-                  width: 188,
-                  height: 172,
+                  left: table.x - metrics.umbrellaW / 2,
+                  top: table.y - Math.round(metrics.umbrellaH * 1.02),
+                  width: metrics.umbrellaW,
+                  height: metrics.umbrellaH,
                   zIndex: rowZ - 2,
                 }}
                 decoding="async"
@@ -454,10 +458,10 @@ function DiningSeatsArea({
                   alt=""
                   className="absolute"
                   style={{
-                    left: leftAnchor.x - 33,
-                    top: leftAnchor.y - 74,
-                    width: 66,
-                    height: 82,
+                    left: leftAnchor.x - metrics.chairW / 2,
+                    top: leftAnchor.y - Math.round(metrics.chairH * 0.9),
+                    width: metrics.chairW,
+                    height: metrics.chairH,
                     zIndex: rowZ,
                   }}
                   decoding="async"
@@ -470,8 +474,9 @@ function DiningSeatsArea({
                       seat={leftSeat}
                       seatIdx={leftIdx}
                       anchor={leftAnchor}
+                      guestWidth={metrics.guestWidth}
                       rowZ={rowZ}
-                      defaultFlip={Boolean(leftAnchor.flip)}
+                      defaultFlip={false}
                       isDispersing={isDispersing}
                       isCheering={isCheering}
                       isTreated={Boolean(treatedEntryIds?.has(leftSeat.entry.id))}
@@ -492,10 +497,10 @@ function DiningSeatsArea({
                   alt=""
                   className="absolute"
                   style={{
-                    left: rightAnchor.x - 33,
-                    top: rightAnchor.y - 74,
-                    width: 66,
-                    height: 82,
+                    left: rightAnchor.x - metrics.chairW / 2,
+                    top: rightAnchor.y - Math.round(metrics.chairH * 0.9),
+                    width: metrics.chairW,
+                    height: metrics.chairH,
                     transform: 'scaleX(-1)',
                     zIndex: rowZ,
                   }}
@@ -509,8 +514,9 @@ function DiningSeatsArea({
                       seat={rightSeat}
                       seatIdx={rightIdx}
                       anchor={rightAnchor}
+                      guestWidth={metrics.guestWidth}
                       rowZ={rowZ}
-                      defaultFlip={rightAnchor.flip !== undefined ? Boolean(rightAnchor.flip) : true}
+                      defaultFlip
                       isDispersing={isDispersing}
                       isCheering={isCheering}
                       isTreated={Boolean(treatedEntryIds?.has(rightSeat.entry.id))}
@@ -527,10 +533,10 @@ function DiningSeatsArea({
             <div
               className="absolute"
               style={{
-                left: table.x - 82,
-                top: table.y - 68,
-                width: 164,
-                height: 104,
+                left: table.x - metrics.tableW / 2,
+                top: table.y - Math.round(metrics.tableH * 0.65),
+                width: metrics.tableW,
+                height: metrics.tableH,
                 zIndex: rowZ + 2,
               }}
             >
@@ -550,6 +556,7 @@ function DiningSeatsArea({
                     order={leftSeat.entry.order}
                     side="left"
                     isEating={batch.phase === 'eating' || leftSeat.entry.phase === PHASES.SEATED}
+                    metrics={metrics}
                   />
                 )}
               </AnimatePresence>
@@ -562,6 +569,7 @@ function DiningSeatsArea({
                     order={rightSeat.entry.order}
                     side="right"
                     isEating={batch.phase === 'eating' || rightSeat.entry.phase === PHASES.SEATED}
+                    metrics={metrics}
                   />
                 )}
               </AnimatePresence>
@@ -569,7 +577,7 @@ function DiningSeatsArea({
               {/* Penanda meja kotor + efek lap bersih saat pramusaji berada di meja ini */}
               {(leftSeat?.state === 'dirty' || rightSeat?.state === 'dirty') && (
                 <div
-                  className={`absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#5C3D2E] px-2 py-0.5 text-[9px] font-black uppercase shadow-sm ${
+                  className={`absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#5C3D2E] px-2.5 py-0.5 text-[10px] font-black uppercase shadow-sm ${
                     isWaiterCleaningHere
                       ? 'animate-pulse bg-[#D1FAE5] text-[#096B33]'
                       : 'bg-[#FDE047]/95 text-[#5C3D2E]'
@@ -584,54 +592,58 @@ function DiningSeatsArea({
             {/* Kartu Label Nama & Pesanan saat Tur Kamera Batch zoom-in ke meja ini */}
             <AnimatePresence>
               {isTourFocused && tourGuests.length > 0 && (
-                <motion.div
+                <div
                   key={`tour-card-${table.id}`}
-                  initial={{ opacity: 0, y: 10, scale: 0.86 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -8, scale: 0.9 }}
-                  transition={{ type: 'spring', stiffness: 380, damping: 24 }}
-                  className="pointer-events-none absolute z-[38] flex items-center gap-2 rounded-2xl border-[2.5px] border-[#FDE047] bg-[#093B1F]/98 px-2.5 py-1.5 shadow-[0_14px_28px_rgba(0,0,0,0.68)]"
+                  className="pointer-events-none absolute z-[38]"
                   style={{
                     left: table.x,
-                    top: table.y + 42,
+                    top: table.y + metrics.tourCardOffsetY,
                     transform: 'translate(-50%, 0)',
                   }}
-                  data-tour-table-label={table.id}
                 >
-                  {tourGuests.map((guest) => (
-                    <div
-                      key={`tg-${guest.id}`}
-                      className="flex items-center gap-1.5 rounded-xl bg-white/10 px-2 py-1"
-                    >
-                      <CharacterAvatar
-                        username={guest.username}
-                        avatarUrl={guest.avatarUrl}
-                        size={28}
-                        isNpc={Boolean(guest.isNpc)}
-                        showLabel={false}
-                      />
-                      <div className="leading-tight">
-                        <div className="max-w-[92px] truncate text-[11px] font-black text-[#FDE047]">
-                          {guest.username}
-                        </div>
-                        {guest.order && (
-                          <div className="flex items-center gap-1 text-[10px] font-bold text-[#FFFBF2]">
-                            <img
-                              src={`/assets/props/dinapos/menu/${guest.order.asset}.svg`}
-                              alt=""
-                              className="h-3.5 w-3.5 shrink-0 object-contain"
-                              draggable={false}
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                              }}
-                            />
-                            <span className="max-w-[88px] truncate">{guest.order.name}</span>
+                  <motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.86 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -8, scale: 0.9 }}
+                    transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+                    className="flex items-center gap-2.5 whitespace-nowrap rounded-2xl border-[3px] border-[#FDE047] bg-[#093B1F]/98 px-3 py-2 shadow-[0_14px_28px_rgba(0,0,0,0.68)]"
+                    data-tour-table-label={table.id}
+                  >
+                    {tourGuests.map((guest) => (
+                      <div
+                        key={`tg-${guest.id}`}
+                        className="flex items-center gap-2 rounded-xl bg-white/12 px-2.5 py-1.5"
+                      >
+                        <CharacterAvatar
+                          username={guest.username}
+                          avatarUrl={guest.avatarUrl}
+                          size={34}
+                          isNpc={Boolean(guest.isNpc)}
+                          showLabel={false}
+                        />
+                        <div className="leading-tight">
+                          <div className="max-w-[112px] truncate text-[13px] font-black text-[#FDE047]">
+                            {guest.username}
                           </div>
-                        )}
+                          {guest.order && (
+                            <div className="mt-0.5 flex items-center gap-1 text-[11px] font-extrabold text-[#FFFBF2]">
+                              <img
+                                src={`/assets/props/dinapos/menu/${guest.order.asset}.svg`}
+                                alt=""
+                                className="h-4 w-4 shrink-0 object-contain"
+                                draggable={false}
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                }}
+                              />
+                              <span className="max-w-[100px] truncate">{guest.order.name}</span>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </motion.div>
+                    ))}
+                  </motion.div>
+                </div>
               )}
             </AnimatePresence>
           </div>

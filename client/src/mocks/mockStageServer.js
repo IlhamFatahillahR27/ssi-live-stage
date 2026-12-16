@@ -577,9 +577,11 @@ export function createMockStageSocket(initialPreset = 'default', options = {}) {
 
       toggleSeatCapacity() {
         if (!isDinaposActive() || !state.dining) return;
+        const steps = [4, 6, 8, 10, 12];
         updateState((prev) => {
           const currentCap = prev.dining.settings.capacity || 8;
-          const nextCap = currentCap === 8 ? 12 : currentCap === 12 ? 4 : 8;
+          const idx = steps.indexOf(currentCap);
+          const nextCap = steps[(idx + 1) % steps.length];
           prev.dining.settings.capacity = nextCap;
           const nextSeats = [];
           for (let i = 0; i < nextCap; i += 1) {
