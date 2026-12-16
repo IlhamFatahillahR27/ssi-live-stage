@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EVENTS, OVERRIDE_ACTIONS } from '@shared/events.js';
+import { EVENTS, OVERRIDE_ACTIONS, PHASES } from '@shared/events.js';
 import { DINAPOS } from '@shared/products.js';
 import { useSecondsUntil } from '../common/useSecondsUntil.js';
 
@@ -49,6 +49,8 @@ export default function DiningSettings({ state, onSend }) {
   const { menu, dining } = state;
   const override = (action, value) => onSend(EVENTS.CONTROL_OVERRIDE, { action, value });
   const rotatesIn = useSecondsUntil(menu?.rotatesAt);
+  const seated = dining?.seats.filter((seat) => seat.entry?.phase === PHASES.SEATED).length ?? 0;
+  const canTour = seated >= rules.tourMinSeated && !state.sequence && ['filling', 'eating'].includes(dining?.batch.phase);
 
   return (
     <div className="space-y-3">
@@ -110,8 +112,14 @@ export default function DiningSettings({ state, onSend }) {
             range={rules.tourEverySecRange}
             onApply={(value) => override(OVERRIDE_ACTIONS.SET_TOUR_INTERVAL_SEC, value)}
           />
-          <button type="button" disabled className={`${button} w-full`}>
-            Spotlight sekarang (Tahap 2)
+          <button
+            type="button"
+            disabled={!canTour}
+            onClick={() => override(OVERRIDE_ACTIONS.TOUR_NOW)}
+            title={`Butuh minimal ${rules.tourMinSeated} penghuni yang sudah duduk`}
+            className={`${button} w-full`}
+          >
+            Spotlight sekarang
           </button>
         </>
       )}

@@ -219,6 +219,14 @@ export default function StageView() {
     primaryWalker,
     backgroundWalkers,
     sidewalkWalkers,
+    overtakePulse,
+    counterTipBurst,
+    bigSpenderSeq,
+    activeBatchTour,
+    completeBatchTour,
+    menuRotateSignal,
+    chatBubbles,
+    highlightedSeatedBubble,
     handleStageEffect,
     resetTransient,
     getDebugMetrics,
@@ -383,6 +391,14 @@ export default function StageView() {
             flow={flow}
             treatedEntryIds={treatedEntryIds}
             hasActiveSpotlight={hasActiveSpotlight}
+            overtakePulse={overtakePulse}
+            counterTipBurst={counterTipBurst}
+            bigSpenderSeq={bigSpenderSeq}
+            activeBatchTour={activeBatchTour}
+            onCompleteBatchTour={completeBatchTour}
+            menuRotateSignal={menuRotateSignal}
+            chatBubbles={chatBubbles}
+            highlightedSeatedBubble={highlightedSeatedBubble}
           />
         ) : (
           <ParisLaneScene

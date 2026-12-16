@@ -5,9 +5,12 @@
 // Pakai:
 //   node scripts/loadtest.js burst [--url http://localhost:3001]
 //   node scripts/loadtest.js soak --hours 4 [--rate 5] [--stages 2] [--url https://sub.domain]
+//   node scripts/loadtest.js burst --product dinapos [--theme truck-cafe]
 //
 // Opsi:
 //   --url       alamat server (default http://localhost:3001; subdomain online juga bisa)
+//   --product   paris (default) atau dinapos. Script mengirim control:setup, jadi antrean aktif diganti.
+//   --theme     tema Dinapos (default truck-cafe)
 //   --stages    jumlah stage tiruan yang tersambung (default 1)
 //   --hours     lama soak (default 4)  --minutes  alternatif untuk uji singkat
 //   --rate      rata-rata event per detik pada soak (default 5)
@@ -18,7 +21,8 @@
 
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { EVENTS, OVERRIDE_ACTIONS, ROLES, SIMULATE_KINDS } from '../shared/events.js';
+import { EFFECTS, EVENTS, OVERRIDE_ACTIONS, ROLES, SIMULATE_KINDS, THEMES } from '../shared/events.js';
+import { DINAPOS } from '../shared/products/index.js';
 
 // socket.io-client terpasang di server/ (devDependency), bukan di root.
 const require = createRequire(fileURLToPath(new URL('../server/package.json', import.meta.url)));
@@ -30,17 +34,20 @@ const options = Object.fromEntries(
 );
 const URL_BASE = (options.url ?? 'http://localhost:3001').replace(/\/$/, '');
 const STAGES = Math.max(0, Number(options.stages ?? 1));
+const PRODUCT = options.product ?? 'paris';
+const DINE = PRODUCT === DINAPOS.id;
+const THEME = options.theme ?? THEMES.TRUCK_CAFE;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-if (!['burst', 'soak'].includes(mode)) {
-  console.log('Pakai: node scripts/loadtest.js <burst|soak> [--url ...] [--stages N] [--hours H | --minutes M] [--rate R]');
+if (!['burst', 'soak'].includes(mode) || !['paris', 'dinapos'].includes(PRODUCT) || (DINE && !DINAPOS.themes[THEME])) {
+  console.log('Pakai: node scripts/loadtest.js <burst|soak> [--product dinapos] [--theme ...] [--url ...] [--stages N] [--hours H | --minutes M] [--rate R]');
   process.exit(mode === 'help' ? 0 : 1);
 }
 
 // ---- Metrik ----
 
-const metrics = { sent: 0, stateUpdates: 0, stateBytes: 0, effects: 0, alerts: new Map(), disconnects: 0, reconnects: 0 };
+const metrics = { sent: 0, stateUpdates: 0, stateBytes: 0, effects: 0, effectTypes: new Map(), alerts: new Map(), disconnects: 0, reconnects: 0 };
 const stageLag = []; // selang antar state:update yang diterima stage tiruan pertama (ms)
 let lastStateAt = 0;
 let lastQueue = { regular: [], vvip: [] };
@@ -80,7 +87,13 @@ const FREE_CHATS = [
   'halo kak', 'salam dari bandung', 'live nya seru', 'pertama!', 'ini bot ya?', 'wkwk lucu banget',
   'semangat terus kak', 'mampir dari fyp', 'keren animasinya', 'gas terus',
 ];
-const comment = () => (Math.random() < 0.7 ? send(SIMULATE_KINDS.COMMENT, pick(['1', '2', '3'])) : send(SIMULATE_KINDS.COMMENT, pick(FREE_CHATS)));
+/** Komentar menu: PARIS 1-3, Dinapos nomor mana pun dari tema, sepertiganya takeaway. */
+const menuComment = () => {
+  if (!DINE) return pick(['1', '2', '3']);
+  const { no } = pick(DINAPOS.themes[THEME].menu);
+  return Math.random() < 0.33 ? `${no} ${pick(DINAPOS.ordering.takeawayWords)}` : String(no);
+};
+const comment = () => send(SIMULATE_KINDS.COMMENT, Math.random() < 0.7 ? menuComment() : pick(FREE_CHATS));
 const like = () => send(SIMULATE_KINDS.LIKE, 1 + Math.floor(Math.random() * 15));
 const gift = (coins, userId) => send(SIMULATE_KINDS.GIFT, userId ? { coins, userId } : { coins });
 const GIFT_COINS = [1, 1, 5, 10, 20, 99, 500];
@@ -128,13 +141,21 @@ async function runBurst() {
 
   await wave('banjir komentar 300 (menu + chat bebas)', 300, 20, comment);
   await wave('gift beruntun 100 (pengirim sama berulang)', 100, 30, (i) => gift(i % 10 === 0 ? 99 : 5, lastQueue.regular[0]?.userId));
+  // Urutan Big Spender berjalan satu per satu; sisanya ditahan server lalu dibuang oleh Clear Queue.
+  if (DINE) await wave('Big Spender berulang 40', 40, 250, (i) => gift(100, i % 2 ? pick(lastQueue.regular)?.userId : undefined));
   await wave('like massal 2000', 2000, 5, like);
   await wave('campuran puncak 1000 tanpa jeda', 1000, 0, randomEvent);
+
+  if (DINE) {
+    const counts = [...metrics.effectTypes].map(([type, count]) => `${type}=${count}`).join(' ');
+    console.log(`\nEffect diterima: ${counts}`);
+  }
 
   console.log('\nMembersihkan antrean.');
   control.emit(EVENTS.CONTROL_OVERRIDE, { action: OVERRIDE_ACTIONS.CLEAR_QUEUE });
   await sleep(1000);
   summary('\nTotal burst:');
+  if (DINE && !metrics.effectTypes.has(EFFECTS.BATCH_TREAT)) console.log('PERINGATAN: tidak ada batch_treat yang diterima.');
 }
 
 // ---- Skenario soak ----
@@ -238,13 +259,16 @@ try {
       metrics.stateUpdates += 1;
       metrics.stateBytes += JSON.stringify(state).length;
     });
-    stage.on(EVENTS.STAGE_EFFECT, () => {
-      if (index === 0) metrics.effects += 1;
+    stage.on(EVENTS.STAGE_EFFECT, ({ type }) => {
+      if (index !== 0) return;
+      metrics.effects += 1;
+      metrics.effectTypes.set(type, (metrics.effectTypes.get(type) ?? 0) + 1);
     });
   });
   await sleep(500);
 
-  // Mulai dari kondisi bersih.
+  // Mulai dari produk yang diuji dan kondisi bersih.
+  control.emit(EVENTS.CONTROL_SETUP, DINE ? { product: PRODUCT, theme: THEME } : { product: PRODUCT });
   control.emit(EVENTS.CONTROL_OVERRIDE, { action: OVERRIDE_ACTIONS.CLEAR_QUEUE });
 
   if (mode === 'burst') await runBurst();

@@ -1,10 +1,9 @@
 // Alur dine-in Dinapos (spec 2-5, kontrak bagian 4-5): antrean kasir, takeaway, area tunggu, kursi,
-// batch, pramusaji, dan ruang VVIP. Server adalah satu-satunya sumber state.
+// batch, pramusaji, ruang VVIP, urutan Big Spender, dan tur spotlight batch. Server adalah
+// satu-satunya sumber state.
 //
-// Tiap mutasi diakhiri `_commit()`, yang menggerakkan semua blok (`_reconcile`) lalu memberi tahu engine.
-//
-// Belum ada di sini (Tahap 2): urutan Big Spender, tur spotlight batch, dan effect `batch_end`.
-// Gift yang menembus 100 coin sementara diperlakukan sebagai VVIP.
+// Tiap mutasi diakhiri `_commit()`, yang menggerakkan semua blok (`_reconcile`), memberi tahu engine,
+// lalu mengirim effect yang lahir dari timer (`batch_tour`, `batch_end`) lewat `onEffects`.
 
 import { EFFECTS, LANES, ORDER_MODES, PHASES } from '../shared/events.js';
 import { DINAPOS } from '../shared/products/index.js';
@@ -19,6 +18,19 @@ export const BATCH_PHASES = {
   DISPERSING: 'dispersing',
   CLEANING: 'cleaning',
 };
+
+export const BATCH_END_REASONS = {
+  FULL: 'full',
+  IDLE: 'idle',
+  BIG_SPENDER: 'big_spender',
+  CLEAR: 'clear',
+};
+
+export const SEQUENCE_TYPES = { BIG_SPENDER: 'big_spender' };
+export const SEQUENCE_PHASES = { WALKING: 'walking', CHEERING: 'cheering' };
+
+/** Batas gift yang ditahan selama urutan Big Spender, supaya memori tidak tumbuh tanpa batas. */
+const DEFERRED_LIMIT = 1000;
 
 const SEAT_STATES = {
   FREE: 'free',
@@ -44,6 +56,8 @@ export class DineInManager {
    * @param {() => object[]} [options.getVisibleMenu] menu yang sedang tampil (untuk pesanan acak dari gift)
    * @param {() => number} [options.getServiceMultiplier] pengali lama fase (Happy Hour < 1), dibaca tiap fase baru
    * @param {() => void} [options.onChange] dipanggil setiap state berubah
+   * @param {(effects: object[]) => void} [options.onEffects] effect dari timer, dikirim setelah state
+   * @param {(context: { count: number, names: string }) => string} [options.getTourSummary] kalimat TTS tur
    * @param {Function} [options.schedule] pengganti setTimeout (untuk test)
    * @param {Function} [options.cancel] pengganti clearTimeout (untuk test)
    * @param {() => number} [options.random] pengganti Math.random (untuk test)
@@ -55,6 +69,8 @@ export class DineInManager {
     getVisibleMenu = getMenu,
     getServiceMultiplier = () => 1,
     onChange = () => {},
+    onEffects = () => {},
+    getTourSummary = () => '',
     schedule = setTimeout,
     cancel = clearTimeout,
     random = Math.random,
@@ -65,6 +81,8 @@ export class DineInManager {
     this.getVisibleMenu = getVisibleMenu;
     this.getServiceMultiplier = getServiceMultiplier;
     this.onChange = onChange;
+    this.onEffects = onEffects;
+    this.getTourSummary = getTourSummary;
     this.schedule = schedule;
     this.cancel = cancel;
     this.random = random;
@@ -98,6 +116,20 @@ export class DineInManager {
     // Titik hitung batas santai dan waktu makan, beserta pengali yang berlaku saat itu.
     this.activity = { at: 0, multiplier: 1 };
     this.eating = { at: 0, multiplier: 1 };
+
+    // Urutan Big Spender: `sequence` masuk ke state, `held` (pengirim) belum tampil di blok mana pun.
+    this.sequence = null;
+    this.held = null;
+    this.sequenceTimer = null;
+    this.deferred = [];
+    // Tur spotlight: `from` = awal hitungan interval, `until` = perkiraan tur selesai.
+    this.tourTimer = null;
+    this.tourFrom = null;
+    this.tourAt = null;
+    this.tourUntil = 0;
+    this.toured = false;
+    // Effect dari timer, dikirim `_commit()` setelah state.
+    this.outbox = [];
   }
 
   get rules() {
@@ -137,18 +169,24 @@ export class DineInManager {
    */
   join(user, order) {
     const item = this.getMenu().find((candidate) => candidate.no === order?.no);
-    if (!item || this.find(user.userId)) return [];
+    // Pengirim Big Spender yang sedang berjalan sudah punya pesanan walau belum ada di state.
+    if (!item || this.find(user.userId) || this.sequence?.userId === user.userId) return [];
     const entry = this._createEntry(user, toOrder(item, order.mode));
     this.lanes[LANES.REGULAR].entries.push(entry);
     this._commit();
     return [this._effect(EFFECTS.JOIN, user, { order: { ...entry.order } })];
   }
 
-  /** Gift dengan total `coins`: tip dan salip, atau pindah ke ruang VVIP (spec bagian 5). */
+  /**
+   * Gift dengan total `coins`: tip dan salip, pindah ke ruang VVIP, atau urutan Big Spender (spec bagian 5).
+   * Selama urutan berjalan, coin tetap diakumulasi tetapi efeknya ditunda sampai urutan selesai.
+   */
   gift(user, coins) {
     if (!Number.isFinite(coins) || coins <= 0) return [];
-    const { tier, total } = this.ledger.add(user.userId, coins, this.rules.coins);
-    return tier === GIFT_TIERS.TIP ? this._tip(user, coins) : this._vvip(user, total);
+    const gift = { user, coins, ...this.ledger.add(user.userId, coins, this.rules.coins) };
+    if (!this.sequence) return this._applyGift(gift);
+    if (this.deferred.length < DEFERRED_LIMIT) this.deferred.push(gift);
+    return [];
   }
 
   resetGifts() {
@@ -157,8 +195,11 @@ export class DineInManager {
 
   /** Keluarkan pesanan user tanpa animasi (mis. user diblokir). */
   remove(userId) {
+    this.deferred = this.deferred.filter((gift) => gift.user.userId !== userId);
+    const cancelled = this.sequence?.userId === userId;
+    if (cancelled) this._cancelSequence();
     const found = this.find(userId);
-    if (!found) return false;
+    if (!found) return cancelled;
     const { block, entry, index } = found;
     this._stopEntryTimer(entry);
     if (block === 'seat') {
@@ -174,10 +215,16 @@ export class DineInManager {
     return true;
   }
 
-  /** Kosongkan semua blok. Meja langsung bersih. */
+  /** Kosongkan semua blok dan hentikan urutan Big Spender. Meja langsung bersih. */
   clear() {
     const used = this._occupants().length > 0;
+    this._emitBatchEnd(BATCH_END_REASONS.CLEAR, this._occupants().filter((entry) => entry.phase !== PHASES.EXITING));
     this.dispose();
+    this.sequence = null;
+    this.held = null;
+    this.deferred = [];
+    this.toured = false;
+    this.tourUntil = 0;
     this.lanes[LANES.REGULAR].entries = [];
     this.lanes[LANES.VVIP].entries = [];
     this.waiting = [];
@@ -203,11 +250,38 @@ export class DineInManager {
     return changed;
   }
 
+  /**
+   * Tur spotlight sekarang juga (override `tour_now`).
+   * @returns {boolean} false jika diabaikan: penghuni kurang, batch bubar, urutan atau tur sedang berjalan
+   */
+  tour() {
+    if (!this._canTour() || this.now() < this.tourUntil) return false;
+    this._startTour();
+    this._commit();
+    return true;
+  }
+
+  /** Bagian `sequence` dari state:update (kontrak 4.3). */
+  sequenceSnapshot() {
+    return this.sequence ? { ...this.sequence } : null;
+  }
+
+  /** Entri milik user yang avatarnya tampil di layar, atau null. Dipakai untuk bubble komentar. */
+  onScreenEntry(userId) {
+    const found = this.find(userId);
+    if (!found) return null;
+    const { block, entry, index } = found;
+    if (block !== 'seat' && index >= this.rules.maxVisible[block]) return null;
+    return entry;
+  }
+
   /** Hentikan semua timer. */
   dispose() {
     this._stopCashier();
     this._stopWaiter();
     this._stopBatchTimer();
+    this._stopSequenceTimer();
+    this._stopTourTimer();
     for (const handle of this.entryTimers.values()) this.cancel(handle);
     this.entryTimers.clear();
   }
@@ -235,6 +309,11 @@ export class DineInManager {
   }
 
   // ---- Gift ----
+
+  _applyGift({ user, coins, tier, total }) {
+    if (tier === GIFT_TIERS.TIP) return this._tip(user, coins);
+    return tier === GIFT_TIERS.BATCH ? this._bigSpender(user, total) : this._vvip(user, total);
+  }
 
   _tip(user, coins) {
     const effects = [];
@@ -295,6 +374,105 @@ export class DineInManager {
     return [this._effect(EFFECTS.SPOTLIGHT, user, { coins: total })];
   }
 
+  // ---- Big Spender ----
+
+  /**
+   * t0: pengirim jalan ke kasir, kasir dan meja membeku. t0+walk: sorak, semua lunas.
+   * t0+walk+cheer: meja bubar, pengirim masuk ruang VVIP (kontrak 7.3).
+   */
+  _bigSpender(user, total) {
+    const { walkMs, cheerMs, dialog } = this.rules.bigSpender;
+    const cashier = this.lanes[LANES.REGULAR].entries;
+    const found = this.find(user.userId);
+    // Yang sudah di kasir atau lebih jauh tidak dipindah (spec 5.2), tetap di tempatnya.
+    let entry = null;
+    if (!found) entry = this._createEntry(user, this._randomOrder());
+    else if (found.block === LANES.REGULAR && found.entry.phase === PHASES.QUEUED) [entry] = cashier.splice(found.index, 1);
+
+    const treated = [...cashier.filter((item) => item.phase !== PHASES.EXITING), ...this.waiting].filter(
+      (item) => item.userId !== user.userId,
+    );
+    const dining = this._diningActive();
+    const seated = dining ? this._occupants() : [];
+
+    this.held = { entry, entryIds: treated.map((item) => item.id), seatedEntryIds: seated.map((item) => item.id) };
+    this._stopWaiter();
+    this._stopTourTimer();
+    this.tourUntil = 0;
+    // Yang sedang pergi tetap pergi; phase lain di kasir berhenti maju.
+    if (cashier[0]?.phase !== PHASES.EXITING) this._stopCashier();
+    if (dining) {
+      this._stopBatchTimer();
+      this.batch.endsAt = seated.length > 0 ? this.now() + walkMs + cheerMs : null;
+    }
+    this._sequenceStep(user.userId, SEQUENCE_PHASES.WALKING, walkMs, () => this._cheer());
+
+    const data = { entryIds: this.held.entryIds, seatedEntryIds: this.held.seatedEntryIds, dialog, walkMs, cheerMs };
+    this._commit();
+    return [this._effect(EFFECTS.SPOTLIGHT, user, { coins: total }), this._effect(EFFECTS.BATCH_TREAT, user, data)];
+  }
+
+  _sequenceStep(userId, phase, ms, next) {
+    this._stopSequenceTimer();
+    this.sequence = { type: SEQUENCE_TYPES.BIG_SPENDER, userId, phase, endsAt: this.now() + ms };
+    this.sequenceTimer = this.schedule(() => {
+      this.sequenceTimer = null;
+      next();
+    }, ms);
+  }
+
+  _cheer() {
+    const ids = new Set([...this.held.entryIds, ...this.held.seatedEntryIds]);
+    for (const entry of [...this.lanes[LANES.REGULAR].entries, ...this.waiting, ...this._occupants()]) {
+      if (ids.has(entry.id)) entry.paid = true;
+    }
+    this._sequenceStep(this.sequence.userId, SEQUENCE_PHASES.CHEERING, this.rules.bigSpender.cheerMs, () =>
+      this._finishSequence(),
+    );
+    this._commit();
+  }
+
+  _finishSequence() {
+    const { entry } = this.held;
+    this.sequence = null;
+    this.held = null;
+    if (entry) {
+      entry.paid = true;
+      this.lanes[LANES.VVIP].entries.push(entry);
+    }
+    this._resumeCashier();
+    if (this._diningActive() && this._occupants().length > 0) this._disperse(BATCH_END_REASONS.BIG_SPENDER);
+    this._commit();
+    this._flushDeferred();
+  }
+
+  /** Pengirim diblokir di tengah urutan: urutan batal, layanan lanjut seperti biasa. */
+  _cancelSequence() {
+    this._stopSequenceTimer();
+    this.sequence = null;
+    this.held = null;
+    if (this._diningActive()) this.batch.endsAt = null;
+    this._resumeCashier();
+    this._commit();
+    this._flushDeferred();
+  }
+
+  /** Lanjutkan pelanggan di kasir yang dibekukan. Yang ditraktir saat membayar langsung lanjut. */
+  _resumeCashier() {
+    const front = this.lanes[LANES.REGULAR].entries[0];
+    if (!front || front.phase === PHASES.QUEUED || this.cashierTimer !== null) return;
+    if (front.phase === PHASES.PAYING && front.paid) this._stepCashier(front);
+    else this._atCashier(front, front.phase);
+  }
+
+  /** Gift yang ditahan diproses berurutan; berhenti lagi jika salah satunya memulai urutan baru. */
+  _flushDeferred() {
+    while (!this.sequence && this.deferred.length > 0) {
+      const effects = this._applyGift(this.deferred.shift());
+      if (effects.length > 0) this.onEffects(effects);
+    }
+  }
+
   _randomOrder() {
     const visible = this.getVisibleMenu();
     const { no } = visible[Math.floor(this.random() * visible.length)];
@@ -306,9 +484,15 @@ export class DineInManager {
   _commit() {
     this._reconcile();
     this.onChange();
+    if (this.outbox.length > 0) this.onEffects(this.outbox.splice(0));
   }
 
   _reconcile() {
+    // Selama urutan Big Spender hanya ruang VVIP yang berjalan.
+    if (this.sequence) {
+      this._pumpRoom();
+      return;
+    }
     if (this.batch.phase === BATCH_PHASES.FILLING) {
       this._applyCapacity();
       this._seatWaiting();
@@ -317,12 +501,14 @@ export class DineInManager {
     this._pumpWaiter();
     this._pumpRoom();
     this._evaluateBatch();
+    this._evaluateTour();
   }
 
   // ---- Kasir ----
 
   /** Kasir memanggil pelanggan terdepan, kecuali area tunggu penuh (FIFO: takeaway ikut menunggu). */
   _pumpCashier() {
+    if (this.sequence) return;
     const front = this.lanes[LANES.REGULAR].entries[0];
     if (front?.phase === PHASES.QUEUED && this.waiting.length < this.rules.maxVisible.waiting) {
       this._atCashier(front, PHASES.AT_GATE);
@@ -339,9 +525,14 @@ export class DineInManager {
   }
 
   _advanceCashier(entry) {
-    const entries = this.lanes[LANES.REGULAR].entries;
-    if (entries[0] !== entry) return;
+    if (this.lanes[LANES.REGULAR].entries[0] !== entry) return;
+    this._stepCashier(entry);
+    this._commit();
+  }
 
+  /** Satu langkah di kasir: bayar, serah terima, pergi, atau pindah ke area tunggu. */
+  _stepCashier(entry) {
+    const entries = this.lanes[LANES.REGULAR].entries;
     if (entry.phase === PHASES.AT_GATE && !entry.paid) {
       this._atCashier(entry, PHASES.PAYING);
     } else if (entry.phase === PHASES.AT_GATE || entry.phase === PHASES.PAYING) {
@@ -358,7 +549,6 @@ export class DineInManager {
     } else {
       entries.shift();
     }
-    this._commit();
   }
 
   // ---- Kursi dan pramusaji ----
@@ -410,35 +600,48 @@ export class DineInManager {
     this.activity = { at: this.now(), multiplier: this.getServiceMultiplier() };
   }
 
+  /** Meja sedang dipakai (bukan bubar atau dibersihkan). */
+  _diningActive() {
+    return this.batch.phase === BATCH_PHASES.FILLING || this.batch.phase === BATCH_PHASES.EATING;
+  }
+
   /** Tentukan apakah batch sedang makan, menunggu batas santai, atau belum punya tenggat. */
   _evaluateBatch() {
-    const { phase } = this.batch;
-    if (phase !== BATCH_PHASES.FILLING && phase !== BATCH_PHASES.EATING) return;
+    if (!this._diningActive()) return;
 
+    const { phase } = this.batch;
     const occupants = this._occupants();
     const full = occupants.length === this.seats.length;
     if (full && occupants.every((entry) => entry.phase === PHASES.SEATED && entry.served)) {
       if (phase !== BATCH_PHASES.EATING) {
         this.batch.phase = BATCH_PHASES.EATING;
         this.eating = { at: this.now(), multiplier: this.getServiceMultiplier() };
+        // Minimal satu tur sebelum batch penuh bubar.
+        if (!this.toured && this._canTour()) this._startTour();
       }
-      this._disperseAt(this.eating.at + Math.round(this.settings.eatSec * 1000 * this.eating.multiplier));
+      const eatenAt = this.eating.at + Math.round(this.settings.eatSec * 1000 * this.eating.multiplier);
+      // Batch tidak bubar di tengah tur.
+      this._disperseAt(Math.max(eatenAt, this.tourUntil), BATCH_END_REASONS.FULL);
       return;
     }
 
     this.batch.phase = BATCH_PHASES.FILLING;
     const relaxing = occupants.length > 0 && !full && this.lanes[LANES.REGULAR].entries.length === 0;
     if (relaxing) {
-      this._disperseAt(this.activity.at + Math.round(this.settings.idleStaySec * 1000 * this.activity.multiplier));
+      const idleAt = this.activity.at + Math.round(this.settings.idleStaySec * 1000 * this.activity.multiplier);
+      this._disperseAt(Math.max(idleAt, this.tourUntil), BATCH_END_REASONS.IDLE);
     } else {
       this._stopBatchTimer();
       this.batch.endsAt = null;
     }
   }
 
-  _disperseAt(endsAt) {
+  _disperseAt(endsAt, reason) {
     if (this.batchTimer !== null && this.batch.endsAt === endsAt) return;
-    this._batchStep(this.batch.phase, endsAt, () => this._disperse());
+    this._batchStep(this.batch.phase, endsAt, () => {
+      this._disperse(reason);
+      this._commit();
+    });
   }
 
   /** Masuk `phase` yang selesai pada `endsAt`. */
@@ -453,15 +656,21 @@ export class DineInManager {
   }
 
   /** Seluruh penghuni berdiri dan keluar bersama, lalu meja dibersihkan, lalu batch baru. */
-  _disperse() {
+  _disperse(reason) {
     this._stopWaiter();
+    this._emitBatchEnd(reason, this._occupants());
     for (const entry of this._occupants()) {
       this._stopEntryTimer(entry);
       entry.phase = PHASES.EXITING;
     }
     const exitMs = this._duration(this.rules.serviceMs.exiting);
     this._batchStep(BATCH_PHASES.DISPERSING, this.now() + exitMs, () => this._cleanTables());
-    this._commit();
+  }
+
+  _emitBatchEnd(reason, occupants) {
+    if (occupants.length === 0) return;
+    const data = { entryIds: occupants.map((entry) => entry.id), reason };
+    this.outbox.push({ type: EFFECTS.BATCH_END, data });
   }
 
   _cleanTables() {
@@ -473,8 +682,60 @@ export class DineInManager {
 
   _nextBatch() {
     this.seats = this.seats.map(freeSeat);
+    this.toured = false;
+    this.tourUntil = 0;
     this.batch = { number: this.batch.number + 1, phase: BATCH_PHASES.FILLING, endsAt: null };
     this._commit();
+  }
+
+  // ---- Tur spotlight batch ----
+
+  _seated() {
+    return this._occupants().filter((entry) => entry.phase === PHASES.SEATED);
+  }
+
+  _canTour() {
+    return !this.sequence && this._diningActive() && this._seated().length >= this.rules.dining.tourMinSeated;
+  }
+
+  /** Jalankan atau hentikan hitungan interval tur. Perubahan interval berlaku langsung. */
+  _evaluateTour() {
+    if (!this._canTour()) {
+      this._stopTourTimer();
+      return;
+    }
+    this.tourFrom ??= this.now();
+    const at = this.tourFrom + this.settings.tourEverySec * 1000;
+    if (this.tourTimer !== null && this.tourAt === at) return;
+    if (this.tourTimer !== null) this.cancel(this.tourTimer);
+    this.tourAt = at;
+    this.tourTimer = this.schedule(() => {
+      this.tourTimer = null;
+      this._startTour();
+      this._commit();
+    }, Math.max(0, at - this.now()));
+  }
+
+  /** Siapkan `batch_tour` untuk seluruh penghuni yang duduk, urut kursi. */
+  _startTour() {
+    const seated = this._seated();
+    const { tourStopMs } = this.rules.dining;
+    // Nama penonton asli didahulukan dari NPC.
+    const names = [...seated.filter((entry) => !entry.isNpc), ...seated.filter((entry) => entry.isNpc)]
+      .slice(0, 2)
+      .map((entry) => entry.username)
+      .join(', ');
+    this.toured = true;
+    this.tourFrom = this.now();
+    this.tourUntil = this.now() + seated.length * tourStopMs;
+    this.outbox.push({
+      type: EFFECTS.BATCH_TOUR,
+      data: {
+        entryIds: seated.map((entry) => entry.id),
+        summary: this.getTourSummary({ count: seated.length, names }),
+        stopMs: tourStopMs,
+      },
+    });
   }
 
   // ---- Ruang VVIP ----
@@ -542,6 +803,17 @@ export class DineInManager {
     if (this.waiterTimer !== null) this.cancel(this.waiterTimer);
     this.waiterTimer = null;
     this.serving = null;
+  }
+
+  _stopSequenceTimer() {
+    if (this.sequenceTimer !== null) this.cancel(this.sequenceTimer);
+    this.sequenceTimer = null;
+  }
+
+  _stopTourTimer() {
+    if (this.tourTimer !== null) this.cancel(this.tourTimer);
+    this.tourTimer = null;
+    this.tourFrom = null;
   }
 
   _stopBatchTimer() {

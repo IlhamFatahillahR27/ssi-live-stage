@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { FLOWS, THEMES } from '@shared/events.js';
 import FeverProgressBar from './FeverProgressBar.jsx';
 import { useProduct } from './useProduct.js';
@@ -107,26 +108,37 @@ export default function StageHeaderPanel({ state }) {
               <span className="rounded-lg bg-[#FF9100]/20 px-2.5 py-1 text-xs font-black uppercase tracking-wider text-[#FFBA52]">
                 Menu (1–{totalMenus})
               </span>
-              {visibleMenus.map((item) => (
+              {visibleMenus.map((item, idx) => (
                 <div
-                  key={item.no}
-                  className="flex items-center gap-1.5 rounded-xl border border-[#D1FAE5]/25 bg-[#072112] px-2.5 py-1"
+                  key={`hdr-slot-${idx}`}
+                  className="relative h-[34px] overflow-hidden rounded-xl border border-[#D1FAE5]/25 bg-[#072112]"
                 >
-                  <span className="flex h-6 min-w-6 items-center justify-center rounded-md bg-[#0E9347] px-1 text-xs font-black text-[#FFFBF2]">
-                    {item.no}
-                  </span>
-                  <img
-                    src={`/assets/props/dinapos/menu/${item.asset}.svg`}
-                    alt=""
-                    className="h-5 w-5 shrink-0 object-contain"
-                    draggable={false}
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                  />
-                  <span className="text-xs font-extrabold text-[#FFFBF2] lg:text-sm">
-                    {item.name}
-                  </span>
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <motion.div
+                      key={item.no}
+                      initial={{ y: 30, opacity: 0 }}
+                      animate={{ y: 0, opacity: 1 }}
+                      exit={{ y: -30, opacity: 0 }}
+                      transition={{ duration: 0.36, delay: idx * 0.04, ease: [0.22, 1, 0.36, 1] }}
+                      className="flex h-full items-center gap-1.5 px-2.5 py-1"
+                    >
+                      <span className="flex h-6 min-w-6 items-center justify-center rounded-md bg-[#0E9347] px-1 text-xs font-black text-[#FFFBF2]">
+                        {item.no}
+                      </span>
+                      <img
+                        src={`/assets/props/dinapos/menu/${item.asset}.svg`}
+                        alt=""
+                        className="h-5 w-5 shrink-0 object-contain"
+                        draggable={false}
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                      <span className="text-xs font-extrabold text-[#FFFBF2] lg:text-sm">
+                        {item.name}
+                      </span>
+                    </motion.div>
+                  </AnimatePresence>
                 </div>
               ))}
             </div>

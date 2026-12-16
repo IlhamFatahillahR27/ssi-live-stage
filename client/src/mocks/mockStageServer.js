@@ -794,6 +794,156 @@ export function createMockStageSocket(initialPreset = 'default', options = {}) {
       },
 
       triggerBigSpender() {
+        if (isDinaposActive()) {
+          const walkMs = 4500;
+          const cheerMs = 3000;
+          const dialog =
+            getActiveProduct().rules?.bigSpender?.dialog || 'Semuanya aku traktir hari ini';
+          const queueIds = [
+            ...(state.lanes?.regular?.visible || []).map((e) => e.id),
+            ...(state.dining?.waitingArea?.visible || []).map((e) => e.id),
+          ];
+          const seatedIds = (state.dining?.seats || [])
+            .filter((s) => s.state === 'occupied' && s.entry)
+            .map((s) => s.entry.id);
+          const sultanUser = { username: 'sultan_agung', avatarUrl: '' };
+
+          // t0: sequence walking + spotlight + batch_treat
+          updateState((prev) => ({
+            ...prev,
+            sequence: {
+              type: 'big_spender',
+              userId: 'u-sultan',
+              phase: 'walking',
+              endsAt: Date.now() + walkMs,
+            },
+          }));
+          emit(EVENTS.STAGE_EFFECT, {
+            type: EFFECTS.SPOTLIGHT,
+            user: sultanUser,
+            data: { coins: 150 },
+          });
+          emit(EVENTS.STAGE_EFFECT, {
+            type: EFFECTS.BATCH_TREAT,
+            user: sultanUser,
+            data: {
+              entryIds: queueIds,
+              seatedEntryIds: seatedIds,
+              dialog,
+              walkMs,
+              cheerMs,
+            },
+          });
+
+          // t0 + walkMs: sequence cheering, semua lunas
+          schedule(() => {
+            updateState((prev) => {
+              if (!prev.sequence) return prev;
+              prev.sequence = {
+                ...prev.sequence,
+                phase: 'cheering',
+                endsAt: Date.now() + cheerMs,
+              };
+              (prev.lanes?.regular?.visible || []).forEach((e) => {
+                e.paid = true;
+              });
+              (prev.dining?.waitingArea?.visible || []).forEach((e) => {
+                e.paid = true;
+              });
+              (prev.dining?.seats || []).forEach((s) => {
+                if (s.entry) s.entry.paid = true;
+              });
+              return prev;
+            });
+          }, walkMs);
+
+          // t0 + walkMs + cheerMs: batch_end dispersing, pengirim masuk VVIP, sequence null
+          schedule(() => {
+            const vvipId = `vv-bs-${mockEntrySeq++}`;
+            updateState((prev) => {
+              prev.sequence = null;
+              if (prev.dining) {
+                prev.dining.batch = {
+                  ...prev.dining.batch,
+                  phase: 'dispersing',
+                  endsAt: Date.now() + 1400,
+                };
+                prev.dining.seats.forEach((s) => {
+                  if (s.entry) {
+                    s.entry.phase = PHASES.EXITING;
+                  }
+                });
+              }
+              prev.lanes.vvip.visible = [
+                {
+                  ...clone(DEFAULT_DINAPOS_VVIP_ENTRY),
+                  id: vvipId,
+                  userId: 'u-sultan',
+                  username: sultanUser.username,
+                  avatarUrl: '',
+                  phase: PHASES.TO_SEAT,
+                  served: false,
+                },
+                ...(prev.lanes.vvip.visible || []),
+              ].slice(0, 2);
+              return prev;
+            });
+            emit(EVENTS.STAGE_EFFECT, {
+              type: EFFECTS.BATCH_END,
+              data: { entryIds: seatedIds, reason: 'big_spender' },
+            });
+
+            // Tamu VVIP duduk & disajikan
+            schedule(() => {
+              updateState((prev) => {
+                const v = prev.lanes.vvip.visible.find((x) => x.id === vvipId);
+                if (v) {
+                  v.phase = PHASES.SEATED;
+                  v.served = true;
+                }
+                return prev;
+              });
+            }, 1300);
+
+            // Kursi menjadi dirty -> cleaning
+            schedule(() => {
+              updateState((prev) => {
+                if (!prev.dining) return prev;
+                prev.dining.batch = {
+                  ...prev.dining.batch,
+                  phase: 'cleaning',
+                  endsAt: Date.now() + 3200,
+                };
+                prev.dining.seats = prev.dining.seats.map((s) => ({
+                  index: s.index,
+                  state: s.entry ? 'dirty' : s.state === 'dirty' ? 'dirty' : 'free',
+                  entry: null,
+                }));
+                return prev;
+              });
+            }, 1500);
+
+            // Meja bersih kembali ke filling
+            schedule(() => {
+              updateState((prev) => {
+                if (!prev.dining) return prev;
+                prev.dining.batch = {
+                  number: (prev.dining.batch?.number || 1) + 1,
+                  phase: 'filling',
+                  endsAt: null,
+                };
+                prev.dining.seats = prev.dining.seats.map((s) => ({
+                  index: s.index,
+                  state: 'free',
+                  entry: null,
+                }));
+                return prev;
+              });
+            }, 4700);
+          }, walkMs + cheerMs);
+          return;
+        }
+
         const targets = [
           ...state.lanes.regular.visible.map((e) => e.id),
           ...state.lanes.vvip.visible.map((e) => e.id),
@@ -814,6 +964,306 @@ export function createMockStageSocket(initialPreset = 'default', options = {}) {
           type: EFFECTS.BATCH_TREAT,
           user: { username: 'sultan_agung', avatarUrl: '' },
           data: { entryIds: targets },
+        });
+      },
+
+      runDinaposDineInCycle() {
+        if (!isDinaposActive()) return;
+        const id = `di-${mockEntrySeq++}`;
+        const username = MOCK_SOCIAL_NAMES[mockSocialSeq++ % MOCK_SOCIAL_NAMES.length];
+        const menuList = state.menu?.visible || [];
+        const picked = menuList[mockEntrySeq % Math.max(1, menuList.length)] || {
+          no: 3,
+          name: 'Nasi Goreng',
+          category: 'Makanan',
+          asset: 'nasi-goreng',
+        };
+        const entry = {
+          id,
+          userId: id,
+          username,
+          avatarUrl: '',
+          phase: PHASES.AT_GATE,
+          paid: false,
+          isNpc: false,
+          order: { ...picked, mode: ORDER_MODES.DINEIN },
+          look: (mockEntrySeq % 6) + 1,
+          served: false,
+        };
+
+        // 1. Masuk antrean depan kasir
+        updateState((prev) => {
+          const rest = (prev.lanes.regular.visible || []).map((e) => ({
+            ...e,
+            phase: PHASES.QUEUED,
+          }));
+          prev.lanes.regular.visible = [entry, ...rest].slice(0, 6);
+          return prev;
+        });
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.JOIN,
+          user: { username, avatarUrl: '' },
+          data: { order: entry.order },
+        });
+
+        // 2. Bayar (tap/scan)
+        schedule(() => {
+          updateState((prev) => {
+            const front = prev.lanes.regular.visible.find((e) => e.id === id);
+            if (front) front.phase = PHASES.PAYING;
+            return prev;
+          });
+        }, 1400);
+
+        // 3. Jalan ke kursi (`to_seat`)
+        schedule(() => {
+          updateState((prev) => {
+            prev.lanes.regular.visible = prev.lanes.regular.visible.filter((e) => e.id !== id);
+            if (prev.lanes.regular.visible[0]) {
+              prev.lanes.regular.visible[0].phase = PHASES.AT_GATE;
+            }
+            if (prev.dining) {
+              let freeIdx = prev.dining.seats.findIndex((s) => s.state === 'free');
+              if (freeIdx === -1) freeIdx = prev.dining.seats.length - 1;
+              prev.dining.seats[freeIdx] = {
+                index: freeIdx,
+                state: 'occupied',
+                entry: { ...entry, phase: PHASES.TO_SEAT, paid: true, served: false },
+              };
+            }
+            return prev;
+          });
+        }, 2900);
+
+        // 4. Duduk (`seated`), menunggu pramusaji
+        schedule(() => {
+          updateState((prev) => {
+            const seat = prev.dining?.seats?.find((s) => s.entry?.id === id);
+            if (seat?.entry) seat.entry.phase = PHASES.SEATED;
+            return prev;
+          });
+        }, 4300);
+
+        // 5. Pramusaji menyajikan makanan (`served: true`) + fase makan
+        schedule(() => {
+          updateState((prev) => {
+            const seat = prev.dining?.seats?.find((s) => s.entry?.id === id);
+            if (seat?.entry) seat.entry.served = true;
+            if (prev.dining) {
+              prev.dining.batch = {
+                ...prev.dining.batch,
+                phase: 'eating',
+                endsAt: Date.now() + 4000,
+              };
+            }
+            return prev;
+          });
+        }, 5900);
+
+        // 6. Bubar bersama (`dispersing`)
+        schedule(() => {
+          const allSeatedIds = (state.dining?.seats || [])
+            .filter((s) => s.entry)
+            .map((s) => s.entry.id);
+          updateState((prev) => {
+            if (!prev.dining) return prev;
+            prev.dining.batch = {
+              ...prev.dining.batch,
+              phase: 'dispersing',
+              endsAt: Date.now() + 1400,
+            };
+            prev.dining.seats.forEach((s) => {
+              if (s.entry) s.entry.phase = PHASES.EXITING;
+            });
+            return prev;
+          });
+          emit(EVENTS.STAGE_EFFECT, {
+            type: EFFECTS.BATCH_END,
+            data: { entryIds: allSeatedIds, reason: 'full' },
+          });
+        }, 9800);
+
+        // 7. Pramusaji membersihkan meja (`cleaning`)
+        schedule(() => {
+          updateState((prev) => {
+            if (!prev.dining) return prev;
+            prev.dining.batch = {
+              ...prev.dining.batch,
+              phase: 'cleaning',
+              endsAt: Date.now() + 3000,
+            };
+            prev.dining.seats = prev.dining.seats.map((s) => ({
+              index: s.index,
+              state: s.entry ? 'dirty' : s.state === 'dirty' ? 'dirty' : 'free',
+              entry: null,
+            }));
+            return prev;
+          });
+        }, 11300);
+
+        // 8. Meja bersih kembali ke `filling`
+        schedule(() => {
+          updateState((prev) => {
+            if (!prev.dining) return prev;
+            prev.dining.batch = {
+              number: (prev.dining.batch?.number || 1) + 1,
+              phase: 'filling',
+              endsAt: null,
+            };
+            prev.dining.seats = prev.dining.seats.map((s) => ({
+              index: s.index,
+              state: 'free',
+              entry: null,
+            }));
+            return prev;
+          });
+        }, 14300);
+      },
+
+      runDinaposTakeawayCycle() {
+        if (!isDinaposActive()) return;
+        const id = `tw-${mockEntrySeq++}`;
+        const username = MOCK_SOCIAL_NAMES[mockSocialSeq++ % MOCK_SOCIAL_NAMES.length];
+        const entry = {
+          id,
+          userId: id,
+          username,
+          avatarUrl: '',
+          phase: PHASES.AT_GATE,
+          paid: false,
+          isNpc: false,
+          order: {
+            no: 13,
+            name: 'STMJ',
+            category: 'Minuman',
+            asset: 'stmj',
+            mode: ORDER_MODES.TAKEAWAY,
+          },
+          look: (mockEntrySeq % 6) + 1,
+          served: false,
+        };
+
+        updateState((prev) => {
+          const rest = (prev.lanes.regular.visible || []).map((e) => ({
+            ...e,
+            phase: PHASES.QUEUED,
+          }));
+          prev.lanes.regular.visible = [entry, ...rest].slice(0, 6);
+          return prev;
+        });
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.JOIN,
+          user: { username, avatarUrl: '' },
+          data: { order: entry.order },
+        });
+
+        schedule(() => {
+          updateState((prev) => {
+            const front = prev.lanes.regular.visible.find((e) => e.id === id);
+            if (front) front.phase = PHASES.PAYING;
+            return prev;
+          });
+        }, 1300);
+
+        schedule(() => {
+          updateState((prev) => {
+            const front = prev.lanes.regular.visible.find((e) => e.id === id);
+            if (front) {
+              front.paid = true;
+              front.phase = PHASES.HANDOVER;
+            }
+            return prev;
+          });
+        }, 2800);
+
+        schedule(() => {
+          updateState((prev) => {
+            const front = prev.lanes.regular.visible.find((e) => e.id === id);
+            if (front) front.phase = PHASES.EXITING;
+            return prev;
+          });
+        }, 4000);
+
+        schedule(() => {
+          updateState((prev) => {
+            prev.lanes.regular.visible = prev.lanes.regular.visible.filter((e) => e.id !== id);
+            if (prev.lanes.regular.visible[0]) {
+              prev.lanes.regular.visible[0].phase = PHASES.AT_GATE;
+            }
+            return prev;
+          });
+        }, 5200);
+      },
+
+      triggerDinaposOvertake() {
+        if (!isDinaposActive()) return;
+        const list = state.lanes?.regular?.visible || [];
+        if (list.length < 3) return;
+        const fromIdx = Math.min(list.length - 1, 3);
+        const toIdx = 1;
+        const mover = list[fromIdx];
+        const positions = fromIdx - toIdx;
+        if (!mover || positions <= 0) return;
+
+        updateState((prev) => {
+          const arr = [...prev.lanes.regular.visible];
+          const [picked] = arr.splice(fromIdx, 1);
+          arr.splice(toIdx, 0, picked);
+          prev.lanes.regular.visible = arr;
+          return prev;
+        });
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.OVERTAKE,
+          user: { username: mover.username, avatarUrl: mover.avatarUrl || '' },
+          data: { entryId: mover.id, positions },
+        });
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.TIP,
+          user: { username: mover.username, avatarUrl: mover.avatarUrl || '' },
+          data: { coins: positions },
+        });
+      },
+
+      triggerDinaposBatchTour() {
+        if (!isDinaposActive()) return;
+        const seated = (state.dining?.seats || [])
+          .filter((s) => s.state === 'occupied' && s.entry && s.entry.phase === PHASES.SEATED)
+          .map((s) => s.entry);
+        const targets = seated.length > 0 ? seated : [];
+        if (targets.length === 0) return;
+        const names = targets
+          .slice(0, 2)
+          .map((e) => e.username)
+          .join(', ');
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.BATCH_TOUR,
+          data: {
+            entryIds: targets.map((e) => e.id),
+            summary: `Batch ini ada ${targets.length} pelanggan, ada ${names}, dan lainnya.`,
+            stopMs: 1200,
+          },
+        });
+      },
+
+      triggerDinaposChatBubble() {
+        if (!isDinaposActive()) return;
+        const seatedEntries = (state.dining?.seats || [])
+          .filter((s) => s.state === 'occupied' && s.entry && s.entry.phase === PHASES.SEATED)
+          .map((s) => s.entry);
+        const queueEntries = state.lanes?.regular?.visible || [];
+        const pool = seatedEntries.length > 0 ? seatedEntries : queueEntries;
+        if (pool.length === 0) return;
+        const idx = mockSocialSeq++;
+        const target = pool[idx % pool.length];
+        const text = MOCK_CHAT_WALKER_MESSAGES[idx % MOCK_CHAT_WALKER_MESSAGES.length];
+        emit(EVENTS.STAGE_EFFECT, {
+          type: EFFECTS.CHAT_BUBBLE,
+          user: { username: target.username, avatarUrl: target.avatarUrl || '' },
+          data: {
+            entryId: target.id,
+            text,
+            speak: state.ttsEnabled !== false && Boolean(state.chatTtsEnabled),
+          },
         });
       },
 

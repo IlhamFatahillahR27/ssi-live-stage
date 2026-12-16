@@ -1,15 +1,26 @@
 import { memo } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import ChibiCustomer from './ChibiCustomer.jsx';
 
 /**
  * Area Tunggu Kursi di dekat truk (maksimal 4 titik berdiri).
- * Menampilkan penanda lantai `queue-marker.svg` dan pelanggan yang sudah bayar menunggu kursi kosong.
+ * Menampilkan penanda lantai `queue-marker.svg` dan pelanggan yang sudah bayar menunggu kursi kosong,
+ * dengan transisi masuk halus dari arah kasir, sorak Big Spender, serta bubble komentar.
  */
-function WaitingArea({ waitingArea, world, treatedEntryIds, sequence = null }) {
+function WaitingArea({
+  waitingArea,
+  world,
+  treatedEntryIds,
+  sequence = null,
+  isBigSpenderCheering = false,
+  chatBubbles = {},
+}) {
   const spots = world.anchors.waitingArea || [];
   const visible = (waitingArea?.visible || []).slice(0, spots.length || 4);
   const overflow = waitingArea?.waiting || 0;
-  const isCheering = sequence?.type === 'big_spender' && sequence.phase === 'cheering';
+  const isCheering =
+    isBigSpenderCheering || (sequence?.type === 'big_spender' && sequence.phase === 'cheering');
+  const queueStart = world.anchors.queueStart || { x: 790, y: 1676 };
 
   if (spots.length === 0) return null;
 
@@ -51,32 +62,52 @@ function WaitingArea({ waitingArea, world, treatedEntryIds, sequence = null }) {
       ))}
 
       {/* Pelanggan yang sedang menunggu kursi */}
-      {visible.map((entry, idx) => {
-        const spot = spots[idx];
-        if (!spot) return null;
-        return (
-          <div
-            key={entry.id}
-            className="absolute transition-transform duration-300"
-            style={{
-              left: 0,
-              top: 0,
-              transform: `translate3d(${spot.x}px, ${spot.y}px, 0) translate(-50%, -100%)`,
-              zIndex: 25 + idx,
-            }}
-          >
-            <ChibiCustomer
-              entry={entry}
-              pose={isCheering ? 'cheer' : 'idle'}
-              width={82}
-              flip={false}
-              showOrderPill
-              showPaidBadge={false}
-              justTreated={Boolean(treatedEntryIds?.has(entry.id))}
-            />
-          </div>
-        );
-      })}
+      <AnimatePresence initial={false}>
+        {visible.map((entry, idx) => {
+          const spot = spots[idx];
+          if (!spot) return null;
+          return (
+            <motion.div
+              key={entry.id}
+              initial={{
+                x: queueStart.x - 90,
+                y: spot.y + 42,
+                opacity: 0,
+                scale: 0.88,
+              }}
+              animate={{
+                x: spot.x,
+                y: spot.y,
+                opacity: 1,
+                scale: 1,
+              }}
+              exit={{
+                x: spot.x,
+                y: spot.y - 84,
+                opacity: 0,
+                scale: 0.88,
+                transition: { duration: 0.32, ease: 'easeIn' },
+              }}
+              transition={{ type: 'spring', stiffness: 230, damping: 24 }}
+              className="absolute left-0 top-0 will-change-transform"
+              style={{ zIndex: 25 + idx }}
+            >
+              <div style={{ transform: 'translate(-50%, -100%)' }}>
+                <ChibiCustomer
+                  entry={entry}
+                  pose={isCheering ? 'cheer' : 'idle'}
+                  width={82}
+                  flip={false}
+                  showOrderPill
+                  showPaidBadge={Boolean(treatedEntryIds?.has(entry.id))}
+                  justTreated={Boolean(treatedEntryIds?.has(entry.id))}
+                  chatBubble={chatBubbles[entry.id] || null}
+                />
+              </div>
+            </motion.div>
+          );
+        })}
+      </AnimatePresence>
     </div>
   );
 }

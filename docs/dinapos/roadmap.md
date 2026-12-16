@@ -155,24 +155,24 @@ Aset dibuat dengan skill `ssi-asset-generator` (palet Dinapos hijau `#0E9347`, o
 
 #### A — Urutan dan Koneksi (Claude)
 
-- [ ] Big Spender: `sequence` (`walking`, `cheering`), jeda kasir, pengirim masuk ruang VVIP setelah urutan, `batch_treat` dengan data lengkap, bubar paksa.
-- [ ] Tur spotlight batch: `batch_tour` tiap interval, minimal sekali sebelum batch penuh bubar, tidak saat `sequence`. Override `tour_now`.
-- [ ] `batch_end` dengan `reason`, `menu_rotate`, `chat_bubble` (pengirim punya entri), `chat_walker` (tidak punya entri).
-- [ ] Komentar real TikTok untuk Dinapos lewat `tiktokService` yang sudah ada (angka menu dan `bungkus`). Log event dan `scripts/replay.js` mendukung Dinapos.
-- [ ] `scripts/loadtest.js` skenario Dinapos (komentar menu, gift beruntun, Big Spender berulang, like massal).
-- [ ] Draf teks TTS final Dinapos untuk disetujui pengguna.
-- [ ] Unit test: `sequence` termasuk refresh di tengah urutan, tur, `chat_bubble`, bubar karena Big Spender.
+- [x] Big Spender: `sequence` (`walking`, `cheering`), jeda kasir, pengirim masuk ruang VVIP setelah urutan, `batch_treat` dengan data lengkap, bubar paksa.
+- [x] Tur spotlight batch: `batch_tour` tiap interval, minimal sekali sebelum batch penuh bubar, tidak saat `sequence`. Override `tour_now`.
+- [x] `batch_end` dengan `reason`, `menu_rotate`, `chat_bubble` (pengirim punya entri), `chat_walker` (tidak punya entri).
+- [x] Komentar real TikTok untuk Dinapos lewat `tiktokService` yang sudah ada (angka menu dan `bungkus`). Log event dan `scripts/replay.js` mendukung Dinapos.
+- [x] `scripts/loadtest.js` skenario Dinapos (komentar menu, gift beruntun, Big Spender berulang, like massal).
+- [x] Draf teks TTS final Dinapos untuk disetujui pengguna.
+- [x] Unit test: `sequence` termasuk refresh di tengah urutan, tur, `chat_bubble`, bubar karena Big Spender.
 
 #### B — Animasi, Kamera, Audio (agy, Truck Cafe)
 
-- [ ] Animasi: antre, maju, bayar (tap/scan), takeaway serah terima dan pergi, jalan ke kursi, pramusaji mengantar, makan, bubar bersama, pramusaji membersihkan, salip.
-- [ ] Kamera: tur batch (geser dan zoom di dunia yang lebih luas, label nama dan pesanan, TTS rangkuman), menunggu Spotlight gift.
-- [ ] Animasi Big Spender: pengirim berjalan di depan antrean ke kasir, dialog, sorak, konfeti, penghuni bubar, pengirim masuk ruang VVIP. Aktor sementara dari `effect.user`.
-- [ ] `SpotlightOverlay` dipakai ulang untuk gift. Tip kasir (cha-ching).
-- [ ] Bubble komentar di avatar dan highlight berkala satu penonton duduk (TTS hanya yang di-highlight dan `speak: true`).
-- [ ] Animasi menggulir pada daftar menu saat `menu_rotate`.
-- [ ] SFX dan TTS Dinapos sesuai daftar di `aset.md`, dengan antrean dan batas seperti PARIS.
-- [ ] Mute dan `ttsEnabled` mengikuti state.
+- [x] Animasi: antre, maju, bayar (tap/scan), takeaway serah terima dan pergi, jalan ke kursi, pramusaji mengantar, makan, bubar bersama, pramusaji membersihkan, salip.
+- [x] Kamera: tur batch (geser dan zoom di dunia yang lebih luas, label nama dan pesanan, TTS rangkuman), menunggu Spotlight gift.
+- [x] Animasi Big Spender: pengirim berjalan di depan antrean ke kasir, dialog, sorak, konfeti, penghuni bubar, pengirim masuk ruang VVIP. Aktor sementara dari `effect.user`.
+- [x] `SpotlightOverlay` dipakai ulang untuk gift. Tip kasir (cha-ching).
+- [x] Bubble komentar di avatar dan highlight berkala satu penonton duduk (TTS hanya yang di-highlight dan `speak: true`).
+- [x] Animasi menggulir pada daftar menu saat `menu_rotate`.
+- [x] SFX dan TTS Dinapos sesuai daftar di `aset.md`, dengan antrean dan batas seperti PARIS.
+- [x] Mute dan `ttsEnabled` mengikuti state.
 
 #### Titik Sinkron 2
 

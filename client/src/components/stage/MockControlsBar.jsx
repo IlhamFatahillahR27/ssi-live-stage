@@ -315,6 +315,73 @@ export default function MockControlsBar({
         </div>
       </div>
 
+      {/* Uji Siklus, Kamera, Big Spender & Audio (Dinapos 2B) */}
+      {isDinapos && (
+        <div className="mb-2.5">
+          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Animasi, Kamera & Audio (2B)
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => controls.runDinaposDineInCycle?.()}
+              className="rounded-md bg-emerald-700 px-2 py-1.5 font-bold text-white hover:bg-emerald-600"
+            >
+              ▶ Siklus Dine-In
+            </button>
+            <button
+              type="button"
+              onClick={() => controls.runDinaposTakeawayCycle?.()}
+              className="rounded-md bg-amber-600 px-2 py-1.5 font-bold text-white hover:bg-amber-500"
+            >
+              🛍 Siklus Bungkus
+            </button>
+            <button
+              type="button"
+              onClick={() => controls.triggerDinaposBatchTour?.()}
+              className="rounded-md bg-sky-700 px-2 py-1.5 font-bold text-white hover:bg-sky-600"
+            >
+              🎥 Tur Batch
+            </button>
+            <button
+              type="button"
+              onClick={() => controls.triggerDinaposOvertake?.()}
+              className="rounded-md bg-orange-600 px-2 py-1.5 font-bold text-white hover:bg-orange-500"
+            >
+              ⚡ Salip + Tip
+            </button>
+            <button
+              type="button"
+              onClick={() => controls.triggerBigSpender?.()}
+              className="rounded-md bg-gradient-to-r from-amber-500 to-emerald-600 px-2 py-1.5 font-black text-slate-950 hover:opacity-90"
+            >
+              🎉 Big Spender
+            </button>
+            <button
+              type="button"
+              onClick={() => controls.triggerDinaposChatBubble?.()}
+              className="rounded-md bg-teal-700 px-2 py-1.5 font-bold text-white hover:bg-teal-600"
+            >
+              💬 Bubble Duduk
+            </button>
+            <button
+              type="button"
+              onClick={() => controls.runVvipCycle?.()}
+              className="rounded-md bg-amber-500/25 px-2 py-1.5 font-bold text-[#FAF50A] hover:bg-amber-500/35"
+            >
+              ★ Siklus VVIP
+            </button>
+            <button
+              type="button"
+              onClick={() => controls.triggerSpotlightQueue?.()}
+              className="rounded-md bg-indigo-700/85 px-2 py-1.5 font-bold text-white hover:bg-indigo-600"
+            >
+              Antre 3 Spotlight
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Uji Siklus & Efek (PARIS) */}
       {isParis && (
         <div className="mb-2.5">

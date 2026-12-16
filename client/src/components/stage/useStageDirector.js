@@ -4,6 +4,7 @@ import { resolveServiceMs } from '@shared/products.js';
 import {
   audioManager,
   getManlessPaymentMethod,
+  TTS_PRIORITY,
 } from '../../utils/audioManager.js';
 import { resolveFlow, resolveProduct, resolveThemeId } from './useProduct.js';
 
@@ -23,6 +24,13 @@ const MAX_DELAYED_TTS_TIMERS = 6;
 const MAX_SIDEWALK_WALKERS = 4;
 const MAX_HIGHLIGHT_QUEUE = 6;
 const SIDEWALK_ADD_COOLDOWN_MS = 450;
+const OVERTAKE_PULSE_MS = 1750;
+const COUNTER_TIP_BURST_MS = 1650;
+const CHAT_BUBBLE_DURATION_MS = 5600;
+const MAX_CHAT_BUBBLES = 16;
+const SEATED_HIGHLIGHT_MS = 4600;
+const SEATED_HIGHLIGHT_GAP_MS = 1200;
+const MAX_SEATED_HIGHLIGHT_QUEUE = 6;
 
 const MAX_VISIBLE_TOASTS = 3;
 const MAX_PENDING_TOASTS = 12;
@@ -56,6 +64,14 @@ export function useStageDirector({ stageState, enabled = true }) {
   const [primaryWalker, setPrimaryWalker] = useState(null);
   const [backgroundWalkers, setBackgroundWalkers] = useState([]);
   const [sidewalkWalkers, setSidewalkWalkers] = useState([]);
+  // Dinapos Tahap 2B transient states
+  const [overtakePulse, setOvertakePulse] = useState(null);
+  const [counterTipBurst, setCounterTipBurst] = useState(null);
+  const [bigSpenderSeq, setBigSpenderSeq] = useState(null);
+  const [activeBatchTour, setActiveBatchTour] = useState(null);
+  const [menuRotateSignal, setMenuRotateSignal] = useState(0);
+  const [chatBubbles, setChatBubbles] = useState({});
+  const [highlightedSeatedBubble, setHighlightedSeatedBubble] = useState(null);
 
   const stageStateRef = useRef(stageState);
   stageStateRef.current = stageState;
@@ -85,16 +101,42 @@ export function useStageDirector({ stageState, enabled = true }) {
   const lastShareTtsAtRef = useRef(0);
   const lastConfettiAtRef = useRef(0);
   const lastSidewalkAddAtRef = useRef(0);
+  const lastBatchBellAtRef = useRef(0);
 
-  // Referensi snapshot sebelumnya untuk mendeteksi transisi phase & palang.
+  // Refs khusus Dinapos Tahap 2B (tur kamera, Big Spender, salip, chat bubble + highlight duduk)
+  const overtakeTimerRef = useRef(null);
+  const counterTipTimerRef = useRef(null);
+  const bigSpenderSeqRef = useRef(null);
+  const bigSpenderDialogTimerRef = useRef(null);
+  const bigSpenderCleanupTimerRef = useRef(null);
+  const bigSpenderDialogSpokenRef = useRef(false);
+  const activeBatchTourRef = useRef(null);
+  const pendingBatchTourRef = useRef(null);
+  const batchTourSafetyTimerRef = useRef(null);
+  const batchTourResumeTimerRef = useRef(null);
+  const chatBubblesRef = useRef(new Map());
+  const chatBubbleTimersRef = useRef(new Map());
+  const seatedHighlightQueueRef = useRef([]);
+  const activeSeatedHighlightRef = useRef(null);
+  const seatedHighlightTimerRef = useRef(null);
+  const seatedHighlightGapTimerRef = useRef(null);
+  const lastSpotlightTtsTimerRef = useRef(null);
+
+  // Referensi snapshot sebelumnya untuk mendeteksi transisi phase & palang (PARIS & Dinapos).
   const prevStateRef = useRef({
     initialized: false,
+    productId: null,
     regularFrontId: null,
     regularFrontPhase: null,
+    regularFrontPaid: false,
     regularBarrierOpen: false,
     vvipFrontId: null,
     vvipFrontPhase: null,
     vvipBarrierOpen: false,
+    dinaposSeats: new Map(),
+    dinaposVvip: new Map(),
+    dinaposBatchPhase: null,
+    sequencePhase: null,
   });
 
   // Sinkronisasi mute dari state:update (roadmap Tahap 2B).
@@ -189,6 +231,49 @@ export function useStageDirector({ stageState, enabled = true }) {
     treatedTimersRef.current.clear();
     delayedTtsTimersRef.current.forEach((timer) => clearTimeout(timer));
     delayedTtsTimersRef.current.clear();
+    lastSpotlightTtsTimerRef.current = null;
+    // Bersihkan timer Dinapos Tahap 2B
+    if (overtakeTimerRef.current) {
+      clearTimeout(overtakeTimerRef.current);
+      overtakeTimerRef.current = null;
+    }
+    if (counterTipTimerRef.current) {
+      clearTimeout(counterTipTimerRef.current);
+      counterTipTimerRef.current = null;
+    }
+    if (bigSpenderDialogTimerRef.current) {
+      clearTimeout(bigSpenderDialogTimerRef.current);
+      bigSpenderDialogTimerRef.current = null;
+    }
+    if (bigSpenderCleanupTimerRef.current) {
+      clearTimeout(bigSpenderCleanupTimerRef.current);
+      bigSpenderCleanupTimerRef.current = null;
+    }
+    if (batchTourSafetyTimerRef.current) {
+      clearTimeout(batchTourSafetyTimerRef.current);
+      batchTourSafetyTimerRef.current = null;
+    }
+    if (batchTourResumeTimerRef.current) {
+      clearTimeout(batchTourResumeTimerRef.current);
+      batchTourResumeTimerRef.current = null;
+    }
+    if (seatedHighlightTimerRef.current) {
+      clearTimeout(seatedHighlightTimerRef.current);
+      seatedHighlightTimerRef.current = null;
+    }
+    if (seatedHighlightGapTimerRef.current) {
+      clearTimeout(seatedHighlightGapTimerRef.current);
+      seatedHighlightGapTimerRef.current = null;
+    }
+    chatBubbleTimersRef.current.forEach((timer) => clearTimeout(timer));
+    chatBubbleTimersRef.current.clear();
+    chatBubblesRef.current.clear();
+    seatedHighlightQueueRef.current = [];
+    activeSeatedHighlightRef.current = null;
+    bigSpenderSeqRef.current = null;
+    bigSpenderDialogSpokenRef.current = false;
+    activeBatchTourRef.current = null;
+    pendingBatchTourRef.current = null;
   }, []);
 
   /**
@@ -199,12 +284,18 @@ export function useStageDirector({ stageState, enabled = true }) {
     clearAllTimersAndQueues();
     prevStateRef.current = {
       initialized: false,
+      productId: null,
       regularFrontId: null,
       regularFrontPhase: null,
+      regularFrontPaid: false,
       regularBarrierOpen: false,
       vvipFrontId: null,
       vvipFrontPhase: null,
       vvipBarrierOpen: false,
+      dinaposSeats: new Map(),
+      dinaposVvip: new Map(),
+      dinaposBatchPhase: null,
+      sequencePhase: null,
     };
     setActiveSpotlight(null);
     setSpotlightPendingCount(0);
@@ -217,6 +308,12 @@ export function useStageDirector({ stageState, enabled = true }) {
     setPrimaryWalker(null);
     setBackgroundWalkers([]);
     setSidewalkWalkers([]);
+    setOvertakePulse(null);
+    setCounterTipBurst(null);
+    setBigSpenderSeq(null);
+    setActiveBatchTour(null);
+    setChatBubbles({});
+    setHighlightedSeatedBubble(null);
     audioManager.resetTransient();
   }, [clearAllTimersAndQueues]);
 
@@ -229,8 +326,87 @@ export function useStageDirector({ stageState, enabled = true }) {
     };
   }, [enabled, clearAllTimersAndQueues]);
 
-  // Deteksi transisi state kendaraan & palang parkir agar suara hanya muncul saat event berlangsung
-  // dan langsung berhenti halus begitu phase selesai (tidak menumpuk atau menggantung).
+  // Helper memetakan entri duduk / VVIP Dinapos untuk deteksi transisi state -> SFX.
+  const buildEntrySnapshotMap = (entries) => {
+    const map = new Map();
+    if (!Array.isArray(entries)) return map;
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i]?.entry !== undefined ? entries[i].entry : entries[i];
+      if (!entry?.id) continue;
+      map.set(entry.id, { phase: entry.phase, served: Boolean(entry.served) });
+    }
+    return map;
+  };
+
+  const cancelBatchTour = useCallback(() => {
+    pendingBatchTourRef.current = null;
+    if (batchTourSafetyTimerRef.current) {
+      clearTimeout(batchTourSafetyTimerRef.current);
+      batchTourSafetyTimerRef.current = null;
+    }
+    if (batchTourResumeTimerRef.current) {
+      clearTimeout(batchTourResumeTimerRef.current);
+      batchTourResumeTimerRef.current = null;
+    }
+    if (activeBatchTourRef.current) {
+      activeBatchTourRef.current = null;
+      setActiveBatchTour(null);
+    }
+  }, []);
+
+  const completeBatchTour = useCallback((tourId) => {
+    if (tourId && activeBatchTourRef.current?.id !== tourId) return;
+    if (batchTourSafetyTimerRef.current) {
+      clearTimeout(batchTourSafetyTimerRef.current);
+      batchTourSafetyTimerRef.current = null;
+    }
+    activeBatchTourRef.current = null;
+    setActiveBatchTour(null);
+  }, []);
+
+  const startBatchTour = useCallback((effect) => {
+    const curState = stageStateRef.current;
+    if (!effect?.data) return;
+    if (curState?.sequence?.type === 'big_spender') return;
+    const batchPhase = curState?.dining?.batch?.phase;
+    if (batchPhase === 'dispersing' || batchPhase === 'cleaning') return;
+
+    const entryIds = Array.isArray(effect.data.entryIds) ? effect.data.entryIds : [];
+    if (entryIds.length === 0) return;
+
+    const stopMs = Math.max(500, Number(effect.data.stopMs) || 1000);
+    const tourItem = {
+      id: `tour-${idCounterRef.current++}`,
+      entryIds,
+      summary: String(effect.data.summary || '').trim(),
+      stopMs,
+      startedAt: Date.now(),
+    };
+
+    activeBatchTourRef.current = tourItem;
+    setActiveBatchTour(tourItem);
+
+    audioManager.playSfx('cameraTour', { channel: 'dinapos-camera' });
+    audioManager.speakEffect(effect);
+
+    if (batchTourSafetyTimerRef.current) clearTimeout(batchTourSafetyTimerRef.current);
+    const safetyMs = Math.max(6000, Math.min(25000, (entryIds.length + 2) * stopMs + 3500));
+    batchTourSafetyTimerRef.current = setTimeout(() => {
+      batchTourSafetyTimerRef.current = null;
+      if (activeBatchTourRef.current?.id === tourItem.id) {
+        activeBatchTourRef.current = null;
+        setActiveBatchTour(null);
+      }
+    }, safetyMs);
+  }, []);
+
+  const startBatchTourRef = useRef(startBatchTour);
+  startBatchTourRef.current = startBatchTour;
+
+  const triggerBigSpenderCheerRef = useRef(null);
+
+  // Deteksi transisi state kendaraan & palang parkir (PARIS) serta kasir/kursi/pramusaji (Dinapos)
+  // agar suara hanya muncul saat event berlangsung dan berhenti halus begitu phase selesai.
   useEffect(() => {
     if (!enabled || !stageState) return;
 
@@ -238,6 +414,7 @@ export function useStageDirector({ stageState, enabled = true }) {
     const themeId = resolveThemeId(stageState, product);
     const flow = resolveFlow(stageState, product, themeId);
     const isParisLane = product.id === PRODUCT_IDS.PARIS && flow === FLOWS.LANE;
+    const isDinaposDineIn = product.id === PRODUCT_IDS.DINAPOS && flow === FLOWS.DINEIN;
 
     const regularFront = stageState.lanes?.regular?.visible?.[0] || null;
     const vvipFront = stageState.lanes?.vvip?.visible?.[0] || null;
@@ -252,13 +429,19 @@ export function useStageDirector({ stageState, enabled = true }) {
       at_gate: Math.round((resolveServiceMs(product, setupForTiming, 'at_gate') || 1500) * feverMult),
       paying: Math.round((resolveServiceMs(product, setupForTiming, 'paying') || 1500) * feverMult),
       exiting: Math.round((resolveServiceMs(product, setupForTiming, 'exiting') || 1000) * feverMult),
+      clean: Math.round((resolveServiceMs(product, setupForTiming, 'clean') || 4000) * feverMult),
     };
+
+    const nextSeatsMap = isDinaposDineIn ? buildEntrySnapshotMap(stageState.dining?.seats) : new Map();
+    const nextVvipMap = isDinaposDineIn ? buildEntrySnapshotMap(stageState.lanes?.vvip?.visible) : new Map();
+    const nextBatchPhase = isDinaposDineIn ? (stageState.dining?.batch?.phase || null) : null;
+    const nextSequencePhase = stageState.sequence?.type === 'big_spender' ? stageState.sequence.phase : null;
 
     const prev = prevStateRef.current;
 
-    // Abaikan snapshot pertama (initial connect / refresh / reconnect) agar tidak bunyi mendadak,
-    // tetapi tetap sinkronkan ulang status audio (mute, TTS, produk, tema, loop fever) dengan state server.
-    if (!prev.initialized) {
+    // Abaikan snapshot pertama (initial connect / refresh / reconnect) atau saat berganti produk
+    // agar tidak bunyi mendadak, tetapi tetap sinkronkan ulang status audio dengan state server.
+    if (!prev.initialized || prev.productId !== product.id) {
       audioManager.setMuted(Boolean(stageState.muted));
       audioManager.setTtsEnabled(stageState.ttsEnabled !== false);
       audioManager.setProduct(product);
@@ -266,12 +449,165 @@ export function useStageDirector({ stageState, enabled = true }) {
       audioManager.setFeverActive(Boolean(stageState.fever?.active));
       prevStateRef.current = {
         initialized: true,
+        productId: product.id,
         regularFrontId: regularFront?.id || null,
         regularFrontPhase: regularFront?.phase || null,
+        regularFrontPaid: Boolean(regularFront?.paid),
         regularBarrierOpen,
         vvipFrontId: vvipFront?.id || null,
         vvipFrontPhase: vvipFront?.phase || null,
         vvipBarrierOpen,
+        dinaposSeats: nextSeatsMap,
+        dinaposVvip: nextVvipMap,
+        dinaposBatchPhase: nextBatchPhase,
+        sequencePhase: nextSequencePhase,
+      };
+      return;
+    }
+
+    // --- Transisi Dinapos Dine-in (Truck Cafe / Restoran) ---
+    if (isDinaposDineIn) {
+      // 1. Kasir: terima pesanan (`at_gate`), tap/scan bayar (`paying`), lunas, serah terima takeaway (`handover`).
+      const enteredAtCounter =
+        regularFront &&
+        regularFront.phase === PHASES.AT_GATE &&
+        (prev.regularFrontId !== regularFront.id || prev.regularFrontPhase !== PHASES.AT_GATE);
+      if (enteredAtCounter) {
+        audioManager.playSfx('orderBell', { channel: 'dinapos-cashier' });
+      }
+
+      const wasPaying = prev.regularFrontPhase === PHASES.PAYING;
+      const isPaying = regularFront?.phase === PHASES.PAYING && !regularFront.paid;
+      const enteredPaying =
+        isPaying &&
+        (prev.regularFrontId !== regularFront.id || prev.regularFrontPhase !== PHASES.PAYING);
+
+      if (enteredPaying) {
+        audioManager.playSfx('scan', {
+          channel: 'dinapos-pay',
+          maxDurationMs: Math.max(300, Math.min(serviceTiming.paying - 80, 1100)),
+        });
+      } else if (wasPaying && !isPaying) {
+        audioManager.stopChannel('dinapos-pay', 90);
+        if (!prev.regularFrontPaid) {
+          audioManager.playSfx('payDone', { channel: 'dinapos-pay-done' });
+        }
+      }
+
+      const enteredHandover =
+        regularFront &&
+        regularFront.phase === PHASES.HANDOVER &&
+        (prev.regularFrontId !== regularFront.id || prev.regularFrontPhase !== PHASES.HANDOVER);
+      if (enteredHandover) {
+        audioManager.playSfx('bagHandover', { channel: 'dinapos-handover' });
+      }
+
+      // 2. Kursi makan: duduk (`to_seat` -> `seated`) dan disajikan pramusaji (`served: false -> true`).
+      let anyJustSeated = false;
+      let anyJustServed = false;
+      nextSeatsMap.forEach((cur, entryId) => {
+        const old = prev.dinaposSeats.get(entryId);
+        if (cur.phase === PHASES.SEATED && old && old.phase === PHASES.TO_SEAT) {
+          anyJustSeated = true;
+        }
+        if (cur.served && (!old || !old.served)) {
+          anyJustServed = true;
+        }
+      });
+      if (anyJustSeated) {
+        audioManager.playSfx('chairMove', { channel: 'dinapos-chair' });
+      }
+      if (anyJustServed) {
+        audioManager.playSfx('plateServe', { channel: 'dinapos-serve' });
+      }
+
+      // 3. Ruang VVIP: sajian pelayan VVIP.
+      let anyVvipServed = false;
+      nextVvipMap.forEach((cur, entryId) => {
+        const old = prev.dinaposVvip.get(entryId);
+        if (cur.served && old && !old.served) {
+          anyVvipServed = true;
+        }
+      });
+      if (anyVvipServed) {
+        audioManager.playSfx('plateServe', { channel: 'dinapos-vvip' });
+      }
+
+      // 4. Fase batch: makan (`eating`), bubar (`dispersing`), bersihkan meja (`cleaning`).
+      if (nextBatchPhase !== prev.dinaposBatchPhase) {
+        if (nextBatchPhase === 'eating') {
+          audioManager.playSfx('eating', {
+            channel: 'dinapos-eating',
+            volume: 0.14,
+            maxDurationMs: 3200,
+          });
+        } else if (nextBatchPhase === 'dispersing') {
+          cancelBatchTour();
+          if (Date.now() - lastBatchBellAtRef.current > 1200) {
+            lastBatchBellAtRef.current = Date.now();
+            audioManager.playSfx('batchBell', { channel: 'dinapos-batch-bell' });
+            audioManager.playSfx('chairMove', { channel: 'dinapos-chair' });
+          }
+        } else if (nextBatchPhase === 'cleaning') {
+          cancelBatchTour();
+          audioManager.playSfx('cleanTable', {
+            channel: 'dinapos-clean',
+            maxDurationMs: Math.max(900, Math.min(serviceTiming.clean - 120, 2600)),
+          });
+        }
+      }
+
+      // 5. Urutan Big Spender (`sequence`): batalkan tur, picu sorak di `cheering`, dan bersihkan aktor saat selesai.
+      if (nextSequencePhase) {
+        cancelBatchTour();
+      }
+      if (nextSequencePhase === 'cheering' && prev.sequencePhase !== 'cheering') {
+        triggerBigSpenderCheerRef.current?.();
+      } else if (prev.sequencePhase && !nextSequencePhase) {
+        if (bigSpenderDialogTimerRef.current) {
+          clearTimeout(bigSpenderDialogTimerRef.current);
+          bigSpenderDialogTimerRef.current = null;
+        }
+        if (bigSpenderCleanupTimerRef.current) {
+          clearTimeout(bigSpenderCleanupTimerRef.current);
+          bigSpenderCleanupTimerRef.current = null;
+        }
+        bigSpenderSeqRef.current = null;
+        bigSpenderDialogSpokenRef.current = false;
+        setBigSpenderSeq(null);
+      }
+
+      // Jika entri yang sedang di-highlight sudah tidak duduk atau batch bubar, turunkan highlight.
+      if (activeSeatedHighlightRef.current) {
+        const hlId = activeSeatedHighlightRef.current.entryId;
+        const stillSeated =
+          nextBatchPhase !== 'dispersing' &&
+          nextBatchPhase !== 'cleaning' &&
+          nextSeatsMap.get(hlId)?.phase === PHASES.SEATED;
+        if (!stillSeated) {
+          if (seatedHighlightTimerRef.current) {
+            clearTimeout(seatedHighlightTimerRef.current);
+            seatedHighlightTimerRef.current = null;
+          }
+          activeSeatedHighlightRef.current = null;
+          setHighlightedSeatedBubble(null);
+        }
+      }
+
+      prevStateRef.current = {
+        initialized: true,
+        productId: product.id,
+        regularFrontId: regularFront?.id || null,
+        regularFrontPhase: regularFront?.phase || null,
+        regularFrontPaid: Boolean(regularFront?.paid),
+        regularBarrierOpen: false,
+        vvipFrontId: vvipFront?.id || null,
+        vvipFrontPhase: vvipFront?.phase || null,
+        vvipBarrierOpen: false,
+        dinaposSeats: nextSeatsMap,
+        dinaposVvip: nextVvipMap,
+        dinaposBatchPhase: nextBatchPhase,
+        sequencePhase: nextSequencePhase,
       };
       return;
     }
@@ -280,12 +616,18 @@ export function useStageDirector({ stageState, enabled = true }) {
     if (!isParisLane) {
       prevStateRef.current = {
         initialized: true,
+        productId: product.id,
         regularFrontId: regularFront?.id || null,
         regularFrontPhase: regularFront?.phase || null,
+        regularFrontPaid: Boolean(regularFront?.paid),
         regularBarrierOpen: false,
         vvipFrontId: vvipFront?.id || null,
         vvipFrontPhase: vvipFront?.phase || null,
         vvipBarrierOpen: false,
+        dinaposSeats: nextSeatsMap,
+        dinaposVvip: nextVvipMap,
+        dinaposBatchPhase: nextBatchPhase,
+        sequencePhase: nextSequencePhase,
       };
       return;
     }
@@ -363,14 +705,20 @@ export function useStageDirector({ stageState, enabled = true }) {
 
     prevStateRef.current = {
       initialized: true,
+      productId: product.id,
       regularFrontId: regularFront?.id || null,
       regularFrontPhase: regularFront?.phase || null,
+      regularFrontPaid: Boolean(regularFront?.paid),
       regularBarrierOpen,
       vvipFrontId: vvipFront?.id || null,
       vvipFrontPhase: vvipFront?.phase || null,
       vvipBarrierOpen,
+      dinaposSeats: nextSeatsMap,
+      dinaposVvip: nextVvipMap,
+      dinaposBatchPhase: nextBatchPhase,
+      sequencePhase: nextSequencePhase,
     };
-  }, [enabled, stageState]);
+  }, [enabled, stageState, cancelBatchTour]);
 
   const showNextSpotlight = useCallback(() => {
     if (activeSpotlightRef.current) return;
@@ -404,6 +752,20 @@ export function useStageDirector({ stageState, enabled = true }) {
         }, SPOTLIGHT_GAP_MS);
       } else {
         setSpotlightPendingCount(0);
+        // Jika ada tur batch menunggu Spotlight gift selesai, jalankan sekarang.
+        if (pendingBatchTourRef.current) {
+          const pendingTour = pendingBatchTourRef.current;
+          pendingBatchTourRef.current = null;
+          if (batchTourResumeTimerRef.current) clearTimeout(batchTourResumeTimerRef.current);
+          batchTourResumeTimerRef.current = setTimeout(() => {
+            batchTourResumeTimerRef.current = null;
+            if (!activeSpotlightRef.current && spotlightQueueRef.current.length === 0) {
+              startBatchTourRef.current?.(pendingTour);
+            } else {
+              pendingBatchTourRef.current = pendingTour;
+            }
+          }, 260);
+        }
       }
     }, effectiveDuration);
   }, []);
@@ -939,6 +1301,286 @@ export function useStageDirector({ stageState, enabled = true }) {
     [addBackgroundWalker, addSidewalkWalker, showHighlightWalker],
   );
 
+  // ==================== Dinapos Tahap 2B: Chat Bubble + Highlight Penonton Duduk ====================
+  const syncChatBubblesState = useCallback(() => {
+    const obj = {};
+    chatBubblesRef.current.forEach((val, key) => {
+      obj[key] = val;
+    });
+    setChatBubbles(obj);
+  }, []);
+
+  const isEntrySeatedNow = useCallback((entryId) => {
+    if (!entryId) return false;
+    const seats = stageStateRef.current?.dining?.seats || [];
+    const batchPhase = stageStateRef.current?.dining?.batch?.phase;
+    if (batchPhase === 'dispersing' || batchPhase === 'cleaning') return false;
+    return seats.some(
+      (s) => s.state === 'occupied' && s.entry?.id === entryId && s.entry.phase === PHASES.SEATED,
+    );
+  }, []);
+
+  const promoteNextSeatedHighlightRef = useRef(null);
+
+  const promoteNextSeatedHighlight = useCallback(() => {
+    if (activeSeatedHighlightRef.current || seatedHighlightGapTimerRef.current) return;
+
+    while (seatedHighlightQueueRef.current.length > 0) {
+      const candidate = seatedHighlightQueueRef.current.shift();
+      if (!isEntrySeatedNow(candidate.entryId)) continue;
+
+      const curState = stageStateRef.current;
+      // TTS hanya untuk penonton duduk yang sedang di-highlight DAN `speak: true` + toggle aktif.
+      const canSpeak =
+        Boolean(candidate.speak) &&
+        curState?.ttsEnabled !== false &&
+        Boolean(curState?.chatTtsEnabled);
+
+      if (canSpeak) {
+        audioManager.speakEffect({
+          type: EFFECTS.CHAT_BUBBLE,
+          user: { username: candidate.username, avatarUrl: candidate.avatarUrl },
+          data: { entryId: candidate.entryId, text: candidate.text, speak: true },
+        });
+      }
+
+      const hl = {
+        id: `shl-${idCounterRef.current++}`,
+        entryId: candidate.entryId,
+        username: candidate.username,
+        avatarUrl: candidate.avatarUrl,
+        text: candidate.text,
+        spoken: canSpeak,
+      };
+      activeSeatedHighlightRef.current = hl;
+      setHighlightedSeatedBubble(hl);
+
+      if (seatedHighlightTimerRef.current) clearTimeout(seatedHighlightTimerRef.current);
+      seatedHighlightTimerRef.current = setTimeout(() => {
+        seatedHighlightTimerRef.current = null;
+        if (activeSeatedHighlightRef.current?.id !== hl.id) return;
+        activeSeatedHighlightRef.current = null;
+        setHighlightedSeatedBubble(null);
+
+        if (seatedHighlightQueueRef.current.length > 0) {
+          seatedHighlightGapTimerRef.current = setTimeout(() => {
+            seatedHighlightGapTimerRef.current = null;
+            promoteNextSeatedHighlightRef.current?.();
+          }, SEATED_HIGHLIGHT_GAP_MS);
+        }
+      }, SEATED_HIGHLIGHT_MS);
+      return;
+    }
+  }, [isEntrySeatedNow]);
+  promoteNextSeatedHighlightRef.current = promoteNextSeatedHighlight;
+
+  const triggerChatBubble = useCallback(
+    (effect) => {
+      const entryId = effect.data?.entryId;
+      const rawText = String(effect.data?.text || '').trim();
+      if (!entryId || !rawText) return;
+
+      const product = resolveProduct(stageStateRef.current);
+      const maxLen = product.rules?.chatWalker?.maxLength || 45;
+      const text = rawText.length > maxLen ? `${rawText.slice(0, maxLen - 1)}…` : rawText;
+      const username = effect.user?.username || 'Penonton';
+      const avatarUrl = effect.user?.avatarUrl || '';
+      const speak = Boolean(effect.data?.speak);
+
+      const existingTimer = chatBubbleTimersRef.current.get(entryId);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+        chatBubbleTimersRef.current.delete(entryId);
+      } else if (chatBubblesRef.current.size >= MAX_CHAT_BUBBLES) {
+        const oldestKey = chatBubblesRef.current.keys().next().value;
+        if (oldestKey !== undefined) {
+          const oldestTimer = chatBubbleTimersRef.current.get(oldestKey);
+          if (oldestTimer) clearTimeout(oldestTimer);
+          chatBubbleTimersRef.current.delete(oldestKey);
+          chatBubblesRef.current.delete(oldestKey);
+        }
+      }
+
+      const bubble = {
+        id: `cb-${idCounterRef.current++}`,
+        entryId,
+        username,
+        avatarUrl,
+        text,
+        speak,
+        createdAt: Date.now(),
+      };
+      chatBubblesRef.current.set(entryId, bubble);
+      syncChatBubblesState();
+
+      const timer = setTimeout(() => {
+        chatBubbleTimersRef.current.delete(entryId);
+        if (chatBubblesRef.current.get(entryId)?.id === bubble.id) {
+          chatBubblesRef.current.delete(entryId);
+          syncChatBubblesState();
+        }
+      }, CHAT_BUBBLE_DURATION_MS);
+      chatBubbleTimersRef.current.set(entryId, timer);
+
+      // Penonton yang sedang duduk berhak masuk antrean highlight berkala (+ TTS jika speak: true).
+      if (isEntrySeatedNow(entryId)) {
+        const existingIdx = seatedHighlightQueueRef.current.findIndex((q) => q.entryId === entryId);
+        const candidate = { entryId, username, avatarUrl, text, speak };
+        if (existingIdx !== -1) {
+          seatedHighlightQueueRef.current[existingIdx] = candidate;
+        } else {
+          if (seatedHighlightQueueRef.current.length >= MAX_SEATED_HIGHLIGHT_QUEUE) {
+            seatedHighlightQueueRef.current.shift();
+          }
+          seatedHighlightQueueRef.current.push(candidate);
+        }
+        promoteNextSeatedHighlight();
+      }
+    },
+    [isEntrySeatedNow, promoteNextSeatedHighlight, syncChatBubblesState],
+  );
+
+  // ==================== Dinapos Tahap 2B: Salip, Tip Kasir, Big Spender ====================
+  const triggerOvertakePulse = useCallback((effect) => {
+    const entryId = effect.data?.entryId;
+    const positions = Number(effect.data?.positions) || 0;
+    if (!entryId || positions <= 0) return;
+
+    audioManager.playSfx('overtake', { channel: 'dinapos-overtake' });
+    setOvertakePulse({
+      id: `ov-${idCounterRef.current++}`,
+      entryId,
+      positions,
+      username: effect.user?.username || 'Pelanggan',
+    });
+    if (overtakeTimerRef.current) clearTimeout(overtakeTimerRef.current);
+    overtakeTimerRef.current = setTimeout(() => {
+      overtakeTimerRef.current = null;
+      setOvertakePulse(null);
+    }, OVERTAKE_PULSE_MS);
+  }, []);
+
+  const triggerCounterTipBurst = useCallback((effect) => {
+    const coins = Number(effect.data?.coins) || 1;
+    setCounterTipBurst({
+      id: `ctip-${idCounterRef.current++}`,
+      coins,
+      username: effect.user?.username || 'Penonton',
+    });
+    if (counterTipTimerRef.current) clearTimeout(counterTipTimerRef.current);
+    counterTipTimerRef.current = setTimeout(() => {
+      counterTipTimerRef.current = null;
+      setCounterTipBurst(null);
+    }, COUNTER_TIP_BURST_MS);
+  }, []);
+
+  const triggerBigSpenderCheer = useCallback(() => {
+    const seqData = bigSpenderSeqRef.current;
+    const product = resolveProduct(stageStateRef.current);
+    const dialog =
+      seqData?.dialog ||
+      product?.rules?.bigSpender?.dialog ||
+      'Semuanya aku traktir hari ini';
+
+    if (!bigSpenderDialogSpokenRef.current) {
+      bigSpenderDialogSpokenRef.current = true;
+      audioManager.speak(dialog, TTS_PRIORITY.VVIP);
+    }
+
+    audioManager.playSfx('bigSpender', { channel: 'gift' });
+    lastGiftSfxAtRef.current = Date.now();
+    fireConfetti();
+
+    if (seqData) {
+      const allIds = [...(seqData.entryIds || []), ...(seqData.seatedEntryIds || [])];
+      if (allIds.length > 0) {
+        highlightTreatedEntries(allIds);
+      }
+    }
+  }, [fireConfetti, highlightTreatedEntries]);
+  triggerBigSpenderCheerRef.current = triggerBigSpenderCheer;
+
+  const startDinaposBigSpender = useCallback(
+    (effect) => {
+      const product = resolveProduct(stageStateRef.current);
+      const entryIds = Array.isArray(effect.data?.entryIds) ? effect.data.entryIds : [];
+      const seatedEntryIds = Array.isArray(effect.data?.seatedEntryIds)
+        ? effect.data.seatedEntryIds
+        : [];
+      const dialog =
+        String(effect.data?.dialog || '').trim() ||
+        product?.rules?.bigSpender?.dialog ||
+        'Semuanya aku traktir hari ini';
+      const walkMs = Math.max(1500, Number(effect.data?.walkMs) || product?.rules?.bigSpender?.walkMs || 5000);
+      const cheerMs = Math.max(1500, Number(effect.data?.cheerMs) || product?.rules?.bigSpender?.cheerMs || 3000);
+
+      // Batalkan tur kamera jika sedang/akan berjalan (spec.md 5.4).
+      cancelBatchTour();
+
+      // Batalkan TTS spotlight VVIP standar yang baru dijadwalkan di t0 agar tidak tumpang tindih
+      // dengan pengumuman Big Spender & dialog "Semuanya aku traktir hari ini".
+      if (lastSpotlightTtsTimerRef.current) {
+        clearTimeout(lastSpotlightTtsTimerRef.current);
+        delayedTtsTimersRef.current.delete(lastSpotlightTtsTimerRef.current);
+        lastSpotlightTtsTimerRef.current = null;
+      }
+
+      const seqObj = {
+        id: `bs-${idCounterRef.current++}`,
+        user: {
+          username: effect.user?.username || 'Sultan',
+          avatarUrl: effect.user?.avatarUrl || '',
+        },
+        dialog,
+        entryIds,
+        seatedEntryIds,
+        walkMs,
+        cheerMs,
+        startedAt: Date.now(),
+      };
+      bigSpenderSeqRef.current = seqObj;
+      bigSpenderDialogSpokenRef.current = false;
+      setBigSpenderSeq(seqObj);
+
+      // Bacakan pengumuman Big Spender saat aktor mulai berjalan di depan antrean.
+      audioManager.speakEffect(effect);
+      triggerTreatBanner(
+        {
+          ...effect,
+          data: { ...effect.data, entryIds: [...entryIds, ...seatedEntryIds] },
+        },
+        true,
+      );
+
+      // Jadwalkan dialog "Semuanya aku traktir hari ini" tepat saat mendekati kasir (sebelum/saat cheering).
+      if (bigSpenderDialogTimerRef.current) clearTimeout(bigSpenderDialogTimerRef.current);
+      bigSpenderDialogTimerRef.current = setTimeout(() => {
+        bigSpenderDialogTimerRef.current = null;
+        if (bigSpenderSeqRef.current?.id !== seqObj.id) return;
+        if (!bigSpenderDialogSpokenRef.current) {
+          bigSpenderDialogSpokenRef.current = true;
+          audioManager.speak(dialog, TTS_PRIORITY.VVIP);
+        }
+        // Jika stage menjalankan effect standalone tanpa state.sequence (uji tombol effect), tetap picu sorak.
+        if (!stageStateRef.current?.sequence) {
+          triggerBigSpenderCheerRef.current?.();
+        }
+      }, Math.max(1200, Math.round(walkMs * 0.78)));
+
+      // Safety cleanup jika tidak ada state.sequence yang mengakhirinya.
+      if (bigSpenderCleanupTimerRef.current) clearTimeout(bigSpenderCleanupTimerRef.current);
+      bigSpenderCleanupTimerRef.current = setTimeout(() => {
+        bigSpenderCleanupTimerRef.current = null;
+        if (bigSpenderSeqRef.current?.id === seqObj.id && !stageStateRef.current?.sequence) {
+          bigSpenderSeqRef.current = null;
+          bigSpenderDialogSpokenRef.current = false;
+          setBigSpenderSeq(null);
+        }
+      }, walkMs + cheerMs + 1600);
+    },
+    [cancelBatchTour, triggerTreatBanner],
+  );
+
   /**
    * Dipanggil oleh StageView setiap menerima event `stage:effect`.
    */
@@ -946,8 +1588,14 @@ export function useStageDirector({ stageState, enabled = true }) {
     (effect) => {
       if (!enabled || !effect?.type) return;
 
+      const product = resolveProduct(stageStateRef.current);
+      const isDinapos = product.id === PRODUCT_IDS.DINAPOS;
+
       switch (effect.type) {
         case EFFECTS.JOIN: {
+          if (isDinapos) {
+            audioManager.playSfx('doorBell', { channel: 'dinapos-door' });
+          }
           audioManager.speakEffect(effect);
           break;
         }
@@ -960,16 +1608,29 @@ export function useStageDirector({ stageState, enabled = true }) {
             lastTipTtsAtRef.current = now;
           }
           triggerTipToast(effect);
+          if (isDinapos) {
+            triggerCounterTipBurst(effect);
+          }
+          break;
+        }
+
+        case EFFECTS.OVERTAKE: {
+          triggerOvertakePulse(effect);
           break;
         }
 
         case EFFECTS.SPOTLIGHT: {
-          const product = resolveProduct(stageStateRef.current);
           const coins = Number(effect.data?.coins) || 0;
           const isBigSpender = coins >= (product.rules?.coins?.batchMin || 100);
           if (isBigSpender) {
-            audioManager.playSfx('bigSpender', { channel: 'gift' });
-            fireConfetti();
+            if (isDinapos) {
+              // Di Dinapos, fanfare awal pakai giftVip; sorakan bigSpender & konfeti meledak saat cheering di kasir!
+              audioManager.playSfx('giftVip', { channel: 'gift' });
+              cancelBatchTour();
+            } else {
+              audioManager.playSfx('bigSpender', { channel: 'gift' });
+              fireConfetti();
+            }
           } else {
             audioManager.playSfx('giftVip', { channel: 'gift' });
           }
@@ -984,8 +1645,12 @@ export function useStageDirector({ stageState, enabled = true }) {
           }
           const ttsTimer = setTimeout(() => {
             delayedTtsTimersRef.current.delete(ttsTimer);
+            if (lastSpotlightTtsTimerRef.current === ttsTimer) {
+              lastSpotlightTtsTimerRef.current = null;
+            }
             audioManager.speakEffect(effect);
           }, VVIP_TTS_DELAY_MS);
+          lastSpotlightTtsTimerRef.current = ttsTimer;
           delayedTtsTimersRef.current.add(ttsTimer);
           enqueueSpotlight(effect);
           break;
@@ -1003,6 +1668,10 @@ export function useStageDirector({ stageState, enabled = true }) {
         }
 
         case EFFECTS.BATCH_TREAT: {
+          if (isDinapos) {
+            startDinaposBigSpender(effect);
+            break;
+          }
           if (Date.now() - lastGiftSfxAtRef.current > 1500) {
             audioManager.playSfx('bigSpender', { channel: 'gift' });
             lastGiftSfxAtRef.current = Date.now();
@@ -1010,6 +1679,37 @@ export function useStageDirector({ stageState, enabled = true }) {
           audioManager.speakEffect(effect);
           triggerTreatBanner(effect, true);
           fireConfetti();
+          break;
+        }
+
+        case EFFECTS.BATCH_TOUR: {
+          if (stageStateRef.current?.sequence?.type === 'big_spender') break;
+          // Prioritas: Spotlight gift lebih utama; tur menunggu sampai Spotlight selesai.
+          if (activeSpotlightRef.current || spotlightQueueRef.current.length > 0) {
+            pendingBatchTourRef.current = effect;
+          } else {
+            startBatchTour(effect);
+          }
+          break;
+        }
+
+        case EFFECTS.BATCH_END: {
+          cancelBatchTour();
+          if (effect.data?.reason !== 'clear') {
+            lastBatchBellAtRef.current = Date.now();
+            audioManager.playSfx('batchBell', { channel: 'dinapos-batch-bell' });
+            audioManager.playSfx('chairMove', { channel: 'dinapos-chair' });
+          }
+          break;
+        }
+
+        case EFFECTS.MENU_ROTATE: {
+          setMenuRotateSignal((prev) => prev + 1);
+          break;
+        }
+
+        case EFFECTS.CHAT_BUBBLE: {
+          triggerChatBubble(effect);
           break;
         }
 
@@ -1062,11 +1762,17 @@ export function useStageDirector({ stageState, enabled = true }) {
     },
     [
       enabled,
+      cancelBatchTour,
       enqueueSpotlight,
       fireConfetti,
+      startBatchTour,
+      startDinaposBigSpender,
       triggerAnnouncementBanner,
+      triggerChatBubble,
       triggerChatWalker,
+      triggerCounterTipBurst,
       triggerFollowToast,
+      triggerOvertakePulse,
       triggerShareToast,
       triggerTipToast,
       triggerTreatBanner,
@@ -1080,18 +1786,31 @@ export function useStageDirector({ stageState, enabled = true }) {
       visibleToastsRef.current.length +
       bgWalkersRef.current.length +
       sidewalkWalkersRef.current.length +
-      (primaryWalkerRef.current ? 1 : 0);
+      (primaryWalkerRef.current ? 1 : 0) +
+      (activeBatchTourRef.current ? 1 : 0) +
+      (bigSpenderSeqRef.current ? 1 : 0) +
+      chatBubblesRef.current.size +
+      (activeSeatedHighlightRef.current ? 1 : 0);
     const activeTimers =
       (spotlightTimerRef.current ? 1 : 0) +
       (spotlightGapTimerRef.current ? 1 : 0) +
       (treatBannerTimerRef.current ? 1 : 0) +
       (announcementTimerRef.current ? 1 : 0) +
       (primaryWalkerTimerRef.current ? 1 : 0) +
+      (overtakeTimerRef.current ? 1 : 0) +
+      (counterTipTimerRef.current ? 1 : 0) +
+      (bigSpenderDialogTimerRef.current ? 1 : 0) +
+      (bigSpenderCleanupTimerRef.current ? 1 : 0) +
+      (batchTourSafetyTimerRef.current ? 1 : 0) +
+      (batchTourResumeTimerRef.current ? 1 : 0) +
+      (seatedHighlightTimerRef.current ? 1 : 0) +
+      (seatedHighlightGapTimerRef.current ? 1 : 0) +
       bgWalkerTimersRef.current.size +
       sidewalkWalkerTimersRef.current.size +
       toastTimersRef.current.size +
       treatedTimersRef.current.size +
-      delayedTtsTimersRef.current.size;
+      delayedTtsTimersRef.current.size +
+      chatBubbleTimersRef.current.size;
 
     return {
       activeEffects,
@@ -1117,6 +1836,15 @@ export function useStageDirector({ stageState, enabled = true }) {
     primaryWalker,
     backgroundWalkers,
     sidewalkWalkers,
+    // Dinapos Tahap 2B
+    overtakePulse,
+    counterTipBurst,
+    bigSpenderSeq,
+    activeBatchTour,
+    completeBatchTour,
+    menuRotateSignal,
+    chatBubbles,
+    highlightedSeatedBubble,
     handleStageEffect,
     resetTransient,
     getDebugMetrics,

@@ -13,7 +13,6 @@ const gift = (amount) => ({ kind: SIMULATE_KINDS.GIFT, value: { coins: amount } 
 const BUTTONS = [
   { label: 'Gift Mawar (1 coin)', simulate: gift(1) },
   { label: `Gift VVIP (${coins.vvipMin} coin)`, simulate: gift(coins.vvipMin) },
-  // Urutan traktir Big Spender dibuat di Tahap 2; sementara perilakunya sama dengan VVIP.
   { label: `Big Spender (${coins.batchMin} coin)`, simulate: gift(coins.batchMin) },
   { label: 'Chat bebas', simulate: comment('Wah seru banget tempatnya!') },
   { label: 'Chat judol (uji filter)', simulate: comment('g 4 c 0 r maxwin cek bio') },

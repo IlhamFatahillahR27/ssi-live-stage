@@ -27,12 +27,29 @@ const CHANNEL_COOLDOWN_MS = {
   'vehicle-regular': 140,
   'vehicle-vvip': 140,
   'fever-stinger': 400,
+  // Dinapos channels
+  'dinapos-door': 220,
+  'dinapos-cashier': 160,
+  'dinapos-pay': 160,
+  'dinapos-pay-done': 180,
+  'dinapos-handover': 180,
+  'dinapos-chair': 220,
+  'dinapos-serve': 220,
+  'dinapos-clean': 350,
+  'dinapos-batch-bell': 400,
+  'dinapos-overtake': 180,
+  'dinapos-camera': 450,
+  'dinapos-eating': 2500,
+  'dinapos-vvip': 220,
 };
 
 const SFX_PRIORITY = {
   bigSpender: 3,
   feverStart: 3,
+  batchBell: 3,
   giftVip: 2,
+  overtake: 2,
+  cameraTour: 2,
   giftSmall: 1,
   follow: 2,
   share: 1,
@@ -55,6 +72,23 @@ const SFX_VOLUMES = {
   motor: 0.36,
   mobil: 0.38,
   bus: 0.4,
+  // Dinapos SFX (docs/dinapos/aset.md bagian 7)
+  orderBell: 0.48,
+  scan: 0.48,
+  payDone: 0.5,
+  bagHandover: 0.46,
+  plateServe: 0.46,
+  chairMove: 0.38,
+  cleanTable: 0.42,
+  batchBell: 0.56,
+  doorBell: 0.42,
+  overtake: 0.52,
+  cameraTour: 0.42,
+  happyHourLoop: 0.3,
+  eating: 0.14,
+  scannerBeep: 0.46,
+  storeChime: 0.44,
+  expressTick: 0.5,
 };
 
 // Batas durasi maksimal tiap SFX (ms) agar suara berhenti tepat saat animasi/event selesai
@@ -74,6 +108,22 @@ const SFX_MAX_DURATION_MS = {
   follow: 1500,
   share: 950,
   feverStart: 2400,
+  // Dinapos SFX
+  orderBell: 1000,
+  scan: 1000,
+  payDone: 1050,
+  bagHandover: 1050,
+  plateServe: 1000,
+  chairMove: 950,
+  cleanTable: 2000,
+  batchBell: 1800,
+  doorBell: 1300,
+  overtake: 1000,
+  cameraTour: 1400,
+  eating: 3400,
+  scannerBeep: 900,
+  storeChime: 1300,
+  expressTick: 950,
 };
 
 const DEFAULT_FADE_OUT_MS = 180;
@@ -133,6 +183,7 @@ export function normalizeTextForTts(text) {
     .replace(/\bVIP\b/gi, 'fi aypi')
     .replace(/\bQRIS\b/gi, 'kris')
     .replace(/\bE-?Money\b/gi, 'i mani')
+    .replace(/\bSTMJ\b/gi, 'es te em je')
     .replace(/\bPARIS\b/g, 'Paris')
     .replace(/\bDinapos\b/gi, 'Dinapos')
     .replace(/\bSSI\b/g, 'es es ii')
@@ -180,14 +231,16 @@ export function formatEffectTtsText(
     .replaceAll('{username}', username)
     .replaceAll('{vehicle}', vehicleLabel)
     .replaceAll('{menu}', menuLabel)
+    .replaceAll('{count}', String(effect.data?.count ?? effect.data?.entryIds?.length ?? ''))
+    .replaceAll('{names}', String(effect.data?.names || ''))
     .trim();
 }
 
 /**
  * Pemetaan jenis stage:effect ke tingkat prioritas TTS:
  * Prioritas 1: VVIP (spotlight, batch_treat, treat)
- * Prioritas 2: Follow & event penting (follow, tip, fever)
- * Prioritas 3: Komentar & reguler (join, share, announcement)
+ * Prioritas 2: Follow & event penting (follow, tip, fever, batch_tour)
+ * Prioritas 3: Komentar & reguler (join, share, announcement, chat)
  */
 export function getEffectTtsPriority(effectType) {
   switch (effectType) {
@@ -199,6 +252,7 @@ export function getEffectTtsPriority(effectType) {
     case EFFECTS.TIP:
     case EFFECTS.FEVER_START:
     case EFFECTS.FEVER_END:
+    case EFFECTS.BATCH_TOUR:
       return TTS_PRIORITY.FOLLOW;
     default:
       return TTS_PRIORITY.COMMENT;
@@ -786,6 +840,10 @@ export function createAudioManager() {
       currentProduct = resolved;
       if (unlocked) {
         preloadAllSfx();
+        if (feverLoopDesired) {
+          stopChannel(FEVER_LOOP_CHANNEL, 120);
+          syncFeverLoopPlayback();
+        }
       }
     },
 

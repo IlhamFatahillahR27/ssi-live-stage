@@ -2,6 +2,61 @@
 
 ## Selesai
 
+### Tahap 2 bagian B — Animasi, Kamera, dan Audio (Truck Cafe)
+
+Selesai dan berhenti di **Titik Sinkron 2**.
+
+#### 1. Animasi Penuh Dine-In, Takeaway, Kasir, Pramusaji, & Salip (`client/src/components/stage/dinein/`)
+- **`CashierQueue.jsx`:** animasi pelanggan masuk dari gerbang kiri (`door`), maju halus ke kasir, serah terima & berjalan pergi membawa `bag-takeaway.svg` ke gerbang kiri saat takeaway `exiting`, sorak Big Spender (`cheer`), serta animasi salip (`overtake`) dengan loncatan ringan, garis kecepatan, dan lencana `⚡ SALIP +N!`.
+- **`TruckCounter.jsx`:** terjangkar ke `world.anchors.counter`; menambahkan animasi terminal **Tap Kartu NFC / Scan QRIS Dinapos POS** saat `paying` (`!paid`), animasi serah terima `bag-takeaway.svg` di jendela truk saat `handover`, efek koin melayang `🪙 +N TIP!` (cha-ching) di kasir saat menerima `tip`, serta pose kasir ekspresif (`order`, `pay`, `handover`, `greet`, `cheer`).
+- **`WaitingArea.jsx`:** transisi masuk halus dari arah kasir ke 4 titik area tunggu dan keluar ke area makan, plus pose `cheer` saat Big Spender.
+- **`DiningSeatsArea.jsx` & `truckCafeWorld.js`:**
+  - Posisi meja kini dihitung otomatis dari titik tengah tiap pasang kursi (`buildTablesFromWorld`) sehingga perubahan `world.anchors.seats` di kontrak langsung menggeser meja.
+  - Pelanggan berjalan dari koridor menuju kursi (`to_seat`), duduk & makan dengan animasi bobbing ringan + uap hangat di atas sajian (`served`), bubar bersama ke arah pintu kiri (`dispersing` / `exiting`), serta countdown detik batch bila `batch.endsAt` terisi.
+  - Pramusaji bergerak aktif (`motion.div` transform GPU) mengantar nampan + ikon menu ke kursi yang belum `served` dan berpindah antar meja `dirty` dengan animasi mengelap (`clean`) selama fase `cleaning`.
+- **`VvipRoomOverlay.jsx`:** animasi tamu VVIP `to_seat` → `seated` → `exiting`, pose Pelayan VVIP (`idle`/`serve`/`cheer`), dan tetap memperlakukan tamu VVIP dengan `order.mode: 'takeaway'` sebagai dine-in.
+
+#### 2. Kamera Tur Batch & Prioritas Spotlight (`DineInScene.jsx`, `useStageDirector.js`)
+- Kamera GPU (`translate3d` + `scale` dengan clamp batas dunia `computeClampedCameraTransform`) melakukan pan & zoom meja demi meja saat menerima `batch_tour`, memakai `effect.data.stopMs` (fallback `world.tour.stopMs`).
+- Menampilkan cincin sorotan emas, kartu **label nama & pesanan (avatar + ikon menu + nama)** di meja yang disorot, HUD lower-third `TUR BATCH i/N`, serta membacakan `effect.data.summary` via TTS.
+- **Menunggu Spotlight gift:** jika `SpotlightOverlay` sedang aktif atau masih ada antrean spotlight, `batch_tour` ditahan dan otomatis berjalan setelah Spotlight selesai. Jika Big Spender (`sequence` / `batch_treat`) atau `batch_end` datang, tur dibatalkan dan kamera kembali ke `restView`.
+
+#### 3. Urutan Big Spender (`BigSpenderActor.jsx`, `DineInScene.jsx`, `useStageDirector.js`)
+- Aktor sementara dibangun dari `effect.user` (`batch_treat`), berjalan di **depan antrean** (`z-index: 50`, menghalangi antrean) menuju kasir selama `walkMs`, menampilkan gelembung dialog **"Semuanya aku traktir hari ini!"** (dibacakan TTS prioritas VVIP), lalu beralih ke sorak (`cheering`) bersama seluruh antrean, area tunggu, kursi, kasir, dan pramusaji disertai konfeti, SFX sorakan `bigSpender`, dan stempel `✨ DITRAKTIR!`.
+- Saat `sequence` selesai dan `batch_end` masuk, penghuni kursi bubar bersama dan aktor sementara menghilang mulus saat pengirim tampil di `VvipRoomOverlay`.
+- Jika halaman di-refresh di tengah `sequence`, stage tetap pulih menampilkan banner urutan, reaksi kasir, dan pose sorak tanpa aktor sementara.
+
+#### 4. Bubble Komentar Avatar, Highlight Penonton Duduk, & Animasi Menu Berputar
+- **`ChibiCustomer.jsx` & `DiningSeatsArea.jsx`:** menampilkan bubble komentar di atas avatar (`chat_bubble`) di antrean, area tunggu, kursi, maupun VVIP.
+- **Highlight berkala satu penonton duduk:** komentar dari penonton yang sedang duduk (`seated`) masuk antrean highlight berkala (skala membesar, cincin emas, gelembung besar). **TTS hanya dibacakan untuk penonton yang sedang di-highlight AND `speak: true` AND `ttsEnabled` AND `chatTtsEnabled`.**
+- **`MenuCommandBoard.jsx` & `StageHeaderPanel.jsx`:** animasi menggulir vertikal (roll) per slot dengan stagger halus saat menerima `menu_rotate` atau perubahan `menu.visible`, plus indikator `✨ MENU BARU TAMPIL!`.
+
+#### 5. Audio, SFX & TTS Dinapos (`audioManager.js`, `useStageDirector.js`, `client/index.html`)
+- Seluruh 13 SFX Dinapos (`orderBell`, `scan`, `payDone`, `bagHandover`, `plateServe`, `chairMove`, `cleanTable`, `batchBell`, `doorBell`, `overtake`, `cameraTour`, `happyHourLoop`, `eating`) dan 3 SFX Minimarket (`scannerBeep`, `storeChime`, `expressTick`) terdaftar dengan volume seimbang, durasi maksimum, cooldown anti-banjir, dan profil lebih lembut untuk tema Restoran.
+- Transisi state Dinapos (`at_gate`, `paying`, `handover`, `to_seat → seated`, `served`, `eating`, `dispersing`, `cleaning`) memicu SFX secara presisi tanpa menumpuk.
+- `SpotlightOverlay` dipakai ulang untuk gift Dinapos; mute (`state.muted`) dan toggle TTS (`state.ttsEnabled`) mengikuti state server.
+- Judul tab `client/index.html` diubah menjadi `"SSI Live Stage"` agar netral lintas produk (sesuai catatan handoff Track A #4).
+
+#### 6. Pemeriksaan Build, Tes, & Verifikasi Headless Chrome
+- `npm run build --prefix client`: **lulus** (1.16s, 0 error).
+- `npm test --prefix server`: **235/235 tes lolos**.
+- Verifikasi headless Chrome (`1080×1280`, 0 console/page error, 60 fps, heap ~9.9 MB):
+  - Dinapos Truck Cafe: Tap/Scan terminal, Salip + Tip burst, Bubble komentar + Highlight penonton duduk, Rotasi menu menggulir, Tur Kamera Batch + label meja + kembali ke `restView`, Tur menunggu Spotlight, Urutan Big Spender lengkap (`walking` → dialog → `cheering` → `dispersing` → VVIP), Mute & TTS toggle, Panel Header Dinapos, serta regresi visual PARIS (`/stage?mock=1`).
+
+**Cara menguji (mode mock):**
+1. Jalankan `npm run dev` (atau `npm run build --prefix client` + `npm run preview --prefix client`).
+2. Buka `/stage?mock=1&product=dinapos&theme=truck-cafe` dan klik tombol **"Klik sekali untuk aktifkan suara siaran"**.
+3. Buka **Mock Panel (Dinapos)** di kanan bawah → bagian **Animasi, Kamera & Audio (2B)**:
+   - `▶ Siklus Dine-In` (antre → bayar tap/scan → jalan ke kursi → duduk → pramusaji antar → makan → bubar → pramusaji bersihkan meja).
+   - `🛍 Siklus Bungkus` (antre → bayar → serah terima kantong → jalan pergi ke gerbang kiri).
+   - `🎥 Tur Batch` (pan & zoom meja demi meja + label nama/pesanan + TTS rangkuman; uji juga setelah `★ Siklus VVIP` untuk melihat tur menunggu Spotlight).
+   - `⚡ Salip + Tip` (loncatan salip + koin cha-ching kasir + toast tip).
+   - `🎉 Big Spender` (aktor sementara jalan di depan antrean → dialog → sorak + konfeti → bubar → masuk Ruang VVIP).
+   - `💬 Bubble Duduk` (aktif/nonaktifkan `TTS Chat` untuk memastikan TTS hanya berbunyi pada penonton duduk yang di-highlight).
+   - `↻ Putar Menu` (animasi menggulir 5 kartu menu).
+
+---
+
 ### Tahap 1 bagian B — Aset Truck Cafe dan Adegan Dine-in
 
 Selesai dan berhenti di **Titik Sinkron 1**.
@@ -57,53 +112,35 @@ Selesai dan berhenti di **Titik Sinkron 1**.
 
 ## Butuh dari track lain
 
-- Tidak ada blocker di Tahap 1B. (Catatan: pastikan di Titik Sinkron 1 saat integrasi dengan `DineInManager` nyata, `state:update` Dinapos mengirim `setup.product: 'dinapos'` dan `flow: 'dinein'` sesuai `kontrak.md` bagian 4.)
+- **Titik Sinkron 2 (Track A):** siap diuji terintegrasi dengan `DineInManager` Tahap 2A (`sequence` Big Spender, `batch_tour`, `batch_end`, `menu_rotate`, `chat_bubble`). Semua payload membaca persis kontrak `docs/dinapos/kontrak.md` bagian 4–7 (termasuk `stopMs` dari `batch_tour`).
+- **Catatan koordinat `truck-cafe.world`:** lihat usulan kontrak di bawah untuk menyelaraskan anchor revisi layout Truck Cafe v2 di `shared/products/dinapos.js`.
 
 ---
 
 ## Usulan perubahan kontrak
 
-### 1. Isi `themes['truck-cafe'].world` di `shared/products/dinapos.js`
+### 1. Selaraskan `themes['truck-cafe'].world.anchors` di `shared/products/dinapos.js` dengan layout Truck Cafe v2
 
-Saat ini `DINAPOS.themes['truck-cafe'].world` masih `{}` (disiapkan untuk diisi Track B di Tahap 1, `kontrak.md` bagian 3.4 & `aset.md` bagian 9). Berikut nilai koordinat konkret (dalam piksel latar dunia `1620×1920`) yang sudah diuji di `client/src/components/stage/dinein/truckCafeWorld.js`:
+Saat ini `DINAPOS.themes['truck-cafe'].world.anchors` masih memakai koordinat draft awal (`queueStart.x: 525`, `counter.x: 760`), sedangkan aset & layout Truck Cafe v2 memakai koordinat truk besar (`queueStart.x: 790`, `counter.x: 910`). Untuk saat ini `truckCafeWorld.js` masih menjaga fallback-nya secara otomatis, namun sebaiknya diselaraskan di `shared/products/dinapos.js` saat sinkron agar fallback bisa dihapus:
 
 ```js
-world: {
-  size: { width: 1620, height: 1920 },
-  viewport: { width: 1080, height: 1280 },
-  restView: { x: 0, y: 540, scale: 1 },
-  anchors: {
-    counter: { x: 910, y: 1410 },
-    queueStart: { x: 790, y: 1676 },
-    queueDirection: { dx: -119, dy: 0 },
-    waitingArea: [
-      { x: 196, y: 1372 },
-      { x: 294, y: 1372 },
-      { x: 392, y: 1372 },
-      { x: 490, y: 1372 },
-    ],
-    seats: [
-      { x: 184, y: 925, flip: false },
-      { x: 356, y: 925, flip: true },
-      { x: 689, y: 925, flip: false },
-      { x: 861, y: 925, flip: true },
-      { x: 184, y: 1135, flip: false },
-      { x: 356, y: 1135, flip: true },
-      { x: 689, y: 1135, flip: false },
-      { x: 861, y: 1135, flip: true },
-      { x: 1214, y: 925, flip: false },
-      { x: 1386, y: 925, flip: true },
-      { x: 1214, y: 1135, flip: false },
-      { x: 1386, y: 1135, flip: true },
-    ],
-    vvipRoom: [
-      { x: 215, y: 276 },
-      { x: 425, y: 276 },
-    ],
-    door: { x: 66, y: 1674 },
-  },
-  tour: { zoom: 1.28, stopMs: 1000, order: 'left-to-right' },
+anchors: {
+  counter: { x: 910, y: 1410 },
+  queueStart: { x: 790, y: 1676 },
+  queueDirection: { dx: -119, dy: 0 },
+  waitingArea: [
+    { x: 196, y: 1372 },
+    { x: 294, y: 1372 },
+    { x: 392, y: 1372 },
+    { x: 490, y: 1372 },
+  ],
+  seats: [ /* sama dengan yang sudah ada di dinapos.js */ ],
+  vvipRoom: [
+    { x: 215, y: 276 },
+    { x: 425, y: 276 },
+  ],
+  door: { x: 66, y: 1674 },
 }
 ```
 
-Alasan: menyatukan sumber kebenaran koordinat dunia & anchor ke config produk sehingga tahap tur kamera (Tahap 2B) dan tema Restoran (Tahap 5) dapat membaca langsung dari `themeConfig.world`.
+Alasan: `TruckCounter.jsx`, `CashierQueue.jsx`, `WaitingArea.jsx`, dan `BigSpenderActor.jsx` kini membaca langsung dari `world.anchors` (termasuk `anchors.counter` dan meja yang dihitung dari pasangan `seats`). Menyelaraskan nilai ini menjadikan `shared/products/dinapos.js` sumber kebenaran tunggal tanpa override fallback.
